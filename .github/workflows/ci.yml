@@ -7,6 +7,8 @@
 #   screenshots  every module's Roborazzi goldens (design system and the six feature modules), compared on macOS
 #                arm64 because they were recorded there (Robolectric's native graphics anti-alias differently on Linux
 #                x86_64). Run by hand with record_screenshots to re-record them all; review the artifact, then commit.
+#   firebase     the Firestore and Storage rules matrix, the Cloud Functions code and triggers, and the owner's scripts
+#                in firebase/, on the Local Emulator Suite (project demo-heycam: no Firebase project, no credentials)
 # Device tests are not run here: they need the API 37 16 KB arm64 emulator, which GitHub's runners cannot host
 # (docs/RELEASE-CHECKLIST.txt runs them before every tag, and each run checks its own test counts).
 # Branch protection: require the single "CI OK" check.
@@ -195,10 +197,65 @@ jobs:
             */*/src/test/screenshots/
           retention-days: 7
 
+  firebase:
+    name: Rules and functions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read # checkout
+    defaults:
+      run:
+        working-directory: firebase
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # firebase-tools 15 runs the emulators on Java 21.
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # Node 22, the Cloud Functions runtime (engines in every firebase/*/package.json).
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          package-manager-cache: false
+
+      # Exactly the committed lockfiles, and no package's install scripts.
+      - name: Install
+        run: |
+          npm ci --ignore-scripts
+          npm ci --ignore-scripts --prefix functions
+          npm ci --ignore-scripts --prefix tests
+          npm ci --ignore-scripts --prefix admin
+
+      # The emulator JARs firebase-tools downloads on first use (about 190 MB), keyed on its pinned version.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ runner.os }}-${{ hashFiles('firebase/package-lock.json') }}
+
+      # npx --no runs the firebase-tools pinned in firebase/package-lock.json and never fetches another version.
+      - name: Rules matrix, server code and owner scripts
+        run: npx --no firebase emulators:exec --only auth,firestore,storage --project demo-heycam "npm test"
+
+      - name: Function triggers
+        run: npx --no firebase emulators:exec --only auth,firestore,storage,functions --project demo-heycam "npm run test:triggers"
+
+      - name: Keep the emulator logs
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: firebase-logs
+          path: firebase/*-debug.log
+          retention-days: 7
+
   ci-ok:
     name: CI OK
     if: ${{ always() }}
-    needs: [workflows, build, screenshots]
+    needs: [workflows, build, screenshots, firebase]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
