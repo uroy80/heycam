@@ -40,7 +40,7 @@ class CheckTestCountsTest(unittest.TestCase):
 
     def full_debug_run(self):
         self.write("app", "debug", passed=14)
-        self.write("core/data", "debug", passed=1)
+        self.write("core/data", "debug", passed=2)
         self.write("core/ocr", "debug", passed=2)
         self.write("core/imaging", "debug", passed=1)
         self.write("core/pdf", "debug")  # modules without device tests report an empty suite
@@ -49,7 +49,7 @@ class CheckTestCountsTest(unittest.TestCase):
         self.full_debug_run()
         status, printed = self.run_check("debug")
         self.assertEqual(status, 0, printed)
-        self.assertIn("18 passed", printed)
+        self.assertIn("19 passed", printed)
 
     def test_an_app_that_crashed_at_startup_fails_although_gradle_passed(self):
         self.full_debug_run()
@@ -65,7 +65,7 @@ class CheckTestCountsTest(unittest.TestCase):
         status, printed = self.run_check("debug")
         self.assertEqual(status, 1)
         self.assertIn("core/ocr: 1 failed", printed)
-        self.assertIn("core/data: 0 tests ran, at least 1 expected", printed)
+        self.assertIn("core/data: 0 tests ran, at least 2 expected", printed)
 
     def test_results_split_over_several_files_add_up(self):
         self.write("app", "release", passed=10, name="TEST-a.xml")
@@ -85,7 +85,7 @@ class CheckTestCountsTest(unittest.TestCase):
         self.assertEqual(self.run_check("debug", "--module", "feature/scan")[0], 0)
 
     def test_one_module_ignores_the_others(self):
-        self.write("core/data", "debug", passed=1)
+        self.write("core/data", "debug", passed=2)
         status, printed = self.run_check("debug", "--module", "core/data")
         self.assertEqual(status, 0, printed)
         self.assertNotIn("app", printed)

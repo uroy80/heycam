@@ -40,8 +40,14 @@ internal interface FolderDao {
     @Query("SELECT * FROM folders WHERE id = :id")
     suspend fun get(id: Long): FolderEntity?
 
+    @Query("SELECT * FROM folders WHERE syncId = :syncId")
+    suspend fun bySyncId(syncId: String): FolderEntity?
+
     @Insert
     suspend fun insert(folder: FolderEntity): Long
+
+    @Update
+    suspend fun update(folder: FolderEntity)
 
     @Query("UPDATE folders SET name = :name WHERE id = :id")
     suspend fun rename(id: Long, name: String): Int
@@ -85,6 +91,9 @@ internal interface DocumentDao {
     @Query("SELECT * FROM documents WHERE id = :id")
     suspend fun get(id: Long): DocumentEntity?
 
+    @Query("SELECT * FROM documents WHERE syncId = :syncId")
+    suspend fun bySyncId(syncId: String): DocumentEntity?
+
     @Query("SELECT id FROM documents WHERE id IN (:ids)")
     suspend fun existing(ids: List<Long>): List<Long>
 
@@ -93,6 +102,9 @@ internal interface DocumentDao {
 
     @Insert
     suspend fun insert(document: DocumentEntity): Long
+
+    @Update
+    suspend fun update(document: DocumentEntity)
 
     @Query("UPDATE documents SET updatedAt = :at WHERE id IN (:ids)")
     suspend fun touch(ids: List<Long>, at: Long)
@@ -112,6 +124,9 @@ internal interface DocumentDao {
     @Query("UPDATE documents SET folderId = :target WHERE folderId = :folderId")
     suspend fun moveAllFromFolder(folderId: Long, target: Long?)
 
+    @Query("SELECT COUNT(*) FROM documents WHERE folderId = :folderId")
+    suspend fun countInFolder(folderId: Long): Int
+
     @Query("UPDATE documents SET trashedAt = :at WHERE id IN (:ids) AND trashedAt IS NULL")
     suspend fun trash(ids: List<Long>, at: Long)
 
@@ -129,6 +144,9 @@ internal interface PageDao {
 
     @Query("SELECT * FROM pages WHERE id IN (:ids)")
     suspend fun get(ids: List<Long>): List<PageEntity>
+
+    @Query("SELECT * FROM pages WHERE syncId = :syncId")
+    suspend fun bySyncId(syncId: String): PageEntity?
 
     @Query("SELECT * FROM pages WHERE documentId = :documentId ORDER BY pageIndex")
     suspend fun pagesOf(documentId: Long): List<PageEntity>
@@ -175,6 +193,9 @@ internal interface PageDao {
     @Query("UPDATE pages SET textStatus = 'PENDING' WHERE documentId = :documentId")
     suspend fun markTextPending(documentId: Long)
 
+    @Query("UPDATE pages SET textStatus = :status, textScript = :script WHERE id = :id")
+    suspend fun setTextResult(id: Long, status: String, script: String?)
+
     @Query("DELETE FROM pages WHERE id IN (:ids)")
     suspend fun delete(ids: List<Long>)
 }
@@ -192,8 +213,12 @@ internal interface PageTextDao {
     @Upsert
     suspend fun upsert(text: PageTextEntity)
 
-    @Query("UPDATE page_text SET text = :text WHERE pageId = :pageId")
-    suspend fun setText(pageId: Long, text: String)
+    /** The user's correction: engine "edited" and [at] mark it as theirs, for search, export and sync alike. */
+    @Query("UPDATE page_text SET text = :text, engine = 'edited', textEditedAt = :at WHERE pageId = :pageId")
+    suspend fun setEditedText(pageId: Long, text: String, at: Long)
+
+    @Query("UPDATE page_text SET editsVersion = :editsVersion WHERE pageId = :pageId")
+    suspend fun setEditsVersion(pageId: Long, editsVersion: Int)
 
     @Query("DELETE FROM page_text WHERE pageId IN (:pageIds)")
     suspend fun delete(pageIds: List<Long>)

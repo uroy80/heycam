@@ -9,6 +9,7 @@ import heycam.core.data.db.FolderEntity
 import heycam.core.data.db.HeycamDatabase
 import heycam.core.data.db.PageEntity
 import heycam.core.data.db.PageTextEntity
+import heycam.core.data.db.SyncPurgeEntity
 import heycam.core.model.Document
 import heycam.core.model.DocumentId
 import heycam.core.model.DocumentSummary
@@ -26,6 +27,7 @@ import heycam.core.model.SearchQuery
 import heycam.core.model.SortOrder
 import heycam.core.model.TextStatus
 import java.io.File
+import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 import javax.inject.Inject
@@ -51,6 +53,7 @@ internal class RoomDocumentRepository @Inject constructor(
     private val docDao = db.documentDao()
     private val pageDao = db.pageDao()
     private val textDao = db.pageTextDao()
+    private val syncDao = db.syncDao()
     private val map = Mappers(fileStore::pageDir)
 
     // ---- observation -------------------------------------------------------------------------------------------
@@ -145,9 +148,10 @@ internal class RoomDocumentRepository @Inject constructor(
                             pinned = false,
                             trashedAt = null,
                             scriptOverride = null,
+                            syncId = SyncIds.new(),
                         ),
                     )
-                    pages.forEachIndexed { i, page -> pageDao.insert(newPage(id, i, page, moves)) }
+                    pages.forEachIndexed { i, page -> pageDao.insert(newPage(id, i, page, moves, SyncIds.new())) }
                     DocumentId(id)
                 }
             }
@@ -163,7 +167,7 @@ internal class RoomDocumentRepository @Inject constructor(
                     val existing = pageDao.pagesOf(doc.id)
                     val at = (atIndex ?: existing.size).coerceIn(0, existing.size)
                     pageDao.parkIndices(doc.id)
-                    val ids = pages.mapIndexed { i, page -> pageDao.insert(newPage(doc.id, at + i, page, moves)) }
+                    val ids = pages.mapIndexed { i, page -> pageDao.insert(newPage(doc.id, at + i, page, moves, SyncIds.new())) }
                     existing.forEachIndexed { i, page -> pageDao.setIndex(page.id, if (i < at) i else i + pages.size) }
                     docDao.touch(listOf(doc.id), now())
                     ids.map(::PageId)
@@ -176,7 +180,8 @@ internal class RoomDocumentRepository @Inject constructor(
         withFileMoves { moves ->
             val oldKey = db.withWriteTransaction {
                 val old = pageDao.get(pageId.value) ?: throw NoSuchElementException("page ${pageId.value}")
-                val fresh = newPage(old.documentId, old.pageIndex, page, moves)
+                // Same row and same syncId: the retake syncs as a new source on the same page record.
+                val fresh = newPage(old.documentId, old.pageIndex, page, moves, old.syncId)
                 textDao.delete(listOf(old.id))
                 pageDao.update(fresh.copy(id = old.id, editsVersion = old.editsVersion + 1))
                 docDao.touch(listOf(old.documentId), now())
@@ -267,9 +272,25 @@ internal class RoomDocumentRepository @Inject constructor(
         lock.withLock { deleteDocumentsLocked(ids.map { it.value }) }
     }
 
+    /**
+     * Runs at app start with this phone's retention, possibly before any pull (account-sync design §5.3). With backup
+     * on, a document the backup already holds is marked for the next push instead, which deletes it only if the
+     * server's copy agrees (another phone may have restored it): at once if this phone trashed it, otherwise only
+     * after [OTHERS_TRASH_GRACE] more, since other phones may keep trash longer. Everything else is deleted now, and
+     * only those count.
+     */
     override suspend fun purgeTrash(trashedBefore: Instant): Int = withContext(dispatchers.io) {
         lock.withLock {
-            val ids = docDao.trashedBefore(trashedBefore.toEpochMilli())
+            val before = trashedBefore.toEpochMilli()
+            val ids = db.withWriteTransaction {
+                val bound = syncDao.state().backupOn
+                val dev = syncDao.ctx().dev
+                val (delete, keep) = syncDao.trashedBefore(before).partition { !bound || it.baseSeq == 0L }
+                val marked = now()
+                keep.filter { it.trashedBy == dev || it.trashedAt < before - OTHERS_TRASH_GRACE.toMillis() }
+                    .forEach { syncDao.insertPurge(SyncPurgeEntity(it.syncId, marked)) }
+                delete.map { it.id }
+            }
             if (ids.isNotEmpty()) deleteDocumentsLocked(ids)
             ids.size
         }
@@ -291,7 +312,7 @@ internal class RoomDocumentRepository @Inject constructor(
             val clean = text.nfc()
             val now = now()
             if (textDao.get(page.id) != null) {
-                textDao.setText(page.id, clean)
+                textDao.setEditedText(page.id, clean, now)
             } else {
                 val rendered = page.renderVersion == page.editsVersion && page.renderFile != null
                 textDao.upsert(
@@ -306,6 +327,7 @@ internal class RoomDocumentRepository @Inject constructor(
                         editsVersion = page.editsVersion,
                         engine = EDITED_ENGINE,
                         recognizedAt = now,
+                        textEditedAt = now,
                     ),
                 )
             }
@@ -369,6 +391,7 @@ internal class RoomDocumentRepository @Inject constructor(
                     editsVersion = text.editsVersion,
                     engine = text.engine,
                     recognizedAt = text.recognizedAt.toEpochMilli(),
+                    textEditedAt = null,            // OCR output replaces a correction, as a new crop always did
                 ),
             )
             val status = if (clean.isBlank()) TextStatus.EMPTY else TextStatus.DONE
@@ -400,7 +423,7 @@ internal class RoomDocumentRepository @Inject constructor(
     }
 
     /** Moves the staged file into a fresh page directory and builds its row. */
-    private fun newPage(documentId: Long, index: Int, page: NewPage, moves: FileMoves): PageEntity {
+    private fun newPage(documentId: Long, index: Int, page: NewPage, moves: StagedMoves, syncId: String): PageEntity {
         val key = UUID.randomUUID().toString()
         val name = PageFiles.sourceNameFor(page.image.mime)
         val target = File(fileStore.pageDir(key), name)
@@ -429,6 +452,7 @@ internal class RoomDocumentRepository @Inject constructor(
             thumbFile = null,
             textStatus = TextStatus.PENDING.name,
             textScript = null,
+            syncId = syncId,
         )
     }
 
@@ -459,9 +483,9 @@ internal class RoomDocumentRepository @Inject constructor(
      * without their files. So rows and files are saved or rolled back together, and a cancelled caller can still
      * get a CancellationException after a complete save.
      */
-    private suspend fun <T> withFileMoves(block: suspend (FileMoves) -> T): T = lock.withLock {
+    private suspend fun <T> withFileMoves(block: suspend (StagedMoves) -> T): T = lock.withLock {
         withContext(NonCancellable) {
-            val moves = FileMoves()
+            val moves = StagedMoves(log, TAG)
             try {
                 block(moves)
             } catch (t: Throwable) {
@@ -471,24 +495,10 @@ internal class RoomDocumentRepository @Inject constructor(
         }
     }
 
-    private inner class FileMoves {
-        private val done = mutableListOf<Pair<File, File>>()
-
-        fun move(source: File, target: File) {
-            FileOps.move(source, target)
-            done += source to target
-        }
-
-        fun rollback() {
-            done.asReversed().forEach { (source, target) ->
-                runCatching { FileOps.move(target, source) }.onFailure { log.w(TAG, "could not restore a staged file", it) }
-                target.parentFile?.let(FileOps::delete)
-            }
-        }
-    }
-
     private companion object {
         const val TAG = "documents"
         const val EDITED_ENGINE = "edited"
+        /** A backstop for trash another phone made: that phone purges it by its own retention (§5.3). */
+        val OTHERS_TRASH_GRACE: Duration = Duration.ofDays(30)
     }
 }

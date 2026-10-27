@@ -1,5 +1,6 @@
 package heycam.core.data
 
+import heycam.core.common.HeycamLog
 import java.io.File
 import java.io.IOException
 import javax.inject.Inject
@@ -36,6 +37,26 @@ internal object PageFiles {
     fun mimeOf(fileName: String): String = if (fileName.endsWith(".png", ignoreCase = true)) "image/png" else "image/jpeg"
 
     fun isFileKey(value: String): Boolean = FILE_KEY.matches(value)
+
+    /** A source file name as heycam writes it (received records name files inside a page directory). */
+    fun isSourceName(value: String): Boolean = value == SOURCE_JPEG || value == SOURCE_PNG
+}
+
+/** Staged files moved into page directories during one save; [rollback] puts them back when the save fails. */
+internal class StagedMoves(private val log: HeycamLog, private val tag: String) {
+    private val done = mutableListOf<Pair<File, File>>()
+
+    fun move(source: File, target: File) {
+        FileOps.move(source, target)
+        done += source to target
+    }
+
+    fun rollback() {
+        done.asReversed().forEach { (source, target) ->
+            runCatching { FileOps.move(target, source) }.onFailure { log.w(tag, "could not restore a staged file", it) }
+            target.parentFile?.let(FileOps::delete)
+        }
+    }
 }
 
 internal data class Freed(val files: Int = 0, val bytes: Long = 0) {

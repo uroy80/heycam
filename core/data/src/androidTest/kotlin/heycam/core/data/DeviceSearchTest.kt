@@ -9,6 +9,7 @@ import heycam.core.common.Clock
 import heycam.core.common.DispatcherProvider
 import heycam.core.common.HeycamLog
 import heycam.core.data.db.HeycamDatabase
+import heycam.core.data.db.withSync
 import heycam.core.model.BoxPx
 import heycam.core.model.ImageInfo
 import heycam.core.model.OcrScript
@@ -49,7 +50,7 @@ class DeviceSearchTest {
         override fun w(tag: String, message: String, error: Throwable?) = Unit
         override fun e(tag: String, message: String, error: Throwable?) = Unit
     }
-    private val db = Room.inMemoryDatabaseBuilder<HeycamDatabase>(context).setDriver(BundledSQLiteDriver()).setQueryCoroutineContext(Dispatchers.IO).build()
+    private val db = Room.inMemoryDatabaseBuilder<HeycamDatabase>(context).setDriver(BundledSQLiteDriver()).setQueryCoroutineContext(Dispatchers.IO).withSync().build()
     private val lock = StorageLock()
     private val files = DiskFileStore(dirs, db, lock, clock, dispatchers, log)
     private val repo = RoomDocumentRepository(db, files, lock, clock, dispatchers, log)

@@ -40,7 +40,8 @@ internal class RoomFolderRepository @Inject constructor(
                 if (depth(all, parentId.value) >= FolderRepository.MAX_DEPTH) throw FolderTooDeepException()
             }
             requireFreeName(all.values, parentId?.value, clean, except = null)
-            FolderId(folderDao.insert(FolderEntity(name = clean, parentId = parentId?.value, createdAt = clock.now().toEpochMilli())))
+            val folder = FolderEntity(name = clean, parentId = parentId?.value, createdAt = clock.now().toEpochMilli(), syncId = SyncIds.new())
+            FolderId(folderDao.insert(folder))
         }
     }
 

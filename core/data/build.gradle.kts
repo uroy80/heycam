@@ -1,5 +1,12 @@
 plugins { id("heycam.android.library"); id("heycam.hilt"); alias(libs.plugins.room3); alias(libs.plugins.kotlin.serialization) }
-android { namespace = "heycam.core.data" }
+android {
+    namespace = "heycam.core.data"
+    // MigrationTestHelper reads the exported schemas as assets, on the JVM (Robolectric) and on devices alike.
+    sourceSets {
+        getByName("test").assets.directories.add("$projectDir/schemas")
+        getByName("androidTest").assets.directories.add("$projectDir/schemas")
+    }
+}
 room3 { schemaDirectory("$projectDir/schemas") }
 dependencies {
     api(project(":core:model"))
@@ -10,6 +17,7 @@ dependencies {
     implementation(libs.datastore.preferences)
     implementation(libs.kotlinx.serialization.json)
     androidTestImplementation(libs.room3.testing)
+    testImplementation(libs.room3.testing)
     testImplementation(libs.hilt.android.testing)
     kspTest(libs.hilt.compiler)
 }

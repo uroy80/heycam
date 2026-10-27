@@ -29,7 +29,7 @@ Run for every release candidate (vX.Y.Z tag). Attach the results to the release 
        so each connected run ends with its module's count check (check<Debug|Release>DeviceTestCount, which fails
        the build). The script prints the whole run:
          ./gradlew connectedDebugAndroidTest
-         python3 -I scripts/check-test-counts.py debug      expect 18: app 14, core/data 1, core/ocr 2, core/imaging 1
+         python3 -I scripts/check-test-counts.py debug      expect 19: app 14, core/data 2, core/ocr 2, core/imaging 1
          ./gradlew -Pheycam.testBuildType=release :app:connectedReleaseAndroidTest
          python3 -I scripts/check-test-counts.py release    expect app 14, on the R8 build
        The release run first runs scripts/check-test-apk.py, which prints any rule app/r8-test-entrypoints.pro needs.
