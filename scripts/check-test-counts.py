@@ -12,7 +12,8 @@ check<Debug|Release>DeviceTestCount), and the whole run can be checked again fro
 
 It reads <module>/build/outputs/androidTest-results/connected/<debug|release>/**/TEST-*.xml under --root (default:
 the current directory). --module checks one module, which must then have run at least one test. Raise a minimum
-below when a module gains device tests.
+below when a module gains device tests: scripts/test-check-test-counts.py fails until each minimum equals the
+module's @Test count, and this docstring's and docs/RELEASE-CHECKLIST.txt's totals agree with them.
 """
 
 import argparse

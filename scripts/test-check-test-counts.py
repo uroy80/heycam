@@ -2,15 +2,18 @@
 """Checks scripts/check-test-counts.py against made-up device-test results. Run by CI: python3 -I <this file>."""
 
 import contextlib
+import glob
 import importlib.util
 import io
 import os
+import re
 import sys
 import tempfile
 import unittest
 
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 spec = importlib.util.spec_from_file_location(
-    "check_test_counts", os.path.join(os.path.dirname(os.path.abspath(__file__)), "check-test-counts.py")
+    "check_test_counts", os.path.join(REPO, "scripts", "check-test-counts.py")
 )
 counts = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(counts)
@@ -97,6 +100,39 @@ class CheckTestCountsTest(unittest.TestCase):
         status, printed = self.run_check("debug", "--module", "core/data")
         self.assertEqual(status, 0, printed)
         self.assertNotIn("app", printed)
+
+
+class MinimumsTest(unittest.TestCase):
+    """The minimums against the repository itself, so a merge that adds device tests cannot leave a wrong total."""
+
+    def device_tests(self):
+        """{module: number of @Test methods under <module>/src/androidTest}, for modules one or two levels down."""
+        found = {}
+        for depth in ("*", "*/*"):
+            for extension in ("kt", "java"):
+                pattern = os.path.join(REPO, depth, "src", "androidTest", "**", f"*.{extension}")
+                for path in glob.glob(pattern, recursive=True):
+                    module = os.path.relpath(path, REPO).replace(os.sep, "/").split("/src/androidTest/", 1)[0]
+                    with open(path, encoding="utf-8") as source:
+                        tests = len(re.findall(r"^\s*@Test\b", source.read(), re.MULTILINE))
+                    if tests:
+                        found[module] = found.get(module, 0) + tests
+        return found
+
+    def test_each_module_minimum_is_its_number_of_device_tests(self):
+        self.assertEqual(counts.MINIMUM["debug"], self.device_tests())
+
+    def test_the_docstring_and_the_release_checklist_give_the_same_totals(self):
+        minimum = counts.MINIMUM["debug"]
+        total = sum(minimum.values())
+        self.assertRegex(counts.__doc__, rf"check-test-counts\.py debug\s+every module: {total}\n")
+        # "expect N: app 14, core/data 1, …", which may go on over indented lines.
+        expect = r"check-test-counts\.py debug\s+expect (\d+): (.+(?:\n\s+[a-z][\w/]* \d+.*)*)"
+        with open(os.path.join(REPO, "docs", "RELEASE-CHECKLIST.txt"), encoding="utf-8") as checklist:
+            line = re.search(expect, checklist.read())
+        self.assertIsNotNone(line, "no 'expect N: module count, …' after check-test-counts.py debug")
+        self.assertEqual(int(line.group(1)), total)
+        self.assertEqual({name: int(n) for name, n in re.findall(r"([a-z][\w/]*) (\d+)", line.group(2))}, minimum)
 
 
 if __name__ == "__main__":
