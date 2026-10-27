@@ -1,10 +1,11 @@
 // Blob GC (design §5.5 step 4, §7.3): two phases, the refAt race, crashed runs, "bad" blobs, the backlog.
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
-import { assertFails } from '@firebase/rules-unit-testing';
+import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { doc, runTransaction, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { ref, uploadBytes } from 'firebase/storage';
 import { GC_GRACE_MS, collectBlob, markForGc, runGc } from '../../functions/src/gc.js';
-import { client, hex32, record, rulesEnv } from '../helpers.js';
+import { client, clientStorage, hex32, record, rulesEnv } from '../helpers.js';
 import { DAY, clearAll, data, docExists, exists, seedTree, serverContext, uuid } from './admin-env.js';
 
 const { ctx, logs } = serverContext();
@@ -181,6 +182,11 @@ describe('crashed and bad blobs', () => {
     assert.equal(blob.state, 'up');
     assert.equal(blob.size, 400);
     assert.equal((await data(ctx, `heycam_users/${ALICE}/meta/usage`)).usedBytes, 400);
+    // Any phone holding the file heals it with a new encryption: same size, other bytes, other md5 (§5.8).
+    const healed = await assertSucceeds(uploadBytes(ref(clientStorage(env, ALICE), object(ALICE, backupId, bid)),
+      new Uint8Array(400).fill(9), { contentType: 'application/octet-stream' }));
+    assert.notEqual(healed.metadata.md5Hash, blob.md5);
+    assert.equal(await exists(ctx, object(ALICE, backupId, bid)), true);
   });
 });
 

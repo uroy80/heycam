@@ -1,18 +1,20 @@
 rules_version = '2';
 // heycam backup (design §5.5, §7.2): encrypted page images at heycam/u/{uid}/{backupId}/b/{bid}. A phone may create
-// an object once, for a blob doc it created in state "up", under the live backupId. Nothing else is allowed; only
-// the Admin SDK deletes. tests/rules/storage.test.js covers every allow and deny below.
+// an object once, for a blob doc in state "up" of the same size, under the live backupId. Nothing else is allowed;
+// only the Admin SDK deletes. tests/rules/storage.test.js covers every allow and deny below.
 service firebase.storage {
   match /b/{bucket}/o {
     match /heycam/u/{uid}/{backupId}/b/{bid} {
       function me() { return request.auth != null && request.auth.uid == uid && request.auth.token.email_verified == true; }
       // Two Firestore reads, the most a Storage rule may make. Both are billed.
+      // No md5 check, although the emulator does set request.resource.md5Hash: a blob doc's md5 never changes, and a
+      // phone that heals a lost or bad object (§5.8) or lost its .enc (§5.12) uploads a new encryption, the same size
+      // with other bytes. The phone compares the md5 after the upload and marks a mismatch "bad" (§5.5 step 4).
       function canCreate() {
         let u = firestore.get(/databases/(default)/documents/heycam_users/$(uid)).data;
         let b = firestore.get(/databases/(default)/documents/heycam_users/$(uid)/blobs/$(bid)).data;
         return u.backupId == backupId && !u.get('purging', false) && !u.get('frozen', false)
-          && b.state == 'up' && b.size == request.resource.size
-          && request.resource.md5Hash == b.md5;
+          && b.state == 'up' && b.size == request.resource.size;
       }
       allow get: if me();
       allow list, update, delete: if false;

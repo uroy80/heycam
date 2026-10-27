@@ -2,10 +2,10 @@
 // request.resource.size and request.resource.md5Hash are set when the rules judge a resumable upload.
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
-import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
+import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { deleteObject, getBytes, getMetadata, listAll, ref, updateMetadata, uploadBytes, uploadBytesResumable } from 'firebase/storage';
 import { Timestamp } from 'firebase/firestore';
-import { BUCKET, ago, bid, clientStorage, hex32, md5, rulesEnv, seed, seedBackup, seedConfig } from '../helpers.js';
+import { BUCKET, PROJECT, ago, bid, claims, clientStorage, hex32, md5, rulesEnv, seed, seedBackup, seedConfig } from '../helpers.js';
 
 const ALICE = 'alice0000000000000000000001';
 const BOB = 'bob00000000000000000000000002';
@@ -24,13 +24,13 @@ const payload = (n, fill = 3) => new Uint8Array(n).fill(fill);
 const path = (backupId, id, uid = ALICE) => `heycam/u/${uid}/${backupId}/b/${id}`;
 
 /** A backup with one blob doc for `bytes`; returns { backupId, id }. */
-async function backupWithBlob(bytes, { state = 'up', size = bytes.length, md5Value = md5(bytes), user = {} } = {}) {
+async function backupWithBlob(bytes, { state = 'up', size = bytes.length, md5Value = md5(bytes), refAt = null, user = {} } = {}) {
   const id = bid();
   const { backupId } = await seedBackup(env, ALICE, {
     user,
     extra: {
       [`heycam_users/${ALICE}/blobs/${id}`]: {
-        size, state, createdAt: ago(MIN), unrefSince: ago(MIN), refAt: null, md5: md5Value,
+        size, state, createdAt: ago(MIN), unrefSince: refAt === null ? ago(MIN) : null, refAt, md5: md5Value,
       },
     },
   });
@@ -54,13 +54,13 @@ async function resumable(storageRef, bytes, metadata = TYPE) {
 }
 
 describe('creating a blob object', () => {
-  it('is allowed once for an "up" blob doc of the same size and md5 (multipart upload)', async () => {
+  it('is allowed for an "up" blob doc of the same size (multipart upload)', async () => {
     const bytes = payload(1000);
     const { backupId, id } = await backupWithBlob(bytes);
     await assertSucceeds(uploadBytes(ref(clientStorage(env, ALICE), path(backupId, id)), bytes, TYPE));
   });
 
-  it('is allowed for a resumable upload: size and md5Hash are both set when the rules run (emulator)', async () => {
+  it('is allowed for a resumable upload, whose result carries the md5 the phone compares (§5.5 step 4)', async () => {
     const bytes = payload(300 * 1024 + 17);
     const { backupId, id } = await backupWithBlob(bytes);
     const result = await resumable(ref(clientStorage(env, ALICE), path(backupId, id)), bytes);
@@ -77,14 +77,17 @@ describe('creating a blob object', () => {
     await assertFails(resumable(ref(clientStorage(env, ALICE), path(b.backupId, b.id)), large));
   });
 
-  it('is denied when the md5 differs from the blob doc, for either protocol', async () => {
-    const small = payload(1000);
-    let b = await backupWithBlob(small, { md5Value: md5(payload(1000, 4)) });
-    await assertFails(uploadBytes(ref(clientStorage(env, ALICE), path(b.backupId, b.id)), small, TYPE));
-    // §5.5 step 1.3: a resumed session with re-encrypted bytes has the right size and the wrong md5.
+  it('a same-size re-encrypted upload for an "up" blob is allowed (heal §5.8, lost .enc §5.12)', async () => {
+    // The blob doc keeps the md5 of the first encryption; a holder phone uploads a new one, other bytes, same size.
+    const first = payload(1000, 4);
+    const again = payload(1000);
+    let b = await backupWithBlob(first, { refAt: ago(MIN) });
+    const healed = await assertSucceeds(uploadBytes(ref(clientStorage(env, ALICE), path(b.backupId, b.id)), again, TYPE));
+    assert.equal(healed.metadata.md5Hash, md5(again));
+    assert.notEqual(healed.metadata.md5Hash, md5(first));
     const large = payload(300 * 1024);
-    b = await backupWithBlob(large, { md5Value: md5(payload(300 * 1024, 4)) });
-    await assertFails(resumable(ref(clientStorage(env, ALICE), path(b.backupId, b.id)), large));
+    b = await backupWithBlob(payload(300 * 1024, 4), { refAt: ago(MIN) });
+    await assertSucceeds(resumable(ref(clientStorage(env, ALICE), path(b.backupId, b.id)), large));
   });
 
   it('is denied with another content type', async () => {
@@ -163,7 +166,10 @@ describe('an existing blob object', () => {
       size: bytes.length, state: 'up', createdAt: ago(MIN), unrefSince: Timestamp.now(), refAt: null, md5: md5(bytes),
     } });
     await assertFails(uploadBytes(r, bytes, TYPE));
+    // A heal attempt by a second holder (other bytes, same size) is denied too: the object exists (§5.8).
+    await assertFails(uploadBytes(r, payload(bytes.length, 9), TYPE));
     await assertFails(updateMetadata(r, { contentType: 'application/octet-stream', customMetadata: { a: 'b' } }));
+    assert.deepEqual(new Uint8Array(await getBytes(r)), bytes);
   });
 
   it('is never deleted or listed by a client', async () => {
@@ -178,5 +184,33 @@ describe('everything else in the bucket', () => {
     await assertFails(uploadBytes(ref(s, `heycam/u/${ALICE}/x`), payload(10), TYPE));
     await assertFails(uploadBytes(ref(s, `users/${ALICE}/photo.jpg`), payload(10), TYPE));
     await assertFails(getBytes(ref(s, `heycam/u/${ALICE}/x`)));
+  });
+});
+
+describe('what the Storage emulator gives the rules (design §13.3)', () => {
+  // A probe rule set, loaded for the last test of this file: it allows an upload only if request.resource.md5Hash
+  // equals the md5 the client states in its metadata. storage.rules itself does not check the md5 (its comment says
+  // why), so this keeps the fact for Gate B.
+  const PROBE = `rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /probe/{name} { allow create: if request.resource.md5Hash == request.resource.metadata.expect; }
+  }
+}`;
+  let probe;
+  before(async () => { probe = await initializeTestEnvironment({ projectId: PROJECT, storage: { rules: PROBE } }); });
+  after(async () => {
+    await probe.cleanup();
+    await (await rulesEnv()).cleanup();                   // storage.rules back in place for the next test file
+  });
+
+  it('request.resource.md5Hash is the md5 of the uploaded bytes, for a resumable upload too (emulator)', async () => {
+    const s = probe.authenticatedContext(ALICE, claims()).storage(`gs://${BUCKET}`);
+    const bytes = payload(300 * 1024 + 5);
+    const meta = (expect) => ({ ...TYPE, customMetadata: { expect } });
+    await assertSucceeds(uploadBytes(ref(s, `probe/${bid()}`), payload(1000), meta(md5(payload(1000)))));
+    await assertFails(uploadBytes(ref(s, `probe/${bid()}`), payload(1000), meta(md5(payload(1000, 4)))));
+    await assertSucceeds(resumable(ref(s, `probe/${bid()}`), bytes, meta(md5(bytes))));
+    await assertFails(resumable(ref(s, `probe/${bid()}`), bytes, meta(md5(payload(bytes.length, 4)))));
   });
 });
