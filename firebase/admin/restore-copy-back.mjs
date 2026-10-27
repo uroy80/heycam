@@ -2,17 +2,20 @@
 // Step 3 of the restore runbook (design §5.7, README "Restore"): copies users from a restored database
 // (restore-YYYYMMDD) back into (default). Deploy the kill-switch rules first, so no phone writes meanwhile.
 //
-// Per user, heycam_users/{uid} with its subcollections and entitlements/{uid}. It never deletes anything, skips
-// users whose account is gone, and skips users whose live backup has another backupId (a newer backup). Documents
-// already in (default) are kept unless --overwrite. Then it raises seq to the highest record seq and reconciles
-// usage and devices. Afterwards: bump-epoch.mjs, then the normal rules.
+// Per user, heycam_users/{uid} with its subcollections and entitlements/{uid}. It never deletes anything. It skips
+// users whose account is gone, whose backup was deleted since the snapshot (a purge is recorded or under way), and
+// whose live backup has another backupId (a newer backup). A user with no live backup at all was either lost or
+// deleted their backup more than a day ago, which nothing records: --all skips them unless --include-missing, and
+// --uid copies them (the owner named them). Documents already in (default) are kept unless --overwrite. Then it
+// raises seq to the highest record seq and reconciles usage and devices. Afterwards: bump-epoch.mjs, then the
+// normal rules.
 //
-//   node admin/restore-copy-back.mjs --project prod --from restore-20261101 --all
+//   node admin/restore-copy-back.mjs --project prod --from restore-20261101 --all [--include-missing]
 //   node admin/restore-copy-back.mjs --project prod --from restore-20261101 --uid <uid> [--uid <uid>…] [--overwrite]
 import { missingAuthUsers, reconcileDevices, reconcileUsage } from '../functions/src/maintenance.js';
 import { args, confirm, connect, exit, run } from './lib.mjs';
 
-const USAGE = `Usage: node admin/restore-copy-back.mjs --project <prod|dev|id> --from <database> (--all | --uid <uid>…) [--overwrite] [--yes]`;
+const USAGE = `Usage: node admin/restore-copy-back.mjs --project <prod|dev|id> --from <database> (--all [--include-missing] | --uid <uid>…) [--overwrite] [--yes]`;
 
 /** Copies `docs` into `target`; returns how many were written. Existing docs are kept unless `overwrite`. */
 async function copy(target, docs, overwrite) {
@@ -33,8 +36,10 @@ async function copy(target, docs, overwrite) {
 run(async () => {
   const values = args({
     from: { type: 'string' }, all: { type: 'boolean' }, uid: { type: 'string', multiple: true }, overwrite: { type: 'boolean' },
+    'include-missing': { type: 'boolean' },
   }, USAGE);
   if (!values.from || values.from === '(default)' || !values.all === !values.uid) exit(USAGE);
+  if (values['include-missing'] && !values.all) exit(USAGE);
   const ctx = connect(values);
   const source = ctx.firestore(values.from);
   const target = ctx.db;
@@ -44,13 +49,20 @@ run(async () => {
     : [...new Set(values.uid)].sort();
   const gone = await missingAuthUsers(ctx, uids);
   const plan = [];
+  const copyMissing = Boolean(values.uid || values['include-missing']);
   for (const uid of uids) {
     const src = await source.doc(`heycam_users/${uid}`).get();
     const live = await target.doc(`heycam_users/${uid}`).get();
+    const purges = (await target.collection('purges').where('uid', '==', uid).get()).docs.map((d) => d.data());
+    const purged = src.exists && purges.some((p) => p.account || p.backupId === src.get('backupId'));
     if (gone.has(uid)) plan.push({ uid, skip: 'account deleted since the backup' });
     else if (!src.exists) plan.push({ uid, skip: 'no backup in the restored database' });
+    else if (purged) plan.push({ uid, skip: 'backup deleted since the snapshot (a purge is recorded)' });
+    else if (live.exists && live.get('purging')) plan.push({ uid, skip: 'backup being deleted' });
     else if (live.exists && live.get('backupId') !== src.get('backupId')) plan.push({ uid, skip: 'a newer backup is live' });
-    else plan.push({ uid });
+    else if (!live.exists && !copyMissing) {
+      plan.push({ uid, skip: 'no live backup (lost, or deleted by its user): --uid or --include-missing copies it' });
+    } else plan.push({ uid });
   }
   for (const p of plan) console.log(`  ${p.uid}  ${p.skip ? `skip: ${p.skip}` : 'copy'}`);
   const todo = plan.filter((p) => !p.skip);

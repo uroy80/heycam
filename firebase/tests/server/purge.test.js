@@ -4,6 +4,7 @@ import { after, before, beforeEach, describe, it } from 'node:test';
 import { assertFails } from '@firebase/rules-unit-testing';
 import { doc, runTransaction, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore';
 import { ref, uploadBytes } from 'firebase/storage';
+import { rerunPurges } from '../../functions/src/maintenance.js';
 import { purgeUser } from '../../functions/src/purge.js';
 import { client, clientStorage, hex32, md5, newBlob, record, rulesEnv } from '../helpers.js';
 import { clearAll, data, docExists, exists, hex, objectsUnder, putObject, seedTree, serverContext } from './admin-env.js';
@@ -11,6 +12,7 @@ import { clearAll, data, docExists, exists, hex, objectsUnder, putObject, seedTr
 const { ctx } = serverContext();
 const ALICE = 'alice0000000000000000000001';
 const BOB = 'bob00000000000000000000000002';
+const HOUR = 60 * 60 * 1000;
 
 let env;
 before(async () => { env = await rulesEnv(); });
@@ -140,6 +142,66 @@ describe('backup purge (onBackupPurgeRequested)', () => {
     const a = await tree(ALICE);
     assert.deepEqual(await purgeUser(ctx, ALICE, { account: false, requestedAt: null }), { backupId: a.backupId });
     assert.equal(await docExists(ctx, `heycam_users/${ALICE}`), false);
+  });
+});
+
+describe('a purge that stops', () => {
+  /** ctx.db, except that the first transaction commits and then the process "dies". */
+  const dyingAfterFirstTransaction = () => new Proxy(ctx.db, {
+    get(target, prop) {
+      if (prop === 'runTransaction') {
+        return async (...args) => {
+          await target.runTransaction(...args);
+          throw new Error('process killed');
+        };
+      }
+      const v = Reflect.get(target, prop);
+      return typeof v === 'function' ? v.bind(target) : v;
+    },
+  });
+
+  for (const account of [false, true]) {
+    it(`right after setting purging (${account ? 'account' : 'backup'}) is recorded and finished by the re-run`, async () => {
+      const a = await tree(ALICE, { blobs: [{ size: 100 }], records: [{ seq: 1 }] });
+      const requestedAt = account ? null : await request(ALICE);
+      await assert.rejects(purgeUser({ ...ctx, db: dyingAfterFirstTransaction() }, ALICE, { account, requestedAt }), /process killed/);
+      // Phones see "purging" and wait (§5.10); the re-run record was written in the same commit.
+      assert.equal((await data(ctx, `heycam_users/${ALICE}`)).purging, true);
+      const id = `purges/${ALICE}-${account ? 'all' : a.backupId}`;
+      assert.equal((await data(ctx, id)).backupId, a.backupId);
+
+      assert.deepEqual(await rerunPurges(ctx, { now: Date.now() + 3 * HOUR }), { done: 1, failed: 0 });
+      assert.equal(await docExists(ctx, `heycam_users/${ALICE}`), false);
+      for (const sub of ['meta', 'keys', 'devices', 'records', 'blobs']) {
+        assert.equal((await ctx.db.collection(`heycam_users/${ALICE}/${sub}`).get()).size, 0, sub);
+      }
+      assert.deepEqual(await objectsUnder(ctx, `heycam/u/${ALICE}/`), []);
+      assert.equal(await docExists(ctx, id), false);
+    });
+  }
+
+  it('halfway through its deletes keeps the user doc "purging" for the re-run, never a parentless tree', async () => {
+    const a = await tree(ALICE);
+    const requestedAt = await request(ALICE);
+    let calls = 0;
+    const failing = new Proxy(ctx.db, {
+      get(target, prop) {
+        if (prop === 'recursiveDelete') {
+          return async (ref) => {
+            if (++calls === 2) throw Object.assign(new Error(`delete failed under ${ref.path}`), { code: 14 });
+            return target.recursiveDelete(ref);
+          };
+        }
+        const v = Reflect.get(target, prop);
+        return typeof v === 'function' ? v.bind(target) : v;
+      },
+    });
+    await assert.rejects(purgeUser({ ...ctx, db: failing }, ALICE, { account: false, requestedAt }), /delete failed/);
+    assert.equal((await data(ctx, `heycam_users/${ALICE}`)).purging, true);
+    assert.equal(await docExists(ctx, `purges/${ALICE}-${a.backupId}`), true);
+    await rerunPurges(ctx, { now: Date.now() + 3 * HOUR });
+    assert.equal(await docExists(ctx, `heycam_users/${ALICE}`), false);
+    assert.deepEqual(await ctx.db.doc(`heycam_users/${ALICE}`).listCollections(), []);
   });
 });
 

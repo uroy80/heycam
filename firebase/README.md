@@ -57,10 +57,12 @@ Facts the emulator runs settled (design §13.3), 2026-10-27, firebase-tools 15.3
 - `let` inside a rules function compiles and works (`validRecord`).
 - An 8-item push transaction (16 access calls) is accepted.
 - The Storage emulator judges an upload once, when it finishes, with `request.resource.size` and
-  `request.resource.md5Hash` computed from the bytes, for multipart and resumable uploads alike. So `storage.rules`
-  checks the md5 (design §5.5). Production may judge a resumable upload when the session starts, before the md5 is
-  known: if uploads from a phone are denied on dev in Gate B, delete the `md5Hash` line and redeploy the rules
-  (the app's own md5 check after the upload stays).
+  `request.resource.md5Hash` computed from the bytes, for multipart and resumable uploads alike (a probe rule in
+  `tests/rules/storage.test.js` keeps proving the md5 part).
+- `storage.rules` still does not check the md5, unlike design §5.5's plan: a blob doc's md5 never changes, and a
+  phone that heals a lost or bad object (§5.8) or re-encrypts after losing its `.enc` (§5.12) uploads a new
+  encryption, the same size with other bytes. The app compares the md5 after every upload and marks a mismatch
+  `bad`; GC then deletes that object and a phone holding the file uploads it again.
 - The emulator also judges a replacement as a create, so the create rule says `resource == null`.
 - An aggregate query inside an Admin transaction works, and a reconcile racing client increments loses none.
 - The functions emulator fires the 1st-gen `onDelete` auth trigger for an Auth REST deletion.
@@ -68,7 +70,8 @@ Facts the emulator runs settled (design §13.3), 2026-10-27, firebase-tools 15.3
   not a retryable conflict).
 
 Still to prove on a real project: whether a deletion in the Firebase console fires `onAuthUserDeleted` (Gate A),
-and the md5 point above (Gate B).
+and that production, like the emulator, gives the rules a resumable upload's final `request.resource.size`
+(Gate B: a phone's uploads to dev would be denied otherwise).
 
 ## Deploy
 
@@ -117,6 +120,21 @@ heypdf) cannot delete them by accident.
 npx --no firebase firestore:backups:schedules:create --database '(default)' --recurrence 'DAILY' --retention 7d --project prod
 ```
 
+### GC backlog alert (prod, once, with design §2.3 step 16)
+
+Every hourly `gc` run logs `gcBacklog` with `n`, the blobs unreferenced for more than 14 days that are still there
+(also kept in `ops/maintenance.gcBacklog`). A backlog that stays above 20,000 for a day means GC is falling behind,
+and users drift towards "Backup full". As in step 16, the menu labels are from the docs: confirm them in the console.
+
+1. Google Cloud console (prod) → **Logging → Log-based metrics → Create metric**. Type **Distribution**, name
+   `heycam_gc_backlog`, filter `jsonPayload.message="gcBacklog"`, field name `jsonPayload.n` → **Create metric**.
+2. **Monitoring → Alerting → Create policy → Select a metric** → `logging/user/heycam_gc_backlog`. Rolling window
+   **2 hours** (so every window holds a run), function **mean**; threshold **above 20000**; retest window **1 day**
+   (or the longest the console offers) → the owner's email channel from step 16 → **Create**.
+
+When it fires: in Logs Explorer, look for `gc: blob failed` lines, and check that `ops/maintenance.gcLastRun` is
+recent (Cloud Scheduler → `gc` → **Force run** if not). A backlog that is going down needs no action.
+
 ### config/heycam (each project, once)
 
 ```sh
@@ -149,8 +167,11 @@ Undo: redeploy the normal rules from the current tag (`--only firestore:rules,st
    `npx --no firebase firestore:backups:list --project prod`, then
    `npx --no firebase firestore:databases:restore --database restore-YYYYMMDD --backup <backup name> --project prod`.
 3. `node admin/restore-copy-back.mjs --project prod --from restore-YYYYMMDD --all` (or `--uid …` for some users).
-   It skips deleted accounts and newer backups, never deletes, raises `seq` to the highest record and
-   reconciles usage and devices.
+   It never deletes. It skips deleted accounts, backups deleted since the snapshot (a `purges` record or a purge
+   under way shows it) and newer backups; it raises `seq` to the highest record and reconciles usage and devices.
+   `--all` also skips users with no live backup at all: the loss may have taken their user doc, or they deleted
+   the backup more than a day ago, and nothing tells the two apart. If the loss did take whole user docs, name
+   those users with `--uid`, or add `--include-missing`, which also brings back backups their users deleted.
 4. Orphan sweep: Cloud Scheduler → `maintenance` → Force run (repeat until `ops/maintenance.usersCursor` is back
    to empty, one slice per run).
 5. `node admin/bump-epoch.mjs --project prod`. Every phone reconciles once and re-pushes what the server lost.
@@ -176,9 +197,9 @@ which only you see; the functions' logs carry 6 characters.
 | `freeze-user.mjs --uid …\|--email … [--off]` | Sets or clears `frozen` (all writes from that account stop) |
 | `set-config.mjs [--init] [--sync on\|off] [--min-version N]` | `config/heycam`: create it, the 6-hour kill switch, the minimum app version |
 | `bump-epoch.mjs` | `config/heycam.serverEpoch += 1` (restore step 5) |
-| `restore-copy-back.mjs --from … --all\|--uid …` | Restore step 3 |
+| `restore-copy-back.mjs --from … --all [--include-missing]\|--uid …` | Restore step 3 |
 | `reset-reviewer.mjs [--email play-review@edgr.in]` | Creates or resets the Play reviewer account with the password you type (verified email) and empties its backup |
-| `usage-report.mjs [--top N]` | Counts and bytes: totals, top accounts by records, bytes and today's writes, and backups whose every phone has `ac == false` |
+| `usage-report.mjs [--top N] [--orphans]` | Counts and bytes: totals, top accounts by records, bytes and today's writes, and backups whose every phone has `ac == false`. `--orphans`: the uids with heycam data and no Auth account |
 
 ### Account deletion by email (design §8.3; target 7 days)
 
@@ -192,6 +213,20 @@ Backup only: `node admin/purge-backup.mjs --project prod --email <address>`.
 
 Until Gate A shows that a deletion in the Firebase console fires `onAuthUserDeleted`, use the script, not the
 console.
+
+### When the orphan sweep refuses ("… deleting none of them this run")
+
+`maintenance` logs this error when more than 25 uids, and more than a tenth, of a slice (or of the Storage folders
+in its uid range) have no Auth account. A broken lookup looks the same as many real deletions whose trigger
+failed, so the sweep deletes nothing, and the error comes back every day until you act:
+
+1. Check that the error is from the right project (the project picker in Logs Explorer) and that the lookup works
+   there: Firebase console → Authentication lists users, and `heycam-functions` has Firebase Authentication Viewer
+   (design §2.3 step 11).
+2. `node admin/usage-report.mjs --project prod --orphans` lists the uids. Search a few of them in Firebase console
+   → Authentication: each must really be gone.
+3. For each uid: `node admin/purge-backup.mjs --project prod --uid <uid> --account` (it refuses a uid that still
+   has an account). The error stops once the slices are below the limit.
 
 ### When a usage alert fires (design §2.3 step 16)
 

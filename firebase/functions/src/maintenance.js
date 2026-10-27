@@ -3,8 +3,8 @@
 // slice continues from ops/maintenance.usersCursor, so a full cycle over every user takes at most 6 days.
 //
 // ctx: { db, bucket, auth, FieldValue, Timestamp, AggregateField, log }.
-import { DAY, HEX32, HOUR, backupPrefix, heycamUidOf, inParallel, isUid, short, userPrefix } from './ids.js';
-import { purgeUser } from './purge.js';
+import { DAY, HEX32, HOUR, backupPrefix, heycamUidOf, inParallel, isUid, redact, short, userPrefix } from './ids.js';
+import { purgeTree, purgeUser } from './purge.js';
 import { deletePrefix, listPrefixes } from './storage.js';
 
 export const COMPACT_AFTER_MS = 180 * DAY;
@@ -101,22 +101,20 @@ export async function rerunPurges(ctx, { now = Date.now(), deadline = Infinity, 
         if (await authUserExists(ctx, uid)) {
           log.warn('purge re-run: the account exists again; data left alone', { uid: short(uid) });
         } else {
-          await db.recursiveDelete(db.doc(`heycam_users/${uid}`));
+          await purgeTree(ctx, uid, () => true);
           await deletePrefix(bucket, userPrefix(uid));
           await db.doc(`entitlements/${uid}`).delete();
         }
       } else if (HEX32.test(backupId ?? '')) {
-        const userRef = db.doc(`heycam_users/${uid}`);
-        const user = await userRef.get();
-        // A user doc with a different backupId is a new backup: leave it alone.
-        if (!user.exists || user.get('backupId') === backupId) await db.recursiveDelete(userRef);
+        // A user doc with a different backupId is a new backup, and so is one created while this runs: both stay.
+        await purgeTree(ctx, uid, (user) => user.get('backupId') === backupId);
         await deletePrefix(bucket, backupPrefix(uid, backupId));
       }
       await doc.ref.delete();
       done += 1;
     } catch (e) {
       failed += 1;
-      log.warn('purge re-run failed; retried tomorrow', { uid: short(uid), error: String(e?.message ?? e) });
+      log.warn('purge re-run failed; retried tomorrow', { uid: short(uid), error: redact(e?.message ?? e) });
     }
   }
   return { done, failed };
@@ -159,12 +157,13 @@ export async function reconcileUser(ctx, uid, { now = Date.now(), maxRecords = M
   const userRef = db.doc(`heycam_users/${uid}`);
   const user = await userRef.get();
   if (!user.exists) {
-    // Subcollections under a missing parent doc. A recorded purge owns them until its re-run; else delete them.
+    // Subcollections under a missing parent doc. A recorded purge owns them until its re-run; else delete them, but
+    // only while the doc stays missing (a backup started meanwhile keeps everything).
     const covered = !(await db.collection('purges').where('uid', '==', uid).limit(1).get()).empty;
     if (covered) return { orphan: true, deleted: false };
-    await db.recursiveDelete(userRef);
-    log.info('orphan subcollections deleted', { uid: short(uid) });
-    return { orphan: true, deleted: true };
+    const deleted = await purgeTree(ctx, uid, () => false);
+    if (deleted) log.info('orphan subcollections deleted', { uid: short(uid) });
+    return { orphan: true, deleted };
   }
   if (user.get('purging')) return { purging: true };
   const usedBytes = await reconcileUsage(ctx, userRef);
@@ -186,7 +185,7 @@ export async function reconcileUser(ctx, uid, { now = Date.now(), maxRecords = M
 /**
  * 5. Storage objects of uids in (lower, upper] (upper null = no end): a uid with no Auth account or no user doc
  * loses its whole prefix (a backup's user doc is always created before its files); otherwise every backupId
- * prefix but the live one is deleted.
+ * prefix but the live one is deleted. A uid that fails is counted and retried in the next cycle.
  */
 export async function sweepStorage(ctx, { lower = '', upper = null, deadline = Infinity } = {}) {
   const { db, bucket, log } = ctx;
@@ -196,28 +195,34 @@ export async function sweepStorage(ctx, { lower = '', upper = null, deadline = I
   const noAccount = plausiblyMissing(ctx, await missingAuthUsers(ctx, uids), uids.length, 'storage sweep');
   let users = 0;
   let backups = 0;
+  let failed = 0;
   for (const uid of uids) {
     if (Date.now() >= deadline) break;
-    const user = await db.doc(`heycam_users/${uid}`).get();
-    if (noAccount.has(uid) || !user.exists) {
-      await deletePrefix(bucket, userPrefix(uid));
-      users += 1;
-      continue;
-    }
-    if (user.get('purging')) continue;
-    const live = user.get('backupId');
-    for (const p of await listPrefixes(bucket, userPrefix(uid))) {
-      const backupId = p.slice(userPrefix(uid).length, -1);
-      if (backupId === live) continue;
-      if (!HEX32.test(backupId)) {
-        log.warn('storage sweep: unexpected folder left alone', { uid: short(uid) });
+    try {
+      const user = await db.doc(`heycam_users/${uid}`).get();
+      if (noAccount.has(uid) || !user.exists) {
+        await deletePrefix(bucket, userPrefix(uid));
+        users += 1;
         continue;
       }
-      await deletePrefix(bucket, backupPrefix(uid, backupId));
-      backups += 1;
+      if (user.get('purging')) continue;
+      const live = user.get('backupId');
+      for (const p of await listPrefixes(bucket, userPrefix(uid))) {
+        const backupId = p.slice(userPrefix(uid).length, -1);
+        if (backupId === live) continue;
+        if (!HEX32.test(backupId)) {
+          log.warn('storage sweep: unexpected folder left alone', { uid: short(uid) });
+          continue;
+        }
+        await deletePrefix(bucket, backupPrefix(uid, backupId));
+        backups += 1;
+      }
+    } catch (e) {
+      failed += 1;
+      log.warn('storage sweep failed; retried next cycle', { uid: short(uid), error: redact(e?.message ?? e) });
     }
   }
-  return { users, backups };
+  return { users, backups, failed };
 }
 
 /**
@@ -260,14 +265,23 @@ export async function reconcileSlice(ctx, {
         if (r.frozen) stats.frozen += 1;
       } catch (e) {
         stats.failed += 1;
-        log.warn('reconcile failed; retried next cycle', { uid: short(uid), error: String(e?.message ?? e) });
+        log.warn('reconcile failed; retried next cycle', { uid: short(uid), error: redact(e?.message ?? e) });
       }
     });
     reached = chunk[chunk.length - 1];
   }
   const atEnd = complete && start + size >= ids.length;
   const upper = atEnd ? null : reached;
-  const storage = Date.now() < deadline ? await sweepStorage(ctx, { lower, upper, deadline }) : null;
+  let storage = null;
+  if (Date.now() < deadline) {
+    try {
+      storage = await sweepStorage(ctx, { lower, upper, deadline });
+    } catch (e) {
+      // The Firestore part is done, so the cursor still moves on; runMaintenance reports the failed sweep.
+      log.error('storage sweep failed', { error: redact(e?.stack ?? e) });
+      storage = { error: true };
+    }
+  }
   return { nextCursor: atEnd ? '' : reached, lower, upper, ...stats, storage };
 }
 
@@ -286,16 +300,22 @@ export async function runMaintenance(ctx, {
       result[name] = await fn();
     } catch (e) {
       errors.push(name);
-      log.error(`maintenance: ${name} failed`, { error: String(e?.stack ?? e) });
+      log.error(`maintenance: ${name} failed`, { error: redact(e?.stack ?? e) });
     }
   };
   await step('compaction', () => compactTombstones(ctx, { now }));
   await step('purges', () => rerunPurges(ctx, { now, deadline }));
   await step('slice', () => reconcileSlice(ctx, { now, cursor: ops.usersCursor ?? '', minSlice, deadline, maxRecords }));
+  if (result.slice?.storage?.error) errors.push('storage sweep');
   const update = { lastRun: FieldValue.serverTimestamp() };
   if (result.slice) update.usersCursor = result.slice.nextCursor;
   await opsRef.set(update, { merge: true });
-  log.info('maintenance', { ...result, errors });
+  // The slice bounds are uids: the log gets 6 characters of each, like every other line.
+  const slice = result.slice && {
+    ...result.slice, nextCursor: short(result.slice.nextCursor), lower: short(result.slice.lower),
+    upper: result.slice.upper === null ? null : short(result.slice.upper),
+  };
+  log.info('maintenance', { ...result, slice, errors });
   if (errors.length) throw new Error(`maintenance steps failed: ${errors.join(', ')}`);
   return result;
 }

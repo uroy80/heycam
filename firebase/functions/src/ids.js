@@ -16,6 +16,26 @@ export function isUid(uid) {
 /** Logs carry only the first 6 characters of a uid (design §7.3). */
 export function short(uid) { return String(uid).slice(0, 6); }
 
+// A uid as the first id after these, in a Firestore document path or a Storage object name (also URL-encoded, as
+// Cloud Storage errors spell request URLs).
+const UID_IN_PATH = /(heycam_users|entitlements|purges|heycam(?:\/|%2F)u)(\/|%2F)([^/%\s"'`?#&,;)\]]+)/gi;
+
+/** `text` with every uid in a heycam path cut to 6 characters: for error messages that reach the logs. */
+export function redact(text) {
+  return String(text).replace(UID_IN_PATH, (_, head, sep, id) => `${head}${sep}${short(id)}`);
+}
+
+/**
+ * `e` as a function may rethrow it: the runtime logs an uncaught error's message and stack in full, so both carry
+ * shortened uids. `code` stays, for callers that test it.
+ */
+export function redactError(e) {
+  const out = new Error(redact(e?.message ?? e));
+  if (e?.code !== undefined) out.code = e.code;
+  out.stack = redact(e?.stack ?? out.stack);
+  return out;
+}
+
 export const userPrefix = (uid) => `heycam/u/${uid}/`;
 export const backupPrefix = (uid, backupId) => `heycam/u/${uid}/${backupId}/`;
 export const blobObject = (uid, backupId, bid) => `heycam/u/${uid}/${backupId}/b/${bid}`;

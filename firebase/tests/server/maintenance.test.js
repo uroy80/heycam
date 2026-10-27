@@ -14,6 +14,67 @@ const ago = (ms) => ctx.Timestamp.fromMillis(Date.now() - ms);
 const account = (uid) => ctx.auth.createUser({ uid, email: `${uid}@example.com` });
 const uidN = (n) => `user${String(n).padStart(24, '0')}`;
 
+/** ctx, except that a phone acts (`then`) right after the first transaction commits. */
+function phoneActsAfterFirstTransaction(then) {
+  let first = true;
+  const db = new Proxy(ctx.db, {
+    get(target, prop) {
+      if (prop === 'runTransaction') {
+        return async (...args) => {
+          const result = await target.runTransaction(...args);
+          if (first) {
+            first = false;
+            await then();
+          }
+          return result;
+        };
+      }
+      const v = Reflect.get(target, prop);
+      return typeof v === 'function' ? v.bind(target) : v;
+    },
+  });
+  return { ...ctx, db };
+}
+
+/** A bucket whose deletes fail for the object names `deleteFails` picks, and whose listings fail where `listFails` says. */
+function brokenBucket({ deleteFails = () => false, listFails = () => false }) {
+  const unavailable = (what) => Object.assign(new Error(`503 Service Unavailable: ${what}`), { code: 503 });
+  return new Proxy(ctx.bucket, {
+    get(target, prop) {
+      if (prop === 'file') {
+        return (name, ...rest) => {
+          const file = target.file(name, ...rest);
+          if (deleteFails(name)) file.delete = async () => { throw unavailable(name); };
+          return file;
+        };
+      }
+      if (prop === 'getFiles') {
+        return async (query, ...rest) => {
+          if (listFails(query)) throw unavailable(query.prefix);
+          return target.getFiles(query, ...rest);
+        };
+      }
+      const v = Reflect.get(target, prop);
+      return typeof v === 'function' ? v.bind(target) : v;
+    },
+  });
+}
+
+/** The new backup a phone creates in one transaction (§5.10), with one blob and its object. */
+async function newBackup(uid) {
+  return seedTree(ctx, uid, { blobs: [{}], devices: [{}] });
+}
+
+async function assertIntact(uid, backup) {
+  const user = await data(ctx, `heycam_users/${uid}`);
+  assert.equal(user?.backupId, backup.backupId);
+  assert.equal(user.purging, undefined);
+  for (const path of ['keys/recovery', 'meta/usage', `devices/${backup.deviceIds[0]}`, `blobs/${backup.bids[0]}`]) {
+    assert.equal(await docExists(ctx, `heycam_users/${uid}/${path}`), true, path);
+  }
+  assert.equal(await exists(ctx, `heycam/u/${uid}/${backup.backupId}/b/${backup.bids[0]}`), true);
+}
+
 let env;
 before(async () => { env = await rulesEnv(); });
 after(async () => { await env.cleanup(); });
@@ -106,6 +167,45 @@ describe('purge re-runs', () => {
     assert.deepEqual(await objectsUnder(ctx, `heycam/u/${uid}/`), []);
   });
 
+  it('backup: a user doc still holding the purged backupId is locked ("purging") before its tree goes', async () => {
+    const uid = uidN(1);
+    const restored = await seedTree(ctx, uid, { blobs: [{}] });       // e.g. copied back by a restore
+    await rerun(uid, { backupId: restored.backupId });
+    let seen;
+    const watching = phoneActsAfterFirstTransaction(async () => { seen = await data(ctx, `heycam_users/${uid}`); });
+    assert.deepEqual(await rerunPurges(watching), { done: 1, failed: 0 });
+    assert.equal(seen.purging, true);
+    assert.equal(await docExists(ctx, `heycam_users/${uid}`), false);
+  });
+
+  it('backup: never deletes a backup created while the re-run is under way', async () => {
+    const uid = uidN(1);
+    const old = hex();
+    // What a purge that failed halfway left: docs under a missing user doc, and a late object.
+    await ctx.db.doc(`heycam_users/${uid}/records/${hex()}`).set({ seq: 4, del: false, kv: 1, t: ago(DAY), ct: Buffer.alloc(9) });
+    const late = `heycam/u/${uid}/${old}/b/${uuid()}`;
+    await putObject(ctx, late);
+    await rerun(uid, { backupId: old });
+    let fresh;
+    const racing = phoneActsAfterFirstTransaction(async () => { fresh = await newBackup(uid); });
+    assert.deepEqual(await rerunPurges(racing), { done: 1, failed: 0 });
+    assert.ok(fresh, 'the phone acted');
+    await assertIntact(uid, fresh);
+    assert.equal(await exists(ctx, late), false);
+    assert.equal(await docExists(ctx, `purges/${uid}-${old}`), false);
+  });
+
+  it('backup: deletes what a failed purge left under a missing user doc', async () => {
+    const uid = uidN(1);
+    const old = hex();
+    await ctx.db.doc(`heycam_users/${uid}/records/${hex()}`).set({ seq: 4, del: false, kv: 1, t: ago(DAY), ct: Buffer.alloc(9) });
+    await ctx.db.doc(`heycam_users/${uid}/meta/usage`).set({ usedBytes: 5 });
+    await rerun(uid, { backupId: old });
+    await rerunPurges(ctx);
+    assert.deepEqual(await ctx.db.doc(`heycam_users/${uid}`).listCollections(), []);
+    assert.equal(await docExists(ctx, `heycam_users/${uid}`), false);
+  });
+
   it('waits 2 hours after the purge', async () => {
     const uid = uidN(1);
     await seedTree(ctx, uid);
@@ -194,6 +294,18 @@ describe('reconciling a user', () => {
     assert.deepEqual(await reconcileUser(ctx, uidN(2)), { orphan: true, deleted: false });
     assert.equal((await ctx.db.collection(`heycam_users/${uidN(1)}/blobs`).get()).size, 0);
     assert.equal((await ctx.db.collection(`heycam_users/${uidN(2)}/blobs`).get()).size, 1);
+    assert.equal(await docExists(ctx, `heycam_users/${uidN(1)}`), false);
+  });
+
+  it('keeps everything under a user doc created while the orphans are deleted', async () => {
+    const uid = uidN(1);
+    await account(uid);
+    await ctx.db.doc(`heycam_users/${uid}/records/${hex()}`).set({ seq: 4, del: false, kv: 1, t: ago(DAY), ct: Buffer.alloc(9) });
+    let fresh;
+    const racing = phoneActsAfterFirstTransaction(async () => { fresh = await newBackup(uid); });
+    assert.deepEqual(await reconcileUser(racing, uid), { orphan: true, deleted: false });
+    assert.ok(fresh, 'the phone acted');
+    await assertIntact(uid, fresh);
   });
 });
 
@@ -240,6 +352,41 @@ describe('orphan sweeps', () => {
     const t = await seedTree(ctx, uid, { user: { purging: true }, blobs: [{}] });
     await reconcileSlice(ctx);
     assert.equal((await objectsUnder(ctx, `heycam/u/${uid}/${t.backupId}/`)).length, 1);
+  });
+});
+
+describe('a Storage sweep that fails', () => {
+  it('for one uid goes on with the next; the cursor still advances and the logs carry 6 characters', async () => {
+    const [a, b, c] = [uidN(1), uidN(2), uidN(3)];
+    for (const uid of [a, b, c]) {
+      await account(uid);
+      await seedTree(ctx, uid, { usedBytes: 99, objects: false });
+    }
+    const strays = [a, b, c].map((uid) => `heycam/u/${uid}/${hex()}/b/${uuid()}`);
+    for (const s of strays) await putObject(ctx, s);
+    const broken = { ...ctx, bucket: brokenBucket({ deleteFails: (name) => name.startsWith(`heycam/u/${a}/`) }) };
+    const result = await runMaintenance(broken, { minSlice: 2 });          // a and b
+    assert.deepEqual(result.slice.storage, { users: 0, backups: 1, failed: 1 });
+    assert.equal((await data(ctx, 'ops/maintenance')).usersCursor, b);
+    assert.deepEqual(await Promise.all(strays.map((s) => exists(ctx, s))), [true, false, true]);
+    assert.equal((await data(ctx, `heycam_users/${a}/meta/usage`)).usedBytes, 0);
+    const warning = logs.find((l) => l.message === 'storage sweep failed; retried next cycle');
+    assert.equal(warning.data.uid, a.slice(0, 6));
+    assert.match(warning.data.error, /503/);
+    for (const uid of [a, b, c]) assert.doesNotMatch(JSON.stringify(logs), new RegExp(uid));
+  });
+
+  it('as a whole still saves the cursor, and the run reports the failure', async () => {
+    const [a, b, c] = [uidN(1), uidN(2), uidN(3)];
+    for (const uid of [a, b, c]) {
+      await account(uid);
+      await seedTree(ctx, uid, { usedBytes: 99, objects: false });
+    }
+    const broken = { ...ctx, bucket: brokenBucket({ listFails: (q) => q.prefix === 'heycam/u/' }) };
+    await assert.rejects(runMaintenance(broken, { minSlice: 2 }), /maintenance steps failed: storage sweep/);
+    assert.equal((await data(ctx, 'ops/maintenance')).usersCursor, b);
+    assert.equal((await data(ctx, `heycam_users/${b}/meta/usage`)).usedBytes, 0);
+    assert.ok(logs.some((l) => l.level === 'error' && l.message === 'storage sweep failed'));
   });
 });
 

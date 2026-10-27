@@ -1,5 +1,5 @@
 // Cloud Storage deletes for purges, GC and the orphan sweep. Only prefixes under heycam/u/ are ever deleted.
-import { inParallel } from './ids.js';
+import { inParallel, redact } from './ids.js';
 
 /** Deletes one object; a missing object is not an error. Returns whether it existed. */
 export async function deleteObject(bucket, name) {
@@ -18,7 +18,7 @@ const DELETABLE = /^heycam\/u\/[^/]+\/([0-9a-f]{32}\/)?$/;
 /** Deletes every object under a user's or a backup's prefix. Returns the number deleted. */
 export async function deletePrefix(bucket, prefix) {
   if (!DELETABLE.test(prefix) || prefix.includes('/./') || prefix.includes('/../')) {
-    throw new Error(`refusing to delete prefix ${JSON.stringify(prefix)}`);
+    throw new Error(`refusing to delete prefix ${redact(JSON.stringify(prefix))}`);
   }
   let deleted = 0;
   const tried = new Set();
@@ -27,7 +27,7 @@ export async function deletePrefix(bucket, prefix) {
     const fresh = files.filter((f) => !tried.has(f.name));
     if (fresh.length === 0) {
       if (files.length === 0) return deleted;
-      throw new Error(`objects under ${prefix} survive deletion`);
+      throw new Error(`objects under ${redact(prefix)} survive deletion`);
     }
     await inParallel(fresh, 16, async (f) => {
       tried.add(f.name);

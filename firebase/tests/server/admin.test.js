@@ -145,6 +145,17 @@ describe('accounts and backups', () => {
     assert.match(out, /Backups 2 · records 3 · written today \(UTC\) 3 · 4\.0 MB · phones 4/);
     assert.match(out, new RegExp(`every phone has ac == false: 1\\n  ${a}  2 phones`));
   });
+
+  it('usage-report --orphans lists the uids with data and no Auth account, from Firestore and Storage', async () => {
+    const { uid: live } = await ctx.auth.createUser({ email: 'live@example.com' });
+    const [docOnly, filesOnly] = ['orph00000000000000000000000a', 'orph00000000000000000000000b'];
+    await seedTree(ctx, live, { blobs: [{}] });
+    await seedTree(ctx, docOnly, { objects: false });
+    await putObject(ctx, `heycam/u/${filesOnly}/${hex()}/b/${uuid()}`);
+    const out = await ok('usage-report', ['--orphans']);
+    assert.match(out, new RegExp(`no Auth account: 2 of 3\\n  ${docOnly}\\n  ${filesOnly}\\n`));
+    assert.doesNotMatch(out, new RegExp(live));
+  });
 });
 
 describe('restore-copy-back', () => {
@@ -175,5 +186,37 @@ describe('restore-copy-back', () => {
     assert.equal(user.seq, 3);                                             // at least every record's seq
     assert.equal((await ctx.db.collection(`heycam_users/${newer}/records`).get()).size, 1);
     assert.equal(await docExists(ctx, `heycam_users/${gone}`), false);
+  });
+
+  it('never brings back a backup its user deleted; one with no live doc only when named', async () => {
+    const from = 'restore-20261028';
+    const source = ctx.firestore(from);
+    const [dropped, purged, deleting] = ['c0py0000000000000000000000d', 'c0py0000000000000000000000e', 'c0py0000000000000000000000f'];
+    const ids = {};
+    for (const uid of [dropped, purged, deleting]) {
+      await ctx.auth.createUser({ uid });
+      ids[uid] = hex();
+      await source.doc(`heycam_users/${uid}`).set({ v: 1, seq: 1, compactedBelow: 0, deviceCount: 1, createdAt: ctx.Timestamp.now(), backupId: ids[uid] });
+      await source.doc(`heycam_users/${uid}/records/${hex()}`).set({ seq: 1, del: false, kv: 1, t: ctx.Timestamp.now(), ct: Buffer.alloc(5) });
+    }
+    // "Delete backup" a few hours ago: the re-run record is still there. Another purge is running now.
+    await ctx.db.doc(`purges/${purged}-${ids[purged]}`).set({ uid: purged, backupId: ids[purged], account: false, at: ctx.Timestamp.now() });
+    await ctx.db.doc(`heycam_users/${deleting}`).set({ v: 1, seq: 1, compactedBelow: 0, deviceCount: 1, createdAt: ctx.Timestamp.now(), backupId: ids[deleting], purging: true });
+
+    const all = await ok('restore-copy-back', ['--from', from, '--all', '--yes']);
+    assert.match(all, new RegExp(`${dropped}  skip: no live backup`));
+    assert.match(all, new RegExp(`${purged}  skip: backup deleted since the snapshot`));
+    assert.match(all, new RegExp(`${deleting}  skip: backup being deleted`));
+    assert.match(all, /Nothing to copy/);
+    assert.equal(await docExists(ctx, `heycam_users/${dropped}`), false);
+
+    const named = await ok('restore-copy-back', ['--from', from, '--uid', dropped, '--uid', purged, '--yes']);
+    assert.match(named, new RegExp(`${dropped}  copy`));
+    assert.match(named, new RegExp(`${purged}  skip: backup deleted since the snapshot`));
+    assert.equal((await data(ctx, `heycam_users/${dropped}`)).backupId, ids[dropped]);
+    assert.equal((await ctx.db.collection(`heycam_users/${dropped}/records`).get()).size, 1);
+    assert.equal(await docExists(ctx, `heycam_users/${purged}`), false);
+    assert.equal((await ctx.db.collection(`heycam_users/${deleting}/records`).get()).size, 0);
+    assert.equal((await script('restore-copy-back', ['--from', from, '--uid', dropped, '--include-missing', '--yes'])).code, 1);
   });
 });

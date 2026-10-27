@@ -3,7 +3,7 @@
 // delete blobs or lower usage; this is the only place that does both.
 //
 // ctx: { db, bucket, FieldValue, Timestamp, log }.
-import { DAY, HEX32, blobObject, heycamUidOf, inParallel, short } from './ids.js';
+import { DAY, HEX32, blobObject, heycamUidOf, inParallel, redact, short } from './ids.js';
 import { deleteObject } from './storage.js';
 
 export const GC_GRACE_MS = 14 * DAY;
@@ -115,7 +115,7 @@ async function eachBlob(ctx, query, deadline, users, fn, stats) {
           else stats.kept += 1;
         } catch (e) {
           stats.errors += 1;
-          ctx.log.warn('gc: blob failed', { uid: short(uid), error: String(e?.message ?? e) });
+          ctx.log.warn('gc: blob failed', { uid: short(uid), error: redact(e?.message ?? e) });
         }
       }
     });
