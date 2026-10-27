@@ -6,7 +6,7 @@ connected<Debug|Release>AndroidTest ends with this check for that module (build-
 check<Debug|Release>DeviceTestCount), and the whole run can be checked again from the repository root:
 
   ./gradlew connectedDebugAndroidTest                                        each module checks itself
-  python3 -I scripts/check-test-counts.py debug                              every module: 18
+  python3 -I scripts/check-test-counts.py debug                              every module: 20
   ./gradlew -Pheycam.testBuildType=release :app:connectedReleaseAndroidTest  checks app
   python3 -I scripts/check-test-counts.py release                            app 14, on the R8 build
 
@@ -23,7 +23,7 @@ import time
 import xml.etree.ElementTree as ElementTree
 
 MINIMUM = {
-    "debug": {"app": 14, "core/data": 1, "core/ocr": 2, "core/imaging": 1},
+    "debug": {"app": 14, "core/data": 1, "core/ocr": 2, "core/imaging": 1, "core/crypto": 2},
     "release": {"app": 14},
 }
 RESULTS = "build/outputs/androidTest-results/connected"
