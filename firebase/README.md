@@ -8,7 +8,7 @@ No service-account key file is ever created.
 
 | Path | What |
 |---|---|
-| `firebase.json`, `.firebaserc` | Deploy targets and emulator ports. Aliases: `prod` = `edgr-accounts`, `dev` = `edgr-accounts-dev`, `demo` = `demo-heycam` (emulators only) |
+| `firebase.json`, `.firebaserc` | Deploy targets and emulator ports. Aliases: `prod` = `edgr-accounts`, `dev` = `edgr-dev`, `demo` = `demo-heycam` (emulators only) |
 | `firestore.rules`, `storage.rules` | Per-uid isolation, the gap-free `seq` feed, final tombstones, exact usage increments, no client deletes, `backupId`, epochs, the device cap, quotas, `purging` / `frozen` |
 | `firestore.indexes.json` | The compaction index and the GC field overrides |
 | `firestore.rules.killswitch`, `storage.rules.killswitch`, `firebase.killswitch.json` | Deny-all rules for an immediate stop (config/heycam stays readable) |
@@ -236,4 +236,4 @@ freeze with `--off` after contact.
 ## Values
 
 - Auth action domain (verification and reset links): not recorded yet; note it here after design §2.2 step 5.4.
-- Buckets: `edgr-accounts.firebasestorage.app`, `edgr-accounts-dev.firebasestorage.app`.
+- Buckets: `edgr-accounts.firebasestorage.app`, `edgr-dev.firebasestorage.app`.
