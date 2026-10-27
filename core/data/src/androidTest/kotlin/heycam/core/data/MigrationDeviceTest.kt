@@ -53,7 +53,7 @@ class MigrationDeviceTest {
     }
 
     @Test
-    fun migratesV1OnTheDevicesSqlite() = runBlocking {
+    fun migratesV1OnTheDevicesSqlite() = runBlocking<Unit> {
         helper.createDatabase(1).use { v1 ->
             listOf(
                 "INSERT INTO folders(id, name, parentId, createdAt) VALUES (1, 'बिल', NULL, 1000)",
