@@ -1,0 +1,7 @@
+{
+  "projects": {
+    "prod": "edgr-accounts",
+    "dev": "edgr-accounts-dev",
+    "demo": "demo-heycam"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "heycam-admin",
+  "private": true,
+  "description": "Owner scripts for heycam's Firebase project, run with gcloud application-default credentials",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": "22"
+  },
+  "dependencies": {
+    "firebase-admin": "14.5.0"
+  }
+}

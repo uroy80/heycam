@@ -1,0 +1,9 @@
+rules_version = '2';
+// Kill switch (design §12.1): deployed with firebase.killswitch.json to stop every client write at once. Signed-in
+// users may still read config/heycam, so phones tell this apart from an App Check rejection (§4.5) and show
+// "Paused". Everything else is denied. Redeploy firestore.rules from the current firebase-* tag to undo it.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /config/heycam { allow get: if request.auth != null; }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "heycam-firebase",
+  "private": true,
+  "description": "Firebase CLI pinned for heycam's rules, indexes and functions (deploys and the emulators)",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "test": "npm --prefix tests test",
+    "test:triggers": "npm --prefix tests run test:triggers"
+  },
+  "devDependencies": {
+    "firebase-tools": "15.33.0"
+  }
+}

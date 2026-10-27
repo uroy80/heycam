@@ -33,3 +33,25 @@ updates:
         patterns: ["junit:*", "org.robolectric*", "com.google.truth*", "app.cash.turbine*", "io.github.takahirom.roborazzi*"]
     commit-message:
       prefix: deps
+
+  # firebase/: the pinned firebase-tools, the Cloud Functions, the rules and functions tests and the owner scripts,
+  # each with its own lockfile (installed with npm ci --ignore-scripts).
+  - package-ecosystem: npm
+    directories: ["/firebase", "/firebase/functions", "/firebase/tests", "/firebase/admin"]
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 14
+    ignore:
+      # firebase 13 and @firebase/rules-unit-testing 6 need Node 24; everything here stays on Node 22, the newest
+      # runtime 1st-gen functions offer (onAuthUserDeleted).
+      - dependency-name: "firebase"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@firebase/rules-unit-testing"
+        update-types: ["version-update:semver-major"]
+    groups:
+      firebase:
+        patterns: ["firebase*", "@firebase/*"]
+    commit-message:
+      prefix: deps
