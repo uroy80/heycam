@@ -1,0 +1,18 @@
+{
+  "indexes": [
+    { "collectionGroup": "records", "queryScope": "COLLECTION_GROUP",
+      "fields": [ { "fieldPath": "del", "order": "ASCENDING" }, { "fieldPath": "t", "order": "ASCENDING" } ] }
+  ],
+  "fieldOverrides": [
+    { "collectionGroup": "records", "fieldPath": "ct", "indexes": [] },
+    { "collectionGroup": "records", "fieldPath": "kv", "indexes": [] },
+    { "collectionGroup": "devices", "fieldPath": "ct", "indexes": [] },
+    { "collectionGroup": "keys", "fieldPath": "wrapped", "indexes": [] },
+    { "collectionGroup": "keys", "fieldPath": "commit", "indexes": [] },
+    { "collectionGroup": "blobs", "fieldPath": "md5", "indexes": [] },
+    { "collectionGroup": "blobs", "fieldPath": "unrefSince", "indexes": [
+        { "order": "ASCENDING", "queryScope": "COLLECTION" }, { "order": "ASCENDING", "queryScope": "COLLECTION_GROUP" } ] },
+    { "collectionGroup": "blobs", "fieldPath": "state", "indexes": [
+        { "order": "ASCENDING", "queryScope": "COLLECTION" }, { "order": "ASCENDING", "queryScope": "COLLECTION_GROUP" } ] }
+  ]
+}

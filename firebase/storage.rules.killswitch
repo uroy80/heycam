@@ -1,0 +1,7 @@
+rules_version = '2';
+// Kill switch (design §12.1): deployed with firebase.killswitch.json. No client reads or writes any object.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} { allow read, write: if false; }
+  }
+}

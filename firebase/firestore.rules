@@ -1,0 +1,159 @@
+rules_version = '2';
+// heycam backup (design §5.2, §7.1). Every client write is checked here; only the Admin SDK (Cloud Functions and the
+// owner's scripts in admin/) deletes anything or lowers usage. tests/rules/firestore.test.js covers every allow and
+// deny below; change both together.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function verifiedAs(uid) { return signedIn() && request.auth.uid == uid && request.auth.token.email_verified == true; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    // Sign-in within the last 5 minutes. auth_time is the ID token's sign-in time in seconds.
+    function recentSignIn() {
+      return timestamp.value(request.auth.token.auth_time * 1000) > request.time - duration.value(5, 'm');
+    }
+    function isHex32(s) { return s is string && s.matches('^[0-9a-f]{32}$'); }
+
+    // Readable by every signed-in user, also under the kill-switch rules: a denial here means App Check (§4.5).
+    match /config/heycam { allow get: if signedIn(); allow list, write: if false; }
+
+    match /entitlements/{uid} { allow get: if signedIn() && request.auth.uid == uid; allow list, write: if false; }
+
+    match /heycam_users/{uid} {
+      function me() { return verifiedAs(uid); }
+      function userPath()  { return /databases/$(database)/documents/heycam_users/$(uid); }
+      function keysPath()  { return /databases/$(database)/documents/heycam_users/$(uid)/keys/recovery; }
+      function usagePath() { return /databases/$(database)/documents/heycam_users/$(uid)/meta/usage; }
+      function entPath()   { return /databases/$(database)/documents/entitlements/$(uid); }
+      function configPath() { return /databases/$(database)/documents/config/heycam; }
+      function quota()      { return exists(entPath()) ? get(entPath()).data.quotaBytes : 1073741824; }
+      function maxDevices() { return exists(entPath()) ? get(entPath()).data.maxDevices : 10; }
+      // Writes stop while the server purges the backup or has frozen it (both Admin-only flags).
+      function open(u)  { return !u.get('purging', false) && !u.get('frozen', false); }
+      function live()   { return open(get(userPath()).data); }
+      // This request creates the backup: the user doc is absent before it and present after it.
+      function creating() { return !exists(userPath()) && existsAfter(userPath()); }
+
+      allow get: if me();
+      allow list, delete: if false;
+      // Only as part of the one create transaction (§5.10): keys/recovery and meta/usage are written alongside, and
+      // the device's own rule requires deviceCount == 1.
+      allow create: if me()
+        && request.resource.data.keys().hasOnly(['v','seq','compactedBelow','deviceCount','createdAt','backupId'])
+        && request.resource.data.v == 1 && request.resource.data.seq == 0
+        && request.resource.data.compactedBelow == 0 && request.resource.data.deviceCount == 1
+        && request.resource.data.createdAt == request.time && isHex32(request.resource.data.backupId)
+        && getAfter(keysPath()).data.backupId == request.resource.data.backupId
+        && existsAfter(usagePath());
+      allow update: if me() && open(resource.data) && (
+          ( changed().hasOnly(['seq']) && request.resource.data.seq is int
+            && request.resource.data.seq > resource.data.seq && request.resource.data.seq <= resource.data.seq + 8 )
+       || ( changed().hasOnly(['deviceCount'])
+            && (request.resource.data.deviceCount == resource.data.deviceCount + 1
+                || request.resource.data.deviceCount == resource.data.deviceCount - 1)
+            && request.resource.data.deviceCount >= 0 && request.resource.data.deviceCount <= maxDevices() ) );
+
+      match /meta/usage {
+        allow get: if me();
+        allow create: if me() && creating()
+          && request.resource.data.keys().hasOnly(['usedBytes']) && request.resource.data.usedBytes == 0;
+        allow update: if me() && live() && changed().hasOnly(['usedBytes'])
+          && request.resource.data.usedBytes > resource.data.usedBytes
+          && request.resource.data.usedBytes <= quota();            // only grows; the server shrinks it
+        allow delete: if false;
+      }
+
+      match /meta/purge {
+        allow get: if me();
+        allow create: if me() && recentSignIn() && live()
+          && request.resource.data.keys().hasOnly(['requestedAt'])
+          && request.resource.data.requestedAt == request.time;
+        allow update, delete: if false;
+      }
+
+      match /keys/recovery {
+        function validKey() {
+          return request.resource.data.keys().hasOnly(['wrapped','epoch','kdf','createdAt','backupId','commit'])
+            && request.resource.data.wrapped is bytes && request.resource.data.wrapped.size() <= 8192
+            && request.resource.data.commit is bytes && request.resource.data.commit.size() <= 64
+            && request.resource.data.kdf == 'hkdf-sha256-v1' && request.resource.data.createdAt == request.time;
+        }
+        allow get: if me();
+        allow create: if me() && validKey() && request.resource.data.epoch == 1 && !exists(userPath())
+          && getAfter(userPath()).data.backupId == request.resource.data.backupId;
+        allow update: if me() && validKey() && recentSignIn() && live()
+          && request.resource.data.epoch == resource.data.epoch + 1
+          && request.resource.data.backupId == resource.data.backupId;
+        allow delete: if false;
+      }
+
+      match /devices/{deviceId} {
+        function validDevice() {
+          return request.resource.data.seenAt == request.time
+            && request.resource.data.ackedSeq is int && request.resource.data.epoch is int
+            && request.resource.data.ac is bool
+            && request.resource.data.ct is bytes && request.resource.data.ct.size() <= 4096;
+        }
+        allow get, list: if me();
+        allow create: if me() && isHex32(deviceId)
+          && request.resource.data.keys().hasOnly(['createdAt','seenAt','ackedSeq','epoch','ac','ct'])
+          && validDevice() && request.resource.data.createdAt == request.time && request.resource.data.ackedSeq == 0
+          && request.resource.data.epoch == get(configPath()).data.serverEpoch
+          && (creating()
+                ? getAfter(userPath()).data.deviceCount == 1
+                : (live() && getAfter(userPath()).data.deviceCount == get(userPath()).data.deviceCount + 1));
+        // ackedSeq only grows within one server epoch; a higher epoch (after a restore) may lower it.
+        allow update: if me() && live() && changed().hasOnly(['seenAt','ackedSeq','epoch','ac','ct']) && validDevice()
+          && ( (request.resource.data.epoch == resource.data.epoch
+                && request.resource.data.ackedSeq >= resource.data.ackedSeq)
+            || (request.resource.data.epoch > resource.data.epoch
+                && request.resource.data.epoch == get(configPath()).data.serverEpoch) );
+        allow delete: if me() && getAfter(userPath()).data.deviceCount == get(userPath()).data.deviceCount - 1;
+      }
+
+      match /records/{rid} {
+        function rec() { return request.resource.data; }
+        function validRecord() {
+          let u = get(userPath()).data;
+          return rid.matches('^[0-9a-f]{32}t?$') && open(u)
+            && rec().keys().hasOnly(['seq','del','kv','t','ct','b'])
+            && rec().seq is int && rec().del is bool && rec().kv == 1 && rec().t == request.time
+            && rec().seq > u.seq && rec().seq <= getAfter(userPath()).data.seq
+            && rec().ct is bytes
+            && (rec().del == true
+                  ? (rec().ct.size() <= 1024 && !('b' in rec()))                       // AEAD({k,id,clock})
+                  : (rec().ct.size() <= 262144
+                     && (!('b' in rec()) || (rec().b is list && rec().b.size() <= 4))));
+        }
+        allow get, list: if me();
+        allow create: if me() && validRecord();
+        allow update: if me() && validRecord() && resource.data.del == false;   // tombstones are final
+        allow delete: if false;                                                  // only maintenance compacts
+      }
+
+      match /blobs/{bid} {
+        allow get, list: if me();
+        allow create: if me() && live()
+          && bid.matches('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
+          && request.resource.data.keys().hasOnly(['size','state','createdAt','unrefSince','refAt','md5'])
+          && request.resource.data.size is int && request.resource.data.size > 0
+          && request.resource.data.size <= 33619968
+          && request.resource.data.state == 'up' && request.resource.data.createdAt == request.time
+          && request.resource.data.unrefSince == request.time && request.resource.data.refAt == null
+          && request.resource.data.md5 is string && request.resource.data.md5.size() == 24
+          && getAfter(usagePath()).data.usedBytes == get(usagePath()).data.usedBytes + request.resource.data.size;
+        // up → ok after upload; ok → up after a 404; up/ok → bad after a decrypt failure. Nothing leaves gc or bad.
+        // The refAt branch makes no access call, so the 8-item push transaction stays at 16 calls; that push also
+        // writes records and the user doc, which are denied while purging or frozen.
+        allow update: if me() && (
+             ( changed().hasOnly(['state']) && live()
+               && ( (resource.data.state == 'up' && request.resource.data.state in ['ok','bad'])
+                 || (resource.data.state == 'ok' && request.resource.data.state in ['up','bad']) ) )
+          || ( changed().hasOnly(['refAt']) && resource.data.state in ['up','ok']
+               && request.resource.data.refAt == request.time ) );
+        allow delete: if false;                                                  // only GC (Admin SDK)
+      }
+    }
+    // purges/*, ops/*: no match, so clients can neither read nor write them.
+  }
+}
