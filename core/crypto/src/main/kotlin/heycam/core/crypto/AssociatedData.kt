@@ -43,7 +43,9 @@ internal object Ids {
 
     fun requireUid(value: String) = value.also { require(UID.matches(it)) { "not a uid" } }
 
-    fun requireBackupId(value: String) = value.also { require(HEX32.matches(it)) { "not a backupId" } }
+    fun requireBackupId(value: String) = value.also { require(isBackupId(it)) { "not a backupId" } }
+
+    fun isBackupId(value: String) = HEX32.matches(value)
 
     fun requireRecordId(value: String) = value.also { require(RECORD.matches(it)) { "not a record id" } }
 

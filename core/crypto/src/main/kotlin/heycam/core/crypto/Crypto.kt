@@ -1,5 +1,6 @@
 package heycam.core.crypto
 
+import java.io.IOException
 import java.security.GeneralSecurityException
 
 /**
@@ -8,6 +9,8 @@ import java.security.GeneralSecurityException
  * Keystore through [LocalKeyWrap]. The server only ever holds the bundle wrapped by the recovery key ([ServerKeys]).
  *
  * Nothing here talks to the network: callers read and write `keys/recovery` and pass it in. Every call is main-safe.
+ * Whatever the server sends, damaged or forged, comes back as a result, never as an exception; only [createBackup]
+ * throws, when the Keystore or the disk fails. A malformed uid is a bug and throws IllegalArgumentException.
  * The situations of design §6.2 map onto it like this:
  * - turn on backup, create path: [createBackup], then show [NewBackup.recoveryKey]; a denied create transaction
  *   (another phone was first) or Start over: [forget];
@@ -22,6 +25,10 @@ interface KeyVault {
      * The create path (design §5.10 step 1): a new backupId, data key bundle and recovery key, at epoch 1. The bundle
      * is stored on this phone at once (still pending until the create transaction commits); the recovery key is not
      * stored anywhere.
+     *
+     * @throws GeneralSecurityException when the Keystore cannot wrap the bundle.
+     * @throws IOException when the key file cannot be written. Either way the key file is unchanged and nothing is
+     *   meant for the server yet.
      */
     suspend fun createBackup(uid: String): NewBackup
 
@@ -41,13 +48,16 @@ interface KeyVault {
     /** Compares `keys/recovery` with this phone's keys (design §5.6 step 2, §5.12). Changes nothing. */
     suspend fun check(uid: String, server: ServerKeys): KeyCheck
 
-    /** Records that `keys/recovery` is now at [epoch]: after [KeyCheck.Rotated], or after this phone's own rotation. */
+    /**
+     * Records that `keys/recovery` is now at [epoch]: after [KeyCheck.Rotated], or after this phone's own rotation.
+     * False when this phone holds no keys for [backupId], or the key file could not be saved (try again later).
+     */
     suspend fun adoptEpoch(uid: String, backupId: String, epoch: Int): Boolean
 
     /**
      * "New recovery key" (design §6.2): the same bundle under a new recovery key, one epoch above [current], with a
      * new commitment. Nothing changes on this phone until the caller has written it and calls [adoptEpoch]. Null when
-     * this phone holds no keys for that backup.
+     * this phone holds no keys for that backup, or [current] is malformed.
      */
     suspend fun rotate(uid: String, current: ServerKeys): KeyRotation?
 
@@ -103,8 +113,11 @@ sealed interface Restore {
     /** It opens, but holds other keys than this phone has for the same backup: stop (design §5.12). */
     data object DifferentKeys : Restore
 
-    /** `keys/recovery` uses a key derivation this version does not know. */
+    /** `keys/recovery` uses a key derivation this version does not know, or its backupId or epoch is malformed. */
     data object UnknownFormat : Restore
+
+    /** It opens, but this phone could not keep the keys (the Keystore or the key file failed). Nothing changed. */
+    data object NotStored : Restore
 }
 
 sealed interface KeyCheck {
@@ -114,7 +127,10 @@ sealed interface KeyCheck {
     /** A rotation on another phone whose commitment verifies: adopt [epoch] silently (design §5.12). */
     data class Rotated(val epoch: Int) : KeyCheck
 
-    /** A higher epoch whose commitment does not verify: possibly forged, stop and ask for the key. */
+    /**
+     * A higher epoch whose commitment does not verify, or a malformed backupId or epoch: possibly forged, stop and
+     * ask for the key.
+     */
     data class Unverified(val epoch: Int) : KeyCheck
 
     /** This phone holds no usable keys for that backup. */

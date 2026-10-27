@@ -47,7 +47,7 @@ class TinkKeyVault(
     override suspend fun stored(uid: String): StoredKeys? = locked { read(uid)?.let { StoredKeys(it.backupId, it.epoch) } }
 
     override suspend fun restore(uid: String, recoveryKey: RecoveryKey, server: ServerKeys): Restore = locked {
-        if (server.kdf != ServerKeys.KDF) return@locked Restore.UnknownFormat
+        if (server.kdf != ServerKeys.KDF || !server.wellFormed()) return@locked Restore.UnknownFormat
         val opened = try {
             DataKeyBundle.unwrap(WrappedBundle.fromBytes(server.wrapped), Kek.aead(recoveryKey, uid), Ad.bundle(uid, server.backupId, server.epoch))
         } catch (e: GeneralSecurityException) {
@@ -58,11 +58,20 @@ class TinkKeyVault(
             log.w(TAG, "keys/recovery holds other keys than this phone for the same backup")
             return@locked Restore.DifferentKeys
         }
-        write(uid, server.backupId, server.epoch, opened)
+        try {
+            write(uid, server.backupId, server.epoch, opened)
+        } catch (e: GeneralSecurityException) {
+            log.w(TAG, "Keystore could not wrap the restored keys", e)
+            return@locked Restore.NotStored
+        } catch (e: IOException) {
+            log.w(TAG, "Restored keys not saved", e)
+            return@locked Restore.NotStored
+        }
         Restore.Opened(checkNotNull(cached))
     }
 
     override suspend fun check(uid: String, server: ServerKeys): KeyCheck = locked {
+        if (!server.wellFormed()) return@locked KeyCheck.Unverified(server.epoch)
         val keys = (unlockLocked(uid, server.backupId) as? Unlock.Unlocked)?.keys ?: return@locked KeyCheck.NoKeys
         val epoch = read(uid)?.epoch ?: return@locked KeyCheck.NoKeys
         when {
@@ -75,11 +84,18 @@ class TinkKeyVault(
     override suspend fun adoptEpoch(uid: String, backupId: String, epoch: Int): Boolean = locked {
         Ids.requireEpoch(epoch)
         val file = read(uid)?.takeIf { it.backupId == backupId } ?: return@locked false
-        if (file.epoch != epoch) save(uid, file.copy(epoch = epoch))
-        true
+        if (file.epoch == epoch) return@locked true
+        try {
+            save(uid, file.copy(epoch = epoch))
+            true
+        } catch (e: IOException) {
+            log.w(TAG, "New epoch not saved", e)
+            false
+        }
     }
 
     override suspend fun rotate(uid: String, current: ServerKeys): KeyRotation? = locked {
+        if (!current.wellFormed() || current.epoch == Int.MAX_VALUE) return@locked null
         val keys = (unlockLocked(uid, current.backupId) as? Unlock.Unlocked)?.keys ?: return@locked null
         val recoveryKey = RecoveryKey.generate(random)
         KeyRotation(recoveryKey, wrapForServer(uid, current.backupId, current.epoch + 1, keys.bundle, recoveryKey))
@@ -97,6 +113,9 @@ class TinkKeyVault(
     }
 
     private suspend fun <T> locked(block: suspend () -> T): T = withContext(io) { mutex.withLock { block() } }
+
+    /** The server's copy can be damaged or forged: its ids are checked here, never trusted into [Ad]. */
+    private fun ServerKeys.wellFormed() = Ids.isBackupId(backupId) && epoch >= 1
 
     private fun wrapForServer(uid: String, backupId: String, epoch: Int, bundle: DataKeyBundle, recoveryKey: RecoveryKey): ServerKeys {
         val wrapped = bundle.wrap(Kek.aead(recoveryKey, uid), Ad.bundle(uid, backupId, epoch)).toBytes()
@@ -144,13 +163,14 @@ class TinkKeyVault(
         directory.mkdirs()
         val target = fileOf(uid)
         val partial = File(directory, target.name + ".part")
-        partial.outputStream().use { out ->
-            out.write(json.encodeToString(KeyFile.serializer(), content).toByteArray(Charsets.UTF_8))
-            out.fd.sync()
-        }
-        if (!partial.renameTo(target)) {
+        try {
+            partial.outputStream().use { out ->
+                out.write(json.encodeToString(KeyFile.serializer(), content).toByteArray(Charsets.UTF_8))
+                out.fd.sync()
+            }
+            if (!partial.renameTo(target)) throw IOException("could not save the key file")
+        } finally {
             partial.delete()
-            throw IOException("could not save the key file")
         }
     }
 

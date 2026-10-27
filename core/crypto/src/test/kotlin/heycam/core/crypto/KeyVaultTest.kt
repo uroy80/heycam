@@ -1,8 +1,9 @@
 package heycam.core.crypto
 
 import com.google.common.truth.Truth.assertThat
-import heycam.core.common.HeycamLog
 import java.io.File
+import java.io.IOException
+import java.security.GeneralSecurityException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -112,6 +113,66 @@ class KeyVaultTest {
         assertThat(b.vault.restore(uid, created.recoveryKey, ServerKeys(server.backupId, 1, server.wrapped, server.commit, kdf = "argon2-v9")))
             .isEqualTo(Restore.UnknownFormat)
         assertThat(b.vault.stored(uid)).isNull()
+    }
+
+    @Test
+    fun aMalformedServerCopyIsAnAnswerNotACrash() = runTest {
+        val a = Phone("a", this)
+        val created = a.vault.createBackup(uid)
+        val server = created.serverKeys
+        val malformed = listOf(
+            ServerKeys("BAD", 0, server.wrapped, server.commit),
+            ServerKeys("0123456789ABCDEF0123456789ABCDEF", 2, server.wrapped, server.commit),
+            ServerKeys("${created.backupId}|1", 2, server.wrapped, server.commit),
+            ServerKeys(created.backupId, 0, server.wrapped, server.commit),
+            ServerKeys(created.backupId, -3, server.wrapped, server.commit),
+        )
+        for (bad in malformed) {
+            assertThat(a.vault.restore(uid, created.recoveryKey, bad)).isEqualTo(Restore.UnknownFormat)
+            assertThat(a.vault.check(uid, bad)).isEqualTo(KeyCheck.Unverified(bad.epoch))
+            assertThat(a.vault.rotate(uid, bad)).isNull()
+        }
+        assertThat(a.vault.rotate(uid, ServerKeys(created.backupId, Int.MAX_VALUE, server.wrapped, server.commit))).isNull()
+
+        // A wrapped bundle that is not one is a key that does not open it, on a phone with keys or without.
+        val b = Phone("b", this)
+        val junk = listOf("", "[]", "{}", """{"a":"%%%","s":"","m":""}""", """{"a":"","s":"","m":""}""", """{"a":"AAAA","s":"AAAA","m":"AAAA"}""")
+        for (wrapped in junk) {
+            val copy = ServerKeys(created.backupId, 1, wrapped.toByteArray(), server.commit)
+            assertThat(a.vault.restore(uid, created.recoveryKey, copy)).isEqualTo(Restore.WrongKey)
+            assertThat(b.vault.restore(uid, created.recoveryKey, copy)).isEqualTo(Restore.WrongKey)
+        }
+        assertThat(a.vault.stored(uid)).isEqualTo(StoredKeys(created.backupId, 1))
+        assertThat(b.vault.stored(uid)).isNull()
+    }
+
+    @Test
+    fun keysThisPhoneCannotKeepAreReportedAndChangeNothing() = runTest {
+        val a = Phone("a", this)
+        val created = a.vault.createBackup(uid)
+
+        // The Keystore fails: a restore says so and a new backup throws. The keys are never kept unwrapped (§6.1).
+        val b = Phone("b", this)
+        b.wrap.broken = true
+        assertThat(b.vault.restore(uid, created.recoveryKey, created.serverKeys)).isEqualTo(Restore.NotStored)
+        assertThat(runCatching { b.vault.createBackup(uid) }.exceptionOrNull()).isInstanceOf(GeneralSecurityException::class.java)
+        b.wrap.broken = false
+        assertThat(b.vault.stored(uid)).isNull()
+        assertThat(b.vault.unlock(uid, created.backupId)).isEqualTo(Unlock.NoKeys)
+
+        // The key file cannot be written (a directory is in the way): the same, the old file stays, a retry works.
+        val c = Phone("c", this)
+        val blocked = File(c.dir, "keys-$uid.json.part").also { it.mkdirs() }
+        assertThat(c.vault.restore(uid, created.recoveryKey, created.serverKeys)).isEqualTo(Restore.NotStored)
+        assertThat(c.vault.stored(uid)).isNull()
+        assertThat(c.vault.restore(uid, created.recoveryKey, created.serverKeys)).isInstanceOf(Restore.Opened::class.java)
+        blocked.mkdirs()
+        assertThat(runCatching { c.vault.createBackup(uid) }.exceptionOrNull()).isInstanceOf(IOException::class.java)
+        blocked.mkdirs()
+        assertThat(c.vault.adoptEpoch(uid, created.backupId, 2)).isFalse()
+        assertThat(c.restarted().stored(uid)).isEqualTo(StoredKeys(created.backupId, 1))
+        assertThat(c.restarted().unlock(uid, created.backupId)).isInstanceOf(Unlock.Unlocked::class.java)
+        assertThat(c.dir.list()!!.toList()).containsExactly("keys-$uid.json") // no partial file left
     }
 
     @Test
@@ -260,21 +321,5 @@ class KeyVaultTest {
     fun namesFollowTheDesign() {
         assertThat(TinkKeyVault.aliasOf(uid)).isEqualTo("heycam_dkb_$uid")
         assertThat(BlockStoreRecoveryKeyBackup.keyOf(uid)).isEqualTo("heycam_rk_$uid")
-    }
-
-    private class TestLog : HeycamLog {
-        val lines = mutableListOf<String>()
-
-        override fun d(tag: String, message: String) {
-            lines += message
-        }
-
-        override fun w(tag: String, message: String, error: Throwable?) {
-            lines += "$message ${error?.message}"
-        }
-
-        override fun e(tag: String, message: String, error: Throwable?) {
-            lines += "$message ${error?.message}"
-        }
     }
 }
