@@ -49,7 +49,8 @@ describe('onAuthUserDeleted (1st gen) on the emulator', () => {
     await eventually(async () => (await docExists(ctx, `purges/${uid}-all`)) && !(await docExists(ctx, `heycam_users/${uid}`)),
       { what: 'onAuthUserDeleted', timeoutMs: 30000 });
     await eventually(async () => (await objectsUnder(ctx, `heycam/u/${uid}/`)).length === 0, { what: 'Storage purge' });
-    assert.equal(await docExists(ctx, `entitlements/${uid}`), false);
+    // The entitlement goes last, after deletePrefix's final listing, so an empty listing here can come before it.
+    await eventually(async () => !(await docExists(ctx, `entitlements/${uid}`)), { what: 'entitlement deleted' });
     assert.equal((await data(ctx, `purges/${uid}-all`)).backupId, tree.backupId);
     // recursiveDelete fired onRecordWritten for the deleted record, which listed a blob; nothing may come back.
     await new Promise((r) => setTimeout(r, 1500));
