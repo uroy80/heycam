@@ -23,6 +23,9 @@ object ImportRules {
         },
         Rule(Regex("""\bcom\.tom_roush\."""), "PDFBox belongs only in :core:pdf") { it != ":core:pdf" },
         Rule(Regex("""\bandroidx\.(room3?|sqlite)\."""), "Room and SQLite belong only in :core:data") { it != ":core:data" },
+        Rule(Regex("""\b(com\.google\.crypto\.tink|com\.google\.android\.gms\.auth\.blockstore)\."""), "Tink and Block Store belong only in :core:crypto") {
+            it != ":core:crypto"
+        },
     )
 
     fun violations(module: String, lines: List<String>): List<Violation> {

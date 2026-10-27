@@ -27,7 +27,13 @@ class ModuleGraphRulesTest {
             ":core:security" to listOf(project("api", ":core:common"), project("implementation", ":core:data")),
             ":core:export" to listOf(project("implementation", ":core:data"), project("implementation", ":core:imaging"), project("implementation", ":core:pdf")),
             ":core:domain" to listOf(project("implementation", ":core:ocr"), project("implementation", ":core:scanner")),
-            ":core:testing" to listOf(project("api", ":core:domain"), project("api", ":core:export")),
+            ":core:crypto" to listOf(
+                project("api", ":core:common"),
+                artifact("implementation", "com.google.crypto.tink:tink-android"),
+                artifact("implementation", "com.google.android.gms:play-services-auth-blockstore"),
+                artifact("implementation", "org.jetbrains.kotlinx:kotlinx-coroutines-play-services"),
+            ),
+            ":core:testing" to listOf(project("api", ":core:domain"), project("api", ":core:export"), project("api", ":core:crypto")),
             ":feature:scan" to listOf(project("implementation", ":core:scanner"), project("implementation", ":core:imaging"), project("testImplementation", ":core:testing")),
             ":feature:document" to listOf(project("implementation", ":core:imaging"), project("implementation", ":core:designsystem")),
             ":feature:library" to listOf(project("implementation", ":core:domain"), project("implementation", ":core:data")),
@@ -71,6 +77,27 @@ class ModuleGraphRulesTest {
         assertThat(ModuleGraphRules.violations(":app", listOf(artifact("implementation", "androidx.room:room-runtime")))).hasSize(1)
         // Non-feature test code may use them, e.g. an end-to-end test reading back an exported PDF.
         assertThat(ModuleGraphRules.violations(":app", listOf(artifact("androidTestImplementation", "com.tom-roush:pdfbox-android")))).isEmpty()
+    }
+
+    @Test
+    fun cryptoIsALeaf() {
+        assertThat(ModuleGraphRules.violations(":core:crypto", listOf(project("implementation", ":core:data")))).hasSize(1)
+        assertThat(ModuleGraphRules.violations(":core:crypto", listOf(project("implementation", ":core:domain")))).hasSize(1)
+        assertThat(ModuleGraphRules.violations(":feature:settings", listOf(project("implementation", ":core:crypto")))).hasSize(1)
+        assertThat(ModuleGraphRules.violations(":core:domain", listOf(project("implementation", ":core:crypto")))).hasSize(1)
+    }
+
+    @Test
+    fun tinkAndBlockStoreStayInCrypto() {
+        assertThat(ModuleGraphRules.violations(":core:data", listOf(artifact("implementation", "com.google.crypto.tink:tink-android"))))
+            .containsExactly("implementation(\"com.google.crypto.tink:tink-android\"): Tink and Block Store belongs only in :core:crypto")
+        assertThat(ModuleGraphRules.violations(":app", listOf(artifact("implementation", "com.google.android.gms:play-services-auth-blockstore"))))
+            .hasSize(1)
+        assertThat(ModuleGraphRules.violations(":feature:settings", listOf(artifact("testImplementation", "com.google.crypto.tink:tink-android"))))
+            .hasSize(1)
+        // Other Play services artifacts are not Block Store.
+        assertThat(ModuleGraphRules.violations(":core:ocr", listOf(artifact("implementation", "com.google.android.gms:play-services-base")))).isEmpty()
+        assertThat(ModuleGraphRules.violations(":core:crypto", listOf(artifact("implementation", "com.google.crypto.tink:tink-android")))).isEmpty()
     }
 
     @Test

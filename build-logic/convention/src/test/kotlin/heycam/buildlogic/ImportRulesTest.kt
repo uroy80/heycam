@@ -50,6 +50,16 @@ class ImportRulesTest {
     }
 
     @Test
+    fun tinkAndBlockStoreStayInCrypto() {
+        assertThat(messages(":core:data", "import com.google.crypto.tink.Aead")).containsExactly("Tink and Block Store belong only in :core:crypto")
+        assertThat(messages(":core:testing", "val a = com.google.crypto.tink.aead.AeadConfig.register()")).hasSize(1)
+        assertThat(messages(":feature:settings", "import com.google.android.gms.auth.blockstore.Blockstore")).hasSize(1)
+        assertThat(messages(":core:crypto", "import com.google.crypto.tink.Aead", "import com.google.android.gms.auth.blockstore.Blockstore")).isEmpty()
+        // heycam's own crypto API (TinkKeyVault, heycam.core.crypto) is what other modules use instead.
+        assertThat(messages(":core:testing", "import heycam.core.crypto.TinkKeyVault", "import com.google.android.gms.tasks.Task")).isEmpty()
+    }
+
+    @Test
     fun commentsAreSkippedAndLinesAreNumbered() {
         val violations = ImportRules.violations(
             ":app",
