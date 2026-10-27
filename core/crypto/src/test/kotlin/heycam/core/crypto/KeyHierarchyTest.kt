@@ -221,6 +221,28 @@ class KeyHierarchyTest {
     }
 
     @Test
+    fun aSourceThatFailsMidwayLeavesNothingThatDecrypts() {
+        // Inside the first segment (only the header went out), and after two whole segments went out.
+        for (failAfter in listOf(3_000, 2_500_000)) {
+            val image = randomBytes(failAfter + 100_000, seed = failAfter.toLong())
+            val failing = object : InputStream() {
+                private val inner = ByteArrayInputStream(image, 0, failAfter)
+
+                override fun read(): Int = inner.read().also { if (it < 0) throw IOException("disk read failed") }
+
+                override fun read(b: ByteArray, off: Int, len: Int): Int =
+                    inner.read(b, off, len).also { if (it < 0) throw IOException("disk read failed") }
+            }
+            val out = ByteArrayOutputStream()
+            val thrown = assertThrows(IOException::class.java) { keys.encryptBlob(bid, failing, out) }
+            assertThat(thrown).hasMessageThat().isEqualTo("disk read failed")
+            // Sealing what was read before the failure would make it a whole, authentic blob of part of the page.
+            assertThat(out.size().toLong()).isLessThan(BackupKeys.blobCiphertextSize(failAfter.toLong()))
+            assertBlobRefused { decrypt(keys, bid, out.toByteArray()) }
+        }
+    }
+
+    @Test
     fun ciphertextSizeFormula() {
         // H = 40-byte header, S = 1 MiB ciphertext segments, 16-byte tags: P = S − 16 plaintext bytes per segment,
         // the first segment holding P − H.

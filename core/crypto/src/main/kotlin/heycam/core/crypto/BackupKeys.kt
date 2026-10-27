@@ -50,11 +50,19 @@ class BackupKeys internal constructor(val uid: String, val backupId: String, int
      * Encrypts a page image for blob [bid] with StreamingAEAD (design §5.5). Neither stream is closed. Every call gives
      * different bytes of the same length ([blobCiphertextSize]): a fresh salt and nonce prefix in the header.
      *
+     * When it throws, what reached [ciphertext] has no final segment and never decrypts, so part of a page can never
+     * pass for the whole page. Discard it all the same ([encryptBlobFile] does).
+     *
      * @return the number of ciphertext bytes written.
+     * @throws IOException when reading [plaintext] or writing [ciphertext] fails.
      */
     fun encryptBlob(bid: String, plaintext: InputStream, ciphertext: OutputStream): Long {
         val counted = CountingOutputStream(ciphertext)
-        bundle.blobAead.newEncryptingStream(counted, Ad.blob(uid, backupId, bid)).use { plaintext.copyTo(it, BUFFER) }
+        val encrypting = bundle.blobAead.newEncryptingStream(counted, Ad.blob(uid, backupId, bid))
+        plaintext.copyTo(encrypting, BUFFER)
+        // Not in a finally: closing writes the final segment, which would seal whatever was read before a failure as
+        // a complete blob.
+        encrypting.close()
         return counted.count
     }
 
