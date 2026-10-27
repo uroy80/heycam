@@ -27,6 +27,9 @@ mlkitDocScanner = "16.0.0"
 mlkitTextUnbundledLatin = "19.0.1"
 mlkitTextUnbundledScripts = "16.0.1"
 mlkitTextBundled = "16.0.1"         # fallback only if gate G1 fails
+# Backup encryption (account-sync design §3.2, checked 2026-10-27; same 14-day rule)
+tink = "1.23.0"                     # 2026-07-09 (1.24.0, 2026-10-16, is eligible from 2026-10-30)
+blockstore = "16.4.0"               # 2024-07-25 (already transitive through androidx.credentials 1.6.0)
 # v1.1 (declared now so versions are reviewed once)
 gmsCodeScanner = "16.1.0"
 biometric = "1.1.0"                 # re-check 1.4.0 stability at v1.1
@@ -93,6 +96,8 @@ mlkit-text-devanagari = { module = "com.google.android.gms:play-services-mlkit-t
 mlkit-text-chinese = { module = "com.google.android.gms:play-services-mlkit-text-recognition-chinese", version.ref = "mlkitTextUnbundledScripts" }
 mlkit-text-japanese = { module = "com.google.android.gms:play-services-mlkit-text-recognition-japanese", version.ref = "mlkitTextUnbundledScripts" }
 mlkit-text-korean = { module = "com.google.android.gms:play-services-mlkit-text-recognition-korean", version.ref = "mlkitTextUnbundledScripts" }
+tink-android = { module = "com.google.crypto.tink:tink-android", version.ref = "tink" }
+gms-blockstore = { module = "com.google.android.gms:play-services-auth-blockstore", version.ref = "blockstore" }
 gms-code-scanner = { module = "com.google.android.gms:play-services-code-scanner", version.ref = "gmsCodeScanner" }
 androidx-biometric = { module = "androidx.biometric:biometric", version.ref = "biometric" }
 glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }

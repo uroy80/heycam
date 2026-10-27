@@ -36,12 +36,13 @@ object ModuleGraphRules {
     private const val EXPORT = ":core:export"
     private const val DOMAIN = ":core:domain"
     private const val SECURITY = ":core:security"
+    private const val CRYPTO = ":core:crypto"
     private const val TESTING = ":core:testing"
     private const val APP = ":app"
     private const val FEATURE_PREFIX = ":feature:"
 
     private val modelAndCommon = setOf(MODEL, COMMON)
-    private val coreForFakes = setOf(MODEL, COMMON, DATA, IMAGING, OCR, SCANNER, PDF, EXPORT, DOMAIN, SECURITY)
+    private val coreForFakes = setOf(MODEL, COMMON, DATA, IMAGING, OCR, SCANNER, PDF, EXPORT, DOMAIN, SECURITY, CRYPTO)
     private val featureBase = modelAndCommon + setOf(DESIGN, DATA, DOMAIN, EXPORT, SECURITY)
 
     private class Restricted(val what: String, val allowedIn: Set<String>, val matches: (group: String, name: String) -> Boolean)
@@ -53,13 +54,16 @@ object ModuleGraphRules {
         Restricted("PDFBox", setOf(PDF)) { group, _ -> group == "com.tom-roush" },
         Restricted("Room", setOf(DATA)) { group, _ -> group == "androidx.room" || group == "androidx.room3" },
         Restricted("SQLite", setOf(DATA)) { group, _ -> group == "androidx.sqlite" },
+        Restricted("Tink and Block Store", setOf(CRYPTO)) { group, name ->
+            group == "com.google.crypto.tink" || (group == "com.google.android.gms" && name == "play-services-auth-blockstore")
+        },
     )
 
     /** Modules [module] may use outside test scopes, or null when the module has no rule yet. */
     fun allowedProjects(module: String): Set<String>? = when {
         module == MODEL || module == DESIGN -> emptySet()
         module == COMMON -> setOf(MODEL)
-        module in setOf(DATA, IMAGING, OCR, SCANNER, PDF) -> modelAndCommon
+        module in setOf(DATA, IMAGING, OCR, SCANNER, PDF, CRYPTO) -> modelAndCommon
         module == SECURITY -> modelAndCommon + DATA
         module == EXPORT -> modelAndCommon + setOf(DATA, IMAGING, PDF)
         module == DOMAIN -> modelAndCommon + setOf(DATA, IMAGING, OCR, SCANNER)

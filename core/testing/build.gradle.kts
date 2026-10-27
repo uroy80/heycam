@@ -6,7 +6,7 @@ android { namespace = "heycam.core.testing" }
 dependencies {
     listOf(
         ":core:model", ":core:common", ":core:data", ":core:imaging", ":core:ocr",
-        ":core:scanner", ":core:pdf", ":core:export", ":core:domain", ":core:security",
+        ":core:scanner", ":core:pdf", ":core:export", ":core:domain", ":core:security", ":core:crypto",
     ).forEach { api(project(it)) }
     api(libs.junit)
     api(libs.kotlinx.coroutines.test)
