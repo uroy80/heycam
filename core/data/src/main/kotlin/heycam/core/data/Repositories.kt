@@ -73,6 +73,10 @@ interface DocumentRepository {
     suspend fun trash(ids: List<DocumentId>)
     suspend fun restore(ids: List<DocumentId>)
     suspend fun deleteForever(ids: List<DocumentId>)
+    /**
+     * Deletes documents trashed before [trashedBefore] and returns how many. With backup on, a document the backup
+     * holds is only marked here, for the next push to delete once the server's copy agrees.
+     */
     suspend fun purgeTrash(trashedBefore: Instant): Int
 }
 

@@ -10,15 +10,18 @@ import androidx.room3.Index
 import androidx.room3.PrimaryKey
 import androidx.room3.Relation
 
-// Schema v1 (PLAN 3.6). Times are epoch milliseconds. Enums are stored by name. No absolute paths: page files are
-// found through fileKey plus the file names below, so device-to-device transfer and restore keep working.
+// Schema v2 (PLAN 3.6; account-sync design §5.3). Times are epoch milliseconds. Enums are stored by name. No
+// absolute paths: page files are found through fileKey plus the file names below, so device-to-device transfer and
+// restore keep working. syncId (32 lower-case hex, SyncIds.new()) names a row across phones and never changes after
+// insert; it has no default so every insert site has to choose one, and a trigger aborts any update that changes it.
 
-@Entity(tableName = "folders", indices = [Index("parentId")])
+@Entity(tableName = "folders", indices = [Index("parentId"), Index(value = ["syncId"], unique = true)])
 internal data class FolderEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
     val parentId: Long?,
     val createdAt: Long,
+    val syncId: String,
 )
 
 @Entity(
@@ -26,7 +29,7 @@ internal data class FolderEntity(
     foreignKeys = [
         ForeignKey(entity = FolderEntity::class, parentColumns = ["id"], childColumns = ["folderId"], onDelete = ForeignKey.SET_NULL),
     ],
-    indices = [Index("folderId"), Index("trashedAt"), Index("updatedAt")],
+    indices = [Index("folderId"), Index("trashedAt"), Index("updatedAt"), Index(value = ["syncId"], unique = true)],
 )
 internal data class DocumentEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -37,6 +40,7 @@ internal data class DocumentEntity(
     val pinned: Boolean,
     val trashedAt: Long?,
     val scriptOverride: String?,
+    val syncId: String,
 )
 
 @Entity(
@@ -44,7 +48,11 @@ internal data class DocumentEntity(
     foreignKeys = [
         ForeignKey(entity = DocumentEntity::class, parentColumns = ["id"], childColumns = ["documentId"], onDelete = ForeignKey.CASCADE),
     ],
-    indices = [Index(value = ["documentId", "pageIndex"], unique = true), Index(value = ["fileKey"], unique = true)],
+    indices = [
+        Index(value = ["documentId", "pageIndex"], unique = true),
+        Index(value = ["fileKey"], unique = true),
+        Index(value = ["syncId"], unique = true),
+    ],
 )
 internal data class PageEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -70,6 +78,7 @@ internal data class PageEntity(
     val thumbFile: String?,
     val textStatus: String,
     val textScript: String?,
+    val syncId: String,
 )
 
 @Entity(
@@ -90,6 +99,7 @@ internal data class PageTextEntity(
     val editsVersion: Int,
     val engine: String,
     val recognizedAt: Long,
+    val textEditedAt: Long? = null,   // when the user last corrected the text; null = OCR output
 )
 
 /** External-content FTS5 index over page_text.text. Trigram = substring search in every script, CJK included. */

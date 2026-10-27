@@ -1,6 +1,7 @@
 package heycam.core.data.di
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -19,6 +20,7 @@ import heycam.core.common.StagingArea
 import heycam.core.data.DataStoreSettingsRepository
 import heycam.core.data.DiskFileStore
 import heycam.core.data.DocumentRepository
+import heycam.core.data.ElapsedRealtime
 import heycam.core.data.FileScanSessionStore
 import heycam.core.data.FileStore
 import heycam.core.data.FolderRepository
@@ -26,9 +28,11 @@ import heycam.core.data.PageTextEditor
 import heycam.core.data.PageWorkStore
 import heycam.core.data.RoomDocumentRepository
 import heycam.core.data.RoomFolderRepository
+import heycam.core.data.RoomSyncStore
 import heycam.core.data.ScanSessionStore
 import heycam.core.data.SettingsRepository
 import heycam.core.data.StorageDirs
+import heycam.core.data.SyncStore
 import heycam.core.data.db.HeycamDatabase
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -45,6 +49,7 @@ internal abstract class DataBindings {
     @Binds abstract fun sessions(impl: FileScanSessionStore): ScanSessionStore
     @Binds abstract fun files(impl: DiskFileStore): FileStore
     @Binds abstract fun staging(impl: DiskFileStore): StagingArea
+    @Binds abstract fun sync(impl: RoomSyncStore): SyncStore
 }
 
 @Module
@@ -55,6 +60,9 @@ internal object DataModule {
     @Provides
     @Singleton
     fun storageDirs(@ApplicationContext context: Context): StorageDirs = StorageDirs(context.filesDir, context.cacheDir)
+
+    @Provides
+    fun elapsedRealtime(): ElapsedRealtime = ElapsedRealtime { SystemClock.elapsedRealtime() }
 
     @Provides
     @Singleton

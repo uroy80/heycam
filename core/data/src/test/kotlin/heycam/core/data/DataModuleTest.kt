@@ -33,6 +33,7 @@ class DataModuleTest {
     @Inject lateinit var sessions: ScanSessionStore
     @Inject lateinit var files: FileStore
     @Inject lateinit var staging: StagingArea
+    @Inject lateinit var sync: SyncStore
 
     @Before fun inject() = hilt.inject()
 
@@ -42,6 +43,20 @@ class DataModuleTest {
         assertThat(textEditor).isSameInstanceAs(documents)
         assertThat(staging).isSameInstanceAs(files)
     }
+
+    @Test
+    fun theSyncStoreSeesWhatTheRepositoriesWrite() = runTest {
+        assertThat(sync.state()).isEqualTo(SyncStateRow())
+        val id = documents.createDocument("Synced", null, listOf(heycam.core.model.StagedPage(stagedImage())))
+        assertThat(sync.dirtyRecords(10).map { it.key.kind }).containsExactly(RecordKind.DOCUMENT, RecordKind.PAGE).inOrder()
+        assertThat(sync.observeNotBackedUp().first()).isEmpty()
+        sync.updateState { it.copy(backupOn = true) }
+        assertThat(sync.observeNotBackedUp().first()).containsExactly(id)
+    }
+
+    private fun stagedImage() = heycam.core.model.StagedImage(
+        staging.newStagedFile("jpg").apply { writeBytes(ByteArray(8)) }, 10, 20, "image/jpeg", heycam.core.model.PageOrigin.SCANNER,
+    )
 
     @Test
     fun savesADocumentEndToEndOnDisk() = runTest {

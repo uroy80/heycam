@@ -3,6 +3,20 @@ heycam contract changes (PLAN §4)
 Additive changes need the lead's approval; breaking changes also need an entry here. Newest first.
 Format: date · owner · kind · change · why · status.
 
+2026-10-28 · M5 · additive · :core:data `interface SyncStore` (+ its record, push and state types in SyncStore.kt),
+  bound to RoomSyncStore in DataBindings. Beyond the account-sync design's list (§5.3) it adds tick(),
+  blobsToDownload(limit) and recordEvent(kind, code): detach() takes the current HLC, the blob worker needs the
+  sources received records wait for, and observeHlc() already records sync events.
+  Why: account-sync design §5.3 (Room v2); :core:sync (M7) drives it. Separate from DocumentRepository, so the
+  repository fakes compile unchanged.
+  Status: awaiting lead approval.
+
+2026-10-28 · M5 · behaviour · :core:data DocumentRepository.purgeTrash with backup on marks documents the backup
+  holds (sync_purge) instead of deleting them, and returns only what it deleted; PageTextEditor.updateText now
+  also sets engine "edited" and textEditedAt on an existing text row (v1 changed the text only).
+  Why: account-sync design §5.3 (startup purge races restores; a correction must sync as the user's).
+  Status: awaiting lead approval.
+
 2026-10-20 · O10 · additive · :core:data FileStore.clearTemporaryFiles(): SweepReport (default = sweep())
   Why: Settings → Storage "Clear temporary files" (PLAN F10) must remove every export and ML Kit scanner file,
   not only the ones sweep() treats as stale. Same declaration as O3's DiskFileStore work, so both branches agree.
