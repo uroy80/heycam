@@ -60,9 +60,12 @@ class SchemaTest {
         assertThat(rig.rows("SELECT id, backupOn, mode, cursor FROM sync_state")).containsExactly(listOf(1L, 0L, "OFF", 0L))
     }
 
-    /** A future migration that rebuilds a synced table drops its triggers; the next open puts them back. */
+    /**
+     * A future migration that rebuilds a synced table drops its triggers, and a database already at v2 may hold a body
+     * or a trigger an older build made. The next open installs exactly the current set.
+     */
     @Test
-    fun droppedTriggersComeBackOnTheNextOpen() = runTest {
+    fun theNextOpenInstallsExactlyTheCurrentTriggers() = runTest {
         val path = File(temp.root, "reopen.db").path
         fun open() = Room.databaseBuilder<HeycamDatabase>(rig.context, path)
             .setDriver(BundledSQLiteDriver())
@@ -71,17 +74,28 @@ class SchemaTest {
             .build()
         val first = open()
         assertThat(triggers(first)).containsExactlyElementsIn(ALL_TRIGGERS)
+        val current = bodies(first)
         first.useWriterConnection { connection ->
-            connection.usePrepared("DROP TRIGGER sync_pages_au") { it.step() }
-            connection.usePrepared("DROP TRIGGER sync_documents_bd") { it.step() }
+            listOf(
+                "DROP TRIGGER sync_pages_au",
+                "DROP TRIGGER sync_documents_bd",
+                "DROP TRIGGER sync_page_text_au",
+                "CREATE TRIGGER sync_page_text_au AFTER UPDATE OF text ON page_text BEGIN SELECT 1; END",
+                "CREATE TRIGGER sync_retired AFTER UPDATE ON folders BEGIN SELECT 1; END",
+            ).forEach { sql -> connection.usePrepared(sql) { it.step() } }
         }
         assertThat(triggers(first)).containsNoneOf("sync_pages_au", "sync_documents_bd")
+        assertThat(bodies(first)).isNotEqualTo(current)
         first.close()
         val second = open()
         assertThat(triggers(second)).containsExactlyElementsIn(ALL_TRIGGERS)
+        assertThat(bodies(second)).isEqualTo(current)
         second.close()
     }
 
     private suspend fun triggers(db: HeycamDatabase): List<String> =
         db.rows("SELECT name FROM sqlite_master WHERE type = 'trigger'").map { it[0] as String }
+
+    private suspend fun bodies(db: HeycamDatabase): Map<String, String> =
+        db.rows("SELECT name, sql FROM sqlite_master WHERE type = 'trigger'").associate { it[0] as String to it[1] as String }
 }

@@ -3,6 +3,24 @@ heycam contract changes (PLAN §4)
 Additive changes need the lead's approval; breaking changes also need an entry here. Newest first.
 Format: date · owner · kind · change · why · status.
 
+2026-10-28 · M5 · behaviour · :core:data sync store corrections to the account-sync design (§5.3, §5.4):
+  - SyncStore.apply keeps a received tombstone as a pushed sync_tombstone row (the design deleted it), so a page
+    order or a folder move that arrives a pull after a delete never waits for what is gone, and no order this
+    phone pushes brings a deleted page back. counts().tombstones and localRecordIndex() include these rows; M7's
+    compaction prunes them with this phone's own pushed tombstones (§5.7).
+  - blobsToDownload lists only sources a waiting record asks for, never one a pull already put in place.
+  - dirtyRecords marks text older than its page's basis clean (it was left dirty for good), and sync_page_text_au
+    also fires on editsVersion (the design left it out), so OCR saved after a crop or turn pushes even when it
+    reads the same. Known limit, for the design: text the user typed before a crop or turn, with auto-text off, is
+    never read again, so it stays on that phone; every other phone's newer basis drops it, and a restore does not
+    bring it back.
+  - SyncTriggers.create drops every sync_* trigger before making the current set (the design: CREATE TRIGGER IF
+    NOT EXISTS only), so a later build's trigger change reaches databases already at v2.
+  - resetForNewAccount, and so detach(BACKUP_RESET | ACCOUNT_GONE), also resets blobOkSeen, restoredAt,
+    restoreAllowance and compactedSeen, which belong to one backup; the design's reset list leaves them out.
+  Why: review of M5 (stuck waiting lists, repeated downloads, text dirty for good, stale triggers on upgrade).
+  Status: awaiting lead approval.
+
 2026-10-28 · M5 · additive · :core:data `interface SyncStore` (+ its record, push and state types in SyncStore.kt),
   bound to RoomSyncStore in DataBindings. Beyond the account-sync design's list (§5.3) it adds tick(),
   blobsToDownload(limit) and recordEvent(kind, code): detach() takes the current HLC, the blob worker needs the

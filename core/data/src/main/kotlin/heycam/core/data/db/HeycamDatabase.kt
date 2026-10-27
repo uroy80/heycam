@@ -50,8 +50,9 @@ internal fun RoomDatabase.Builder<HeycamDatabase>.withSync(): RoomDatabase.Build
     addMigrations(MIGRATION_1_2).addCallback(SyncCallback)
 
 /**
- * A new database gets the single sync_ctx and sync_state rows. Every open re-creates any missing trigger: a future
- * migration that rebuilds a synced table drops that table's triggers, and change capture must never stop silently.
+ * A new database gets the single sync_ctx and sync_state rows. Every open installs the current triggers: a future
+ * migration that rebuilds a synced table drops that table's triggers, a later build may change one, and change capture
+ * must never stop or run an old body silently.
  */
 internal object SyncCallback : RoomDatabase.Callback() {
     override suspend fun onCreate(connection: SQLiteConnection) {

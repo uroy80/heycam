@@ -16,7 +16,9 @@ import androidx.sqlite.execSQL
  * - Trigger bodies use upsert clauses (`ON CONFLICT … DO`), never `INSERT OR …`: inside a trigger an `OR` clause is
  *   replaced by the outer statement's policy (Room's `INSERT OR ABORT`), while an upsert clause is kept.
  * - Room does not manage custom triggers, and a migration that rebuilds a table drops that table's triggers.
- *   [create] is idempotent and runs from the migration, from the create callback and on every open.
+ *   [create] runs from the migration, from the create callback and on every open, and installs exactly the current
+ *   set: it drops every sync trigger first, so a later build's change to a trigger body (or a trigger it no longer
+ *   makes) also reaches a database that is already at v2, which `CREATE TRIGGER IF NOT EXISTS` alone would not do.
  */
 internal object SyncTriggers {
     /** Every trigger [create] makes, for tests and diagnostics. */
@@ -28,9 +30,30 @@ internal object SyncTriggers {
         "sync_page_text_ai", "sync_page_text_au", "sync_page_text_ad",
     )
 
+    /**
+     * Drops and re-creates the triggers under one savepoint, so a failure never leaves capture half installed: it
+     * nests inside the migration's transaction, and on open it is the transaction.
+     */
     fun create(connection: SQLiteConnection) {
-        statements.forEach(connection::execSQL)
+        connection.execSQL("SAVEPOINT sync_triggers")
+        try {
+            installed(connection).forEach { connection.execSQL("DROP TRIGGER IF EXISTS `$it`") }
+            statements.forEach(connection::execSQL)
+            connection.execSQL("RELEASE sync_triggers")
+        } catch (t: Throwable) {
+            runCatching {
+                connection.execSQL("ROLLBACK TO sync_triggers")
+                connection.execSQL("RELEASE sync_triggers")
+            }.exceptionOrNull()?.let(t::addSuppressed)
+            throw t
+        }
     }
+
+    /** Every sync trigger in the schema, including any an older build made that this one no longer does. */
+    private fun installed(connection: SQLiteConnection): List<String> =
+        connection.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name GLOB 'sync_*'").use { statement ->
+            buildList { while (statement.step()) add(statement.getText(0)) }
+        }
 
     /** Capture triggers run only while nothing is applying remote records. */
     private const val CAPTURING = "(SELECT applying FROM sync_ctx WHERE id = 1) = 0"
@@ -232,7 +255,10 @@ ${tombstone("IN ('p', 't')", "= OLD.syncId")}
 END""",
 
         // ---- page text -------------------------------------------------------------------------------------------
-        // recognizedAt and editsVersion are left out on purpose: an identical OCR re-run dirties nothing.
+        // recognizedAt is left out on purpose: an identical OCR re-run for the same edits dirties nothing. editsVersion
+        // is in: OCR saved for newer edits (after a crop or turn) is text for the page's new basis even when it reads
+        // the same, as a blank page does, so it gets a clock newer than that basis and pushes. Locally only OCR and the
+        // user's edits write page_text; apply() aligns its editsVersion with capture off.
         """
 CREATE TRIGGER IF NOT EXISTS sync_page_text_ai
 AFTER INSERT ON page_text
@@ -252,11 +278,11 @@ $HLC_BUMP
 END""",
         """
 CREATE TRIGGER IF NOT EXISTS sync_page_text_au
-AFTER UPDATE OF script, text, linesJson, imageW, imageH, engine, textEditedAt ON page_text
+AFTER UPDATE OF script, text, linesJson, imageW, imageH, engine, textEditedAt, editsVersion ON page_text
 WHEN $CAPTURING
  AND (OLD.script IS NOT NEW.script OR OLD.text IS NOT NEW.text OR OLD.linesJson IS NOT NEW.linesJson
       OR OLD.imageW IS NOT NEW.imageW OR OLD.imageH IS NOT NEW.imageH OR OLD.engine IS NOT NEW.engine
-      OR OLD.textEditedAt IS NOT NEW.textEditedAt)
+      OR OLD.textEditedAt IS NOT NEW.textEditedAt OR OLD.editsVersion IS NOT NEW.editsVersion)
 BEGIN
 $HLC_BUMP
   INSERT INTO sync_row(entity, syncId, localId, createdWall, createdCounter, createdDev)

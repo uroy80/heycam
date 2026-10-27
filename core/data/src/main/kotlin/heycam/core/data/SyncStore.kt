@@ -27,7 +27,8 @@ interface SyncStore {
      * Records changed since their last push (localVer > pushedVer) with no tombstone, parents before children
      * (f → d → p → t). Values come from the rows, clocks from sync_field or else the creation clock. A text record
      * is returned only when the user edited it or this phone owns the page's basis; any other dirty text is local
-     * OCR output and is marked clean here without being returned (§5.1).
+     * OCR output and is marked clean here without being returned (§5.1). So is text older than the page's current
+     * basis, which every other phone would drop (§5.4).
      */
     suspend fun dirtyRecords(limit: Int): List<OutgoingRecord>
     /** Unpushed tombstones that are not held for the re-attach question. */
@@ -42,9 +43,11 @@ interface SyncStore {
     /**
      * Applies records from the server in one transaction with capture off (applying = 1): folders, then documents,
      * pages and text, each field only if its remote clock is newer than the local one, with remote clocks stored
-     * verbatim. Records that cannot apply yet wait in sync_pending and are retried by every later call. [files] are
-     * downloaded sources (by bid) moved into their page directories in the same transaction. Merge repairs (folder
-     * cycles, depth and name clashes, children of a deleted folder) are written as local changes, so they sync.
+     * verbatim. Records that cannot apply yet wait in sync_pending and are retried by every later call. A received
+     * tombstone stays as a pushed one (unpushedTombstones() never returns it), so a record that arrives later never
+     * waits for, or brings back, what it deleted. [files] are downloaded sources (by bid) moved into their page
+     * directories in the same transaction. Merge repairs (folder cycles, depth and name clashes, children of a
+     * deleted folder) are written as local changes, so they sync.
      */
     suspend fun apply(batch: IncomingBatch, files: FileMoves = FileMoves()): ApplyResult
     /** HLC receive rule (§5.4): moves the local HLC up to [remote], unless its wall is past the server estimate + 24 h. */
@@ -56,7 +59,7 @@ interface SyncStore {
 
     /** Live pages whose source still has to be uploaded (no sync_blob row, LOCAL or UPLOADING). */
     suspend fun blobsToUpload(limit: Int): List<BlobWork>
-    /** Sources received records wait for (REMOTE or DOWNLOADING). */
+    /** Sources received records wait for (REMOTE or DOWNLOADING); never one a pull already put in place. */
     suspend fun blobsToDownload(limit: Int): List<String>
     suspend fun setBlobState(
         fileKey: String,
@@ -81,7 +84,8 @@ interface SyncStore {
     suspend fun removeDownloaded(): Int
     /**
      * Forgets every tie to the server: all rows are unpushed again, blobs LOCAL, tombstones, purge marks and pending
-     * records dropped, cursor, maxAckedSeq and keyEpoch 0, boundBackupId null.
+     * records dropped, cursor, maxAckedSeq, keyEpoch and compactedSeen 0, boundBackupId, restoredAt and
+     * restoreAllowance null, blobOkSeen false (all of them belong to one backup).
      */
     suspend fun resetForNewAccount()
     /** rid → what this phone knows of it, live rows and tombstones (full reconcile, §5.7). */

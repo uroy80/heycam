@@ -124,6 +124,13 @@ internal interface SyncDao {
     @Query("DELETE FROM sync_tombstone WHERE held = 1")
     suspend fun dropHeld()
 
+    /** Which of [syncIds] are deleted for good here: a tombstone not held for the re-attach question. */
+    @Query("SELECT syncId FROM sync_tombstone WHERE entity = :entity AND held = 0 AND syncId IN (:syncIds)")
+    suspend fun deleted(entity: String, syncIds: List<String>): List<String>
+
+    @Upsert
+    suspend fun saveTombstone(tombstone: SyncTombstoneEntity)
+
     @Query("UPDATE sync_tombstone SET pushed = 1, baseSeq = :seq WHERE entity = :entity AND syncId = :syncId")
     suspend fun markTombstonePushed(entity: String, syncId: String, seq: Long)
 
@@ -170,7 +177,14 @@ internal interface SyncDao {
     )
     suspend fun blobsToUpload(limit: Int): List<BlobRow>
 
-    @Query("SELECT fileKey FROM sync_blob WHERE state IN ('REMOTE', 'DOWNLOADING') ORDER BY updatedAt, fileKey LIMIT :limit")
+    /**
+     * Sources a waiting record asks for. A source a pull already put in its page directory stays REMOTE (on the
+     * server and here) and is not downloaded again.
+     */
+    @Query(
+        "SELECT fileKey FROM sync_blob WHERE state IN ('REMOTE', 'DOWNLOADING') " +
+            "AND 'blob:' || fileKey IN (SELECT waitsFor FROM sync_pending) ORDER BY updatedAt, fileKey LIMIT :limit",
+    )
     suspend fun blobsToDownload(limit: Int): List<String>
 
     /** Bookkeeping of sources no page uses (deleted or retaken pages) and no waiting record asks for. */

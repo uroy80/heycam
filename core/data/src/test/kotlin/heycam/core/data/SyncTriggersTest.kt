@@ -100,6 +100,22 @@ class SyncTriggersTest {
         assertThat(rig.fieldNames("p", page(first))).isEmpty()
     }
 
+    /** OCR saved for newer edits (a turn) is text for the page's new basis, even when it reads the same. */
+    @Test
+    fun aReReadForNewerEditsStampsTheTextEvenWhenItReadsTheSame() = runTest {
+        rig.backupOn("aaaa")
+        val id = create(pages = 1)
+        ocr(pages(id).single())
+        feed.push(rig)
+        val syncId = page(pages(id).single())
+        val ver = rig.localVer("t", syncId)!!
+        repo.updateEdits(listOf(pages(id).single().id)) { it.copy(rotation = Rotation.R90) }
+        assertThat(rig.localVer("t", syncId)).isEqualTo(ver)          // the turn itself leaves the text alone
+        assertThat(ocr(pages(id).single())).isTrue()                   // the same text, for the new editsVersion
+        assertThat(rig.localVer("t", syncId)).isEqualTo(ver + 1)
+        assertThat(rig.field("t", syncId, "text")!!).isGreaterThan(rig.field("p", syncId, "geometry")!!)
+    }
+
     @Test
     fun aLookEditStampsOnlyLookAndAGeometryEditOnlyGeometry() = runTest {
         rig.backupOn("aaaa")

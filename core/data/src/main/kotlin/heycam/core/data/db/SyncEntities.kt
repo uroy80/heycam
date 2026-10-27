@@ -90,7 +90,11 @@ internal data class SyncFieldEntity(
     val dev: String,
 )
 
-/** A delete the server may need to hear about. held = made while detached, waiting for the re-attach question. */
+/**
+ * A delete: one the server may need to hear about (pushed = 0), or one it has (pushed = 1, made here or received),
+ * kept so that records arriving later never wait for what is gone. held = made while detached, waiting for the
+ * re-attach question.
+ */
 @Entity(tableName = "sync_tombstone", primaryKeys = ["entity", "syncId"])
 internal data class SyncTombstoneEntity(
     val entity: String,

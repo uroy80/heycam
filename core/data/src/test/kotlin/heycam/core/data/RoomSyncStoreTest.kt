@@ -95,6 +95,7 @@ class RoomSyncStoreTest {
         // What arrived is the server's state: nothing to push back, and every source is known to be on the server.
         assertThat(b.sync.dirtyRecords(50)).isEmpty()
         assertThat(b.sync.blobsToUpload(10)).isEmpty()
+        assertThat(b.sync.blobsToDownload(10)).isEmpty()                  // and here: nothing to fetch again
         assertThat(b.rows("SELECT COUNT(*) FROM sync_row WHERE baseSeq = 0").single()[0]).isEqualTo(0L)
     }
 
@@ -124,11 +125,14 @@ class RoomSyncStoreTest {
         assertThat(b.docBySyncId(docSyncId)!!.pages.map { it.fileKey }).containsExactly(one.fileKey)
         assertThat(b.sync.counts().pending).isEqualTo(2)     // the waiting page, and the document's order list
         assertThat(b.rows("SELECT state FROM sync_blob WHERE fileKey = ?", one.fileKey).single()[0]).isEqualTo("REMOTE")
-
         val two = a.doc(id).pages[1]
+        assertThat(b.sync.blobsToDownload(10)).containsExactly(two.fileKey)
+
         b.sync.apply(IncomingBatch(), FileMoves(mapOf(two.fileKey to b.files.newStagedFile("jpg").apply { writeBytes(File(two.source.path).readBytes()) })))
         assertThat(b.docBySyncId(docSyncId)!!.pages.map { it.fileKey }).containsExactly(one.fileKey, two.fileKey).inOrder()
         assertThat(b.sync.counts().pending).isEqualTo(0)
+        assertThat(b.sync.blobsToDownload(10)).isEmpty()
+        assertThat(b.rows("SELECT DISTINCT state FROM sync_blob").map { it[0] }).containsExactly("REMOTE")
     }
 
     @Test
@@ -222,6 +226,54 @@ class RoomSyncStoreTest {
         assertThat(a.sync.dirtyRecords(10).map { it.key.kind }).containsExactly(RecordKind.TEXT)
     }
 
+    /** A re-read after a turn is text for the new basis even when it reads the same, as a blank page does. */
+    @Test
+    fun aReReadAfterATurnPushesEvenWhenItReadsTheSame() = runTest {
+        val id = a.create(pages = 1)
+        suspend fun readBlank() = a.doc(id).pages.single().let { page ->
+            assertThat(a.documents.saveText(PageText(page.id, OcrScript.LATIN, "", emptyList(), 100, 150, page.editsVersion, "mlkit", Instant.now()))).isTrue()
+        }
+        readBlank()
+        a.documents.updateEdits(a.doc(id).pages.map { it.id }) { it.copy(rotation = Rotation.R180) }
+        readBlank()
+        val syncId = a.syncIdOfPage(a.doc(id).pages.single().id.value)
+        assertThat(a.field("t", syncId, "text")!!).isGreaterThan(a.field("p", syncId, "geometry")!!)
+
+        feed.push(a)
+        assertThat(a.sync.counts().dirty).isEqualTo(0)
+        val text = feed.records.last { it.key.kind == RecordKind.TEXT }.body as TextBody
+        assertThat(text.basis).isEqualTo(a.field("p", syncId, "geometry"))
+        feed.pull(b)
+        val onB = b.docBySyncId(a.syncIdOfDocument(id.value))!!.pages.single()
+        assertThat(b.textOf(onB)).isEqualTo("")
+        assertThat(b.rows("SELECT textStatus FROM pages").single()[0]).isEqualTo("EMPTY")       // nothing to read again
+    }
+
+    /**
+     * Text read or typed before a crop or turn belongs to the old basis, which every other phone drops (§5.4). With
+     * auto-text off nothing reads the page again: the text stays on this phone, clean rather than dirty for good.
+     */
+    @Test
+    fun textOlderThanThePageStaysHereUntilThePageIsReadAgain() = runTest {
+        val id = a.create(pages = 1)
+        val page = a.doc(id).pages.single()
+        a.documents.updateText(page.id, "Typed by the user")
+        a.documents.updateEdits(listOf(page.id)) { it.copy(rotation = Rotation.R90) }
+        val turned = a.doc(id).pages.single()
+        assertThat(a.documents.setTextStatus(turned.id, turned.editsVersion, TextStatus.SKIPPED)).isTrue()
+        feed.push(a)
+        assertThat(a.sync.counts().dirty).isEqualTo(0)
+        assertThat(feed.records.map { it.key.kind }).doesNotContain(RecordKind.TEXT)
+        assertThat(a.textOf(turned)).isEqualTo("Typed by the user")
+        assertThat(a.documents.search(heycam.core.model.SearchQuery("Typed by"))).isNotEmpty()
+
+        // Text saved for the turned page pushes as usual.
+        a.ocr(turned, "Read after the turn")
+        feed.push(a)
+        assertThat((feed.records.last().body as TextBody).content!!.text).isEqualTo("Read after the turn")
+        assertThat(a.sync.counts().dirty).isEqualTo(0)
+    }
+
     /** §5.4, same basis: the user's text beats OCR whatever the clocks, then the later clock wins. */
     @Test
     fun theUsersTextBeatsOcrForTheSameBasis() = runTest {
@@ -257,6 +309,7 @@ class RoomSyncStoreTest {
         feed.pull(b) { it != missing }
         val docSyncId = a.syncIdOfDocument(id.value)
         assertThat(b.pageSyncIds(b.docBySyncId(docSyncId)!!)).containsExactly(p0, p2).inOrder()
+        assertThat(b.sync.blobsToDownload(10)).containsExactly(missing)
 
         // A local reorder while p1 is still downloading pushes p1 where the last received order had it.
         val local = b.docBySyncId(docSyncId)!!
@@ -266,6 +319,66 @@ class RoomSyncStoreTest {
 
         feed.pull(b)
         assertThat(b.pageSyncIds(b.docBySyncId(docSyncId)!!)).containsExactly(p2, p1, p0).inOrder()
+        assertThat(b.sync.counts().pending).isEqualTo(0)
+        assertThat(b.sync.blobsToDownload(10)).isEmpty()
+    }
+
+    /**
+     * §5.4: a delete is final. A deletes a page while B reorders the document; B's order is newer, still lists the
+     * page, and reaches A a pull after the page's tombstone. A must neither wait for that page nor push it back.
+     */
+    @Test
+    fun aPageDeletedWhileAnotherPhoneReordersStaysGone() = runTest {
+        val id = a.create(pages = 3)
+        feed.push(a)
+        feed.pull(b)
+        val (p0, _, p2) = a.pageSyncIds(a.doc(id))
+        val docSyncId = a.syncIdOfDocument(id.value)
+        a.documents.deletePages(listOf(a.doc(id).pages[1].id))
+        Thread.sleep(5)                                    // B's order is the newer register
+        b.documents.movePage(b.docBySyncId(docSyncId)!!.id, 0, 2)
+        feed.push(a)
+        feed.pull(a)                                       // a pass pulls its own push at once (§5.6 step 7)
+        feed.push(b)
+        feed.pull(a)                                       // B's order, a pull after the page's tombstone
+        feed.pull(a)                                       // and any later call
+        assertThat(a.sync.counts().pending).isEqualTo(0)
+        assertThat(a.pageSyncIds(a.doc(id))).containsExactly(p2, p0).inOrder()
+
+        // No order A pushes brings the page back, and B ends where A does.
+        Thread.sleep(5)
+        a.documents.movePage(id, 0, 1)
+        val order = (a.sync.dirtyRecords(10).single { it.key.kind == RecordKind.DOCUMENT }.body as DocumentBody).pageOrder.value
+        assertThat(order).containsExactly(p0, p2).inOrder()
+        feed.push(a)
+        feed.pull(b)
+        assertThat(b.pageSyncIds(b.docBySyncId(docSyncId)!!)).containsExactly(p0, p2).inOrder()
+        assertThat(b.sync.counts().pending).isEqualTo(0)
+    }
+
+    /** A folder's delete is final too: a document another phone moved into it goes to the root, a pull later. */
+    @Test
+    fun aDocumentMovedIntoAFolderDeletedEarlierGoesToTheRoot() = runTest {
+        val folder = a.folders.create("Short-lived", null)
+        val id = a.create("Filed later", pages = 1)
+        feed.push(a)
+        feed.pull(b)
+        val docSyncId = a.syncIdOfDocument(id.value)
+        a.folders.delete(folder, null)
+        b.documents.moveToFolder(listOf(b.docBySyncId(docSyncId)!!.id), FolderId(b.rows("SELECT id FROM folders").single()[0] as Long))
+        feed.push(a)
+        feed.pull(a)
+        feed.push(b)
+        feed.pull(a)                                       // B's move, a pull after the folder's tombstone
+        assertThat(a.sync.counts().pending).isEqualTo(0)
+        assertThat(a.doc(id).folderId).isNull()
+        // Sending it to the root is A's own repair, so it syncs.
+        assertThat(a.field("d", docSyncId, "folder")!!.dev).isEqualTo("a".repeat(32))
+        assertThat(a.sync.dirtyRecords(10).map { it.key }).containsExactly(RecordKey(RecordKind.DOCUMENT, docSyncId))
+        feed.push(a)
+        feed.pull(b)
+        assertThat(b.docBySyncId(docSyncId)!!.folderId).isNull()
+        assertThat(b.rows("SELECT COUNT(*) FROM folders").single()[0]).isEqualTo(0L)
         assertThat(b.sync.counts().pending).isEqualTo(0)
     }
 
@@ -307,7 +420,13 @@ class RoomSyncStoreTest {
         assertThat(b.docBySyncId(docSyncId)).isNull()
         assertThat(b.rows("SELECT COUNT(*) FROM page_text").single()[0]).isEqualTo(0L)
         dirs.forEach { assertThat(it.exists()).isFalse() }
-        assertThat(b.bookkeeping(ids)).isEmpty()
+        // Only the deletes stay, as pushed tombstones, so a record that arrives later never waits for what is gone.
+        val (p0, p1) = ids.drop(1)
+        assertThat(b.bookkeeping(ids)).containsExactly(
+            "$docSyncId tombstone d", "$p0 tombstone p", "$p0 tombstone t", "$p1 tombstone p",
+        )
+        assertThat(b.rows("SELECT DISTINCT pushed, held FROM sync_tombstone")).containsExactly(listOf(1L, 0L))
+        assertThat(b.sync.unpushedTombstones(10)).isEmpty()
         assertThat(b.documents.search(heycam.core.model.SearchQuery("Invoice"))).isEmpty()
     }
 
@@ -442,7 +561,12 @@ class RoomSyncStoreTest {
         a.clock.advance(Duration.ofDays(40))
         a.documents.purgeTrash(a.clock.now.minus(Duration.ofDays(30)))
         a.sync.setBlobState(a.doc(id).pages[0].fileKey, BlobState.UPLOADED)
-        a.sync.updateState { it.copy(cursor = 9, maxAckedSeq = 9, keyEpoch = 2, boundBackupId = "f".repeat(32)) }
+        a.sync.updateState {
+            it.copy(
+                cursor = 9, maxAckedSeq = 9, keyEpoch = 2, boundBackupId = "f".repeat(32), compactedSeen = 4,
+                restoredAt = 1000, restoreAllowance = 2000, blobOkSeen = true,
+            )
+        }
         assertThat(a.sync.counts().purgeMarks).isEqualTo(1)
 
         a.sync.resetForNewAccount()
@@ -454,9 +578,17 @@ class RoomSyncStoreTest {
         assertThat(counts.blobs).isEmpty()
         assertThat(a.rows("SELECT COUNT(*) FROM sync_row WHERE baseSeq <> 0 OR sentAt IS NOT NULL").single()[0]).isEqualTo(0L)
         val state = a.sync.state()
-        assertThat(listOf(state.cursor, state.maxAckedSeq, state.keyEpoch)).containsExactly(0L, 0L, 0L)
+        assertThat(listOf(state.cursor, state.maxAckedSeq, state.keyEpoch, state.compactedSeen)).containsExactly(0L, 0L, 0L, 0L)
         assertThat(state.boundBackupId).isNull()
+        assertForgetsTheOldBackup(state)
         assertThat(a.sync.blobsToUpload(10)).hasSize(2)
+    }
+
+    /** The next backup's first restore gets its own allowance (§5.9); only its own blob proves the key (§5.8). */
+    private fun assertForgetsTheOldBackup(state: SyncStateRow) {
+        assertThat(state.restoredAt).isNull()
+        assertThat(state.restoreAllowance).isNull()
+        assertThat(state.blobOkSeen).isFalse()
     }
 
     @Test
@@ -637,10 +769,13 @@ class RoomSyncStoreTest {
     fun detachStoresTheReasonAndResetsForABackupResetElsewhere() = runTest {
         a.create(pages = 1)
         feed.push(a)
-        a.sync.updateState { it.copy(boundUid = "uid", boundBackupId = "1".repeat(32), cursor = 5) }
+        a.sync.updateState {
+            it.copy(boundUid = "uid", boundBackupId = "1".repeat(32), cursor = 5, restoredAt = 1000, restoreAllowance = 2000, blobOkSeen = true)
+        }
         val at = a.sync.tick()
         a.sync.detach(DetachReason.BACKUP_RESET, at)
         val state = a.sync.state()
+        assertForgetsTheOldBackup(state)
         assertThat(state.backupOn).isFalse()
         assertThat(state.mode).isEqualTo(SyncMode.OFF)
         assertThat(state.detachReason).isEqualTo(DetachReason.BACKUP_RESET)

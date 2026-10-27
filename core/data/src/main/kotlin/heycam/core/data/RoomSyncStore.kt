@@ -98,7 +98,7 @@ internal class RoomSyncStore @Inject constructor(
         }
     }
 
-    /** The record for a dirty row; [LOCAL_ONLY] for OCR text this phone must not push; null to leave it for now. */
+    /** The record for a dirty row; [LOCAL_ONLY] for text that stays on this phone; null when its row is gone. */
     private suspend fun outgoing(row: SyncRowEntity, dev: String): OutgoingRecord? {
         val key = RecordKey(RecordKind.of(row.entity), row.syncId)
         val clocks = clocks(row)
@@ -124,8 +124,11 @@ internal class RoomSyncStore @Inject constructor(
                 val text = textDao.get(page.id)
                 // §5.1: OCR text is pushed only by the phone that owns the basis, or when the user edited it.
                 if (text?.textEditedAt == null && basis.dev != dev) return LOCAL_ONLY
-                // Text made before the page's current source or geometry is about to be replaced by OCR.
-                if (text != null && clocks[TEXT_FIELD] < basis) return null
+                // Text read or typed before the page's current source or geometry: every other phone drops text for
+                // an older basis (§5.4), so it stays here, clean. OCR saved for the new edits stamps it again
+                // (sync_page_text_au), as does an edit. With auto-text off nothing re-reads it, so text typed before
+                // a crop or turn stays on this phone only.
+                if (text != null && clocks[TEXT_FIELD] < basis) return LOCAL_ONLY
                 TextBody(text?.let(::textContent), basis, clocks[TEXT_FIELD])
             }
         }
@@ -141,8 +144,9 @@ internal class RoomSyncStore @Inject constructor(
             trashedAt = Clocked(doc.trashedAt, clocks["trashedAt"]),
             scriptOverride = Clocked(doc.scriptOverride, clocks["scriptOverride"]),
             updatedAt = Clocked(doc.updatedAt, clocks["updatedAt"]),
-            // Pages still on their way keep their places, so a local reorder cannot push them out (§5.4).
-            pageOrder = Clocked(withAnchors(local, anchorOf(doc.syncId)), clocks["pageOrder"]),
+            // Pages still on their way keep their places, so a local reorder cannot push them out (§5.4); deleted
+            // ones never come back this way.
+            pageOrder = Clocked(withAnchors(local, anchorOf(doc.syncId)?.let { withoutDeleted(it) }), clocks["pageOrder"]),
             createdAt = doc.createdAt,
         )
     }
@@ -421,7 +425,14 @@ internal class RoomSyncStore @Inject constructor(
         syncDao.deleteTombstones()
         syncDao.deletePurges()
         syncDao.deleteAllPending()
-        syncDao.saveState(syncDao.state().copy(cursor = 0, maxAckedSeq = 0, keyEpoch = 0, boundBackupId = null))
+        syncDao.saveState(
+            syncDao.state().copy(
+                cursor = 0, maxAckedSeq = 0, keyEpoch = 0, boundBackupId = null,
+                // Per backup as well: the next backup's first restore gets its own allowance (§5.9), and only a blob
+                // of that backup proves the key before one is marked bad (§5.8).
+                compactedSeen = 0, restoredAt = null, restoreAllowance = null, blobOkSeen = false,
+            ),
+        )
     }
 
     override suspend fun localRecordIndex(): Map<String, LocalRecordInfo> = withContext(dispatchers.io) {
@@ -475,6 +486,13 @@ internal class RoomSyncStore @Inject constructor(
     /** The pageOrder last received for a document whose pages have not all arrived yet (kept in sync_pending). */
     private suspend fun anchorOf(docSyncId: String): List<String>? =
         syncDao.pendingByRid(docSyncId)?.let { runCatching { decode(it.payload).body as? DocumentBody }.getOrNull() }?.pageOrder?.value
+
+    /** [pageIds] without the pages deleted for good here (a tombstone, this phone's or received). */
+    private suspend fun withoutDeleted(pageIds: List<String>): List<String> {
+        if (pageIds.isEmpty()) return pageIds
+        val dead = syncDao.deleted(PAGE, pageIds.distinct()).toSet()
+        return if (dead.isEmpty()) pageIds else pageIds.filter { it !in dead }
+    }
 
     private suspend fun forget(entity: String, syncId: String) {
         syncDao.deleteFields(entity, syncId)
@@ -540,7 +558,10 @@ internal class RoomSyncStore @Inject constructor(
         private val appliedDocs = HashMap<String, Waiting>()
         /** Fields set to the root because their parent is gone from the server: stamped as local changes. */
         private val rootRepairs = mutableListOf<Pair<String, String>>()
-        /** Folders the server no longer has: what waits for one of them goes to the root. */
+        /**
+         * What the server no longer has (a full reconcile's absent set, folders deleted in this call): a record waiting
+         * for one of these folders goes to the root, and no order list waits for one of these pages.
+         */
         private val gone = HashSet(batch.absent)
         private var foldersChanged = false
         private var tempIndex = Int.MIN_VALUE / 2
@@ -570,7 +591,7 @@ internal class RoomSyncStore @Inject constructor(
                 }
             }
             batch.tombstones.sortedBy { KINDS.indexOf(it.key.kind.code) }.forEach { applyTombstone(it) }
-            // A local delete not pushed yet wins over a received record (tombstones are final, §5.4).
+            // A delete made here or received earlier wins over a received record (tombstones are final, §5.4).
             candidates.values.filter { locallyDeleted(it) }.forEach {
                 candidates.remove(it.rid)
                 dropped++
@@ -616,10 +637,17 @@ internal class RoomSyncStore @Inject constructor(
             else -> syncDao.tombstone(w.kind, w.syncId) != null
         }
 
+        /**
+         * The server has the delete, so nothing is left to push. Its row is kept, pushed, like this phone's own pushed
+         * deletes (and dropped with them after the compaction horizon, §5.7): a record that arrives in a later call,
+         * such as a page order another phone wrote before it saw the delete, then never waits for what is gone.
+         */
         private suspend fun applyTombstone(t: IncomingTombstone) {
             val entity = t.key.kind.code
             val syncId = t.key.syncId
-            syncDao.deleteTombstone(entity, syncId)          // the server has the delete; nothing left to push
+            syncDao.saveTombstone(
+                SyncTombstoneEntity(entity, syncId, t.clock.wall, t.clock.counter, t.clock.dev, pushed = true, baseSeq = t.seq, held = false),
+            )
             candidates.remove(t.key.rid)
             when (t.key.kind) {
                 RecordKind.FOLDER -> {
@@ -696,7 +724,7 @@ internal class RoomSyncStore @Inject constructor(
         private suspend fun applyFolder(w: Waiting, body: FolderBody): Step {
             val parentSyncId = body.parent.value
             val parent = parentSyncId?.let { folderDao.bySyncId(it) }
-            val toRoot = parentSyncId != null && parent == null && parentSyncId in gone
+            val toRoot = parentSyncId != null && parent == null && folderGone(parentSyncId)
             if (parentSyncId != null && parent == null && !toRoot) return Step.Wait("parent:$parentSyncId")
             val existing = folderDao.bySyncId(w.syncId)
             val merge = Merge(FOLDER, w, existing?.let { syncDao.row(FOLDER, w.syncId) })
@@ -718,12 +746,12 @@ internal class RoomSyncStore @Inject constructor(
         private suspend fun applyDocument(w: Waiting, body: DocumentBody): Step {
             val folderSyncId = body.folder.value
             val folder = folderSyncId?.let { folderDao.bySyncId(it) }
-            val toRoot = folderSyncId != null && folder == null && folderSyncId in gone
+            val toRoot = folderSyncId != null && folder == null && folderGone(folderSyncId)
             if (folderSyncId != null && folder == null && !toRoot) return Step.Wait("parent:$folderSyncId")
             val existing = docDao.bySyncId(w.syncId)
-            // A document row is inserted only when its first page is here (§5.4).
+            // A document row is inserted only when its first page is here (§5.4); deleted pages are not waited for.
             if (existing == null && body.pageOrder.value.isNotEmpty() && !hasArrivingPage(w.syncId)) {
-                return Step.Wait("page:${body.pageOrder.value.first()}")
+                livePages(body.pageOrder.value).firstOrNull()?.let { return Step.Wait("page:$it") }
             }
             val merge = Merge(DOCUMENT, w, existing?.let { syncDao.row(DOCUMENT, w.syncId) })
             val title = merge.pick("title", body.title, existing?.title)
@@ -887,6 +915,12 @@ internal class RoomSyncStore @Inject constructor(
         private fun hasArrivingPage(docSyncId: String): Boolean =
             candidates.values.any { w -> (w.body as? PageBody)?.let { it.doc.value == docSyncId && blobHere(it.source.value) } == true }
 
+        /** [pageIds] without the pages gone for good: deleted here (made or received) or missing from the server. */
+        private suspend fun livePages(pageIds: List<String>): List<String> = withoutDeleted(pageIds).filter { it !in gone }
+
+        /** A folder deleted for good (received, or made here and not held) or missing from the server. */
+        private suspend fun folderGone(syncId: String): Boolean = syncId in gone || syncDao.deleted(FOLDER, listOf(syncId)).isNotEmpty()
+
         // ---- page order ----
 
         private suspend fun touch(documentId: Long) {
@@ -902,8 +936,8 @@ internal class RoomSyncStore @Inject constructor(
                 val doc = docDao.get(docId) ?: continue
                 val pages = pageDao.pagesOf(docId)
                 val live = pages.associateBy { it.syncId }
-                val anchor = (appliedDocs[doc.syncId] ?: candidates[doc.syncId])?.body as? DocumentBody
-                val register = orderWinners[docId] ?: withAnchors(before.filter { it in live }, anchor?.pageOrder?.value)
+                val anchor = ((appliedDocs[doc.syncId] ?: candidates[doc.syncId])?.body as? DocumentBody)?.pageOrder?.value
+                val register = orderWinners[docId] ?: withAnchors(before.filter { it in live }, anchor?.let { livePages(it) })
                 val listed = register.filter { it in live }.distinct()
                 val rest = (live.keys - listed.toSet()).map { id -> id to (syncDao.row(PAGE, id)?.cr() ?: ZERO) }
                     .sortedWith(compareBy({ it.second }, { it.first })).map { it.first }
@@ -917,11 +951,12 @@ internal class RoomSyncStore @Inject constructor(
         // ---- waiting list ----
 
         private suspend fun saveWaiting() {
-            // Documents that arrived with pages still missing keep their list as an anchor (§5.4).
+            // Documents that arrived with pages still missing keep their list as an anchor (§5.4). A page deleted for
+            // good never arrives, so it is not waited for, whichever call its delete came in.
             for ((syncId, w) in appliedDocs) {
                 val doc = docDao.bySyncId(syncId) ?: continue
                 val here = pageDao.pagesOf(doc.id).map { it.syncId }.toSet()
-                val missing = (w.body as DocumentBody).pageOrder.value.firstOrNull { it !in here } ?: continue
+                val missing = livePages((w.body as DocumentBody).pageOrder.value.filter { it !in here }).firstOrNull() ?: continue
                 candidates[w.rid] = w
                 waits[w.rid] = "page:$missing"
             }
