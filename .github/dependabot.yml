@@ -31,5 +31,7 @@ updates:
         patterns: ["org.jetbrains.kotlin*", "org.jetbrains.kotlinx*", "com.google.devtools.ksp*"]
       tests:
         patterns: ["junit:*", "org.robolectric*", "com.google.truth*", "app.cash.turbine*", "io.github.takahirom.roborazzi*"]
+      tink:
+        patterns: ["com.google.crypto.tink*"]
     commit-message:
       prefix: deps
