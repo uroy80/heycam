@@ -36,13 +36,15 @@ object ModuleGraphRules {
     private const val EXPORT = ":core:export"
     private const val DOMAIN = ":core:domain"
     private const val SECURITY = ":core:security"
+    private const val ACCOUNT = ":core:account"
     private const val CRYPTO = ":core:crypto"
+    private const val SYNC = ":core:sync"
     private const val TESTING = ":core:testing"
     private const val APP = ":app"
     private const val FEATURE_PREFIX = ":feature:"
 
     private val modelAndCommon = setOf(MODEL, COMMON)
-    private val coreForFakes = setOf(MODEL, COMMON, DATA, IMAGING, OCR, SCANNER, PDF, EXPORT, DOMAIN, SECURITY, CRYPTO)
+    private val coreForFakes = setOf(MODEL, COMMON, DATA, IMAGING, OCR, SCANNER, PDF, EXPORT, DOMAIN, SECURITY, ACCOUNT, CRYPTO, SYNC)
     private val featureBase = modelAndCommon + setOf(DESIGN, DATA, DOMAIN, EXPORT, SECURITY)
 
     private class Restricted(val what: String, val allowedIn: Set<String>, val matches: (group: String, name: String) -> Boolean)
@@ -57,6 +59,15 @@ object ModuleGraphRules {
         Restricted("Tink and Block Store", setOf(CRYPTO)) { group, name ->
             group == "com.google.crypto.tink" || (group == "com.google.android.gms" && name == "play-services-auth-blockstore")
         },
+        // PLAN P1 and P2 (account-sync design §3.5): Auth, Firestore, Storage and App Check only, in two modules.
+        Restricted("Analytics, crash reporting, messaging and ads SDKs (PLAN P2)", emptySet()) { group, name ->
+            DependencyBans.isBanned(group, name)
+        },
+        Restricted("Firebase", setOf(ACCOUNT, SYNC)) { group, _ -> group == "com.google.firebase" },
+        Restricted("Credential Manager", setOf(ACCOUNT)) { group, _ ->
+            group == "androidx.credentials" || group == "com.google.android.libraries.identity.googleid"
+        },
+        Restricted("WorkManager", setOf(SYNC)) { group, _ -> group == "androidx.work" },
     )
 
     /** Modules [module] may use outside test scopes, or null when the module has no rule yet. */
@@ -65,12 +76,15 @@ object ModuleGraphRules {
         module == COMMON -> setOf(MODEL)
         module in setOf(DATA, IMAGING, OCR, SCANNER, PDF, CRYPTO) -> modelAndCommon
         module == SECURITY -> modelAndCommon + DATA
+        module == ACCOUNT -> modelAndCommon + DOMAIN
+        module == SYNC -> modelAndCommon + setOf(DATA, DOMAIN, ACCOUNT, CRYPTO)
         module == EXPORT -> modelAndCommon + setOf(DATA, IMAGING, PDF)
         module == DOMAIN -> modelAndCommon + setOf(DATA, IMAGING, OCR, SCANNER)
         module == TESTING -> coreForFakes
         module.startsWith(FEATURE_PREFIX) -> featureBase + when (module) {
             ":feature:scan" -> setOf(SCANNER, IMAGING)
             ":feature:document" -> setOf(IMAGING)
+            ":feature:account" -> setOf(ACCOUNT, SYNC)
             else -> emptySet()
         }
         else -> null
@@ -108,7 +122,11 @@ object ModuleGraphRules {
         val group = coordinates.substringBefore(':')
         val name = coordinates.substringAfter(':', missingDelimiterValue = "")
         val rule = restrictedArtifacts.firstOrNull { it.matches(group, name) } ?: return null
-        return if (module in rule.allowedIn) null
-        else "${declaration.configuration}(\"$coordinates\"): ${rule.what} belongs only in ${rule.allowedIn.sorted().joinToString()}"
+        val where = "${declaration.configuration}(\"$coordinates\")"
+        return when {
+            module in rule.allowedIn -> null
+            rule.allowedIn.isEmpty() -> "$where: ${rule.what} is not allowed in heycam"
+            else -> "$where: ${rule.what} belongs only in ${rule.allowedIn.sorted().joinToString()}"
+        }
     }
 }

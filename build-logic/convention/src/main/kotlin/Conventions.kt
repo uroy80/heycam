@@ -6,6 +6,7 @@ import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 import heycam.buildlogic.CheckImportsTask
 import heycam.buildlogic.CheckModuleGraphTask
 import heycam.buildlogic.CheckPermissionsTask
+import heycam.buildlogic.CheckReleaseDependenciesTask
 import heycam.buildlogic.DependencyDeclaration
 import org.gradle.api.JavaVersion
 import org.gradle.api.Plugin
@@ -214,6 +215,18 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
         registerArchitectureChecks()
         registerDeviceTestCountChecks()
         registerPermissionCheck()
+        registerReleaseDependencyCheck()
+    }
+
+    /** `checkReleaseDependencies`: no banned SDK reaches the release build, even transitively (DependencyBans). */
+    private fun Project.registerReleaseDependencyCheck() {
+        val check = tasks.register<CheckReleaseDependenciesTask>("checkReleaseDependencies") {
+            group = "verification"
+            description = "Checks the release runtime classpath for SDKs PLAN P2 forbids, including transitive ones."
+            rootComponent.set(configurations.named("releaseRuntimeClasspath").flatMap { it.incoming.resolutionResult.rootComponent })
+            report.set(layout.buildDirectory.file("reports/heycam/release-dependencies.txt"))
+        }
+        tasks.named("check") { dependsOn(check) }
     }
 
     private fun Project.registerPermissionCheck() {

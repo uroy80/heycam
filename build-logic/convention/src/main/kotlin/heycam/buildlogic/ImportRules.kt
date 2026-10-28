@@ -9,7 +9,7 @@ object ImportRules {
 
     private class Rule(val pattern: Regex, val message: String, val appliesTo: (module: String) -> Boolean)
 
-    private const val NO_NETWORK = "heycam's own code makes no network requests (PLAN P1)"
+    private const val NO_NETWORK = "heycam ships no HTTP client of its own (PLAN P1)"
 
     private val rules = listOf(
         Rule(Regex("""\bjava\.net\.(URL|HttpURLConnection|Socket|ServerSocket|DatagramSocket)\b"""), NO_NETWORK) { true },
@@ -26,6 +26,20 @@ object ImportRules {
         Rule(Regex("""\b(com\.google\.crypto\.tink|com\.google\.android\.gms\.auth\.blockstore)\."""), "Tink and Block Store belong only in :core:crypto") {
             it != ":core:crypto"
         },
+        // Account-sync design §3.5: network requests only through Firebase Auth, Firestore, Storage and App Check, in
+        // :core:account and :core:sync, and only for a signed-in user.
+        Rule(
+            Regex("""\bcom\.google\.firebase\.(analytics|crashlytics|perf|messaging|installations|iid|remoteconfig|inappmessaging|dynamiclinks|functions)\b"""),
+            "only Firebase Auth, Firestore, Storage and App Check (PLAN P1, P2)",
+        ) { true },
+        Rule(Regex("""\bcom\.google\.firebase\."""), "Firebase belongs only in :core:account and :core:sync (PLAN P1)") {
+            it != ":core:account" && it != ":core:sync"
+        },
+        Rule(Regex("""\b(androidx\.credentials|com\.google\.android\.libraries\.identity\.googleid)\."""), "Credential Manager belongs only in :core:account") {
+            it != ":core:account"
+        },
+        Rule(Regex("""\bandroidx\.work\."""), "WorkManager belongs only in :core:sync (PLAN D8)") { it != ":core:sync" },
+        Rule(Regex("""\b(setExpedited|setForeground|setForegroundAsync|ForegroundInfo)\b"""), "no expedited or foreground work (PLAN D8)") { true },
     )
 
     fun violations(module: String, lines: List<String>): List<Violation> {

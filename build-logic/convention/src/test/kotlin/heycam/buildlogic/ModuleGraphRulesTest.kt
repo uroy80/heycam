@@ -1,6 +1,7 @@
 package heycam.buildlogic
 
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
 
 class ModuleGraphRulesTest {
@@ -33,7 +34,25 @@ class ModuleGraphRulesTest {
                 artifact("implementation", "com.google.android.gms:play-services-auth-blockstore"),
                 artifact("implementation", "org.jetbrains.kotlinx:kotlinx-coroutines-play-services"),
             ),
-            ":core:testing" to listOf(project("api", ":core:domain"), project("api", ":core:export"), project("api", ":core:crypto")),
+            ":core:account" to listOf(
+                project("api", ":core:domain"),
+                artifact("implementation", "androidx.credentials:credentials"),
+                artifact("implementation", "androidx.credentials:credentials-play-services-auth"),
+                artifact("implementation", "com.google.android.libraries.identity.googleid:googleid"),
+                artifact("implementation", "com.google.firebase:firebase-bom"),
+                artifact("implementation", "com.google.firebase:firebase-auth"),
+            ),
+            ":core:sync" to listOf(
+                project("api", ":core:account"), project("implementation", ":core:data"), project("implementation", ":core:crypto"),
+                artifact("implementation", "androidx.work:work-runtime-ktx"),
+                artifact("implementation", "com.google.firebase:firebase-firestore"),
+                artifact("implementation", "com.google.firebase:firebase-storage"),
+            ),
+            ":core:testing" to listOf(
+                project("api", ":core:domain"), project("api", ":core:export"), project("api", ":core:crypto"),
+                project("api", ":core:account"), project("api", ":core:sync"),
+            ),
+            ":feature:account" to listOf(project("implementation", ":core:account"), project("implementation", ":core:sync")),
             ":feature:scan" to listOf(project("implementation", ":core:scanner"), project("implementation", ":core:imaging"), project("testImplementation", ":core:testing")),
             ":feature:document" to listOf(project("implementation", ":core:imaging"), project("implementation", ":core:designsystem")),
             ":feature:library" to listOf(project("implementation", ":core:domain"), project("implementation", ":core:data")),
@@ -98,6 +117,59 @@ class ModuleGraphRulesTest {
         // Other Play services artifacts are not Block Store.
         assertThat(ModuleGraphRules.violations(":core:ocr", listOf(artifact("implementation", "com.google.android.gms:play-services-base")))).isEmpty()
         assertThat(ModuleGraphRules.violations(":core:crypto", listOf(artifact("implementation", "com.google.crypto.tink:tink-android")))).isEmpty()
+    }
+
+    @Test
+    fun accountAndSyncSitWhereTheDesignPutsThem() {
+        assertThat(ModuleGraphRules.violations(":core:account", listOf(project("implementation", ":core:data")))).hasSize(1)
+        assertThat(ModuleGraphRules.violations(":core:account", listOf(project("implementation", ":core:sync")))).hasSize(1)
+        assertThat(ModuleGraphRules.violations(":core:account", listOf(project("implementation", ":core:crypto")))).hasSize(1)
+        assertThat(ModuleGraphRules.violations(":core:sync", listOf(project("implementation", ":core:export")))).hasSize(1)
+        // Settings and Library read the account and the backup status through :core:domain, never directly.
+        assertThat(ModuleGraphRules.violations(":feature:settings", listOf(project("implementation", ":core:account")))).hasSize(1)
+        assertThat(ModuleGraphRules.violations(":feature:library", listOf(project("implementation", ":core:sync")))).hasSize(1)
+        assertThat(ModuleGraphRules.violations(":feature:account", listOf(project("implementation", ":core:crypto")))).hasSize(1)
+        assertThat(ModuleGraphRules.violations(":core:domain", listOf(project("implementation", ":core:account")))).hasSize(1)
+    }
+
+    @Test
+    fun firebaseOnlyInAccountAndSync() {
+        assertThat(ModuleGraphRules.violations(":core:data", listOf(artifact("implementation", "com.google.firebase:firebase-firestore"))))
+            .containsExactly(
+                "implementation(\"com.google.firebase:firebase-firestore\"): Firebase belongs only in :core:account, :core:sync",
+            )
+        assertThat(ModuleGraphRules.violations(":app", listOf(artifact("implementation", "com.google.firebase:firebase-auth")))).hasSize(1)
+        assertThat(ModuleGraphRules.violations(":feature:account", listOf(artifact("implementation", "com.google.firebase:firebase-auth"))))
+            .hasSize(1)
+    }
+
+    @Test
+    fun analyticsCrashAndMessagingAreBannedEverywhere() {
+        listOf(
+            "com.google.firebase:firebase-analytics", "com.google.firebase:firebase-crashlytics", "com.google.firebase:firebase-perf",
+            "com.google.firebase:firebase-messaging", "com.google.firebase:firebase-installations", "com.google.firebase:firebase-iid",
+            "com.google.firebase:firebase-config", "com.google.firebase:firebase-inappmessaging-display",
+            "com.google.firebase:firebase-dynamic-links", "com.google.firebase:firebase-functions",
+            "com.google.android.gms:play-services-measurement-api", "com.google.android.gms:play-services-ads-lite",
+        ).forEach { coordinates ->
+            assertWithMessage(coordinates).that(ModuleGraphRules.violations(":core:account", listOf(artifact("implementation", coordinates))))
+                .containsExactly("implementation(\"$coordinates\"): Analytics, crash reporting, messaging and ads SDKs (PLAN P2) is not allowed in heycam")
+        }
+        assertThat(ModuleGraphRules.violations(":core:sync", listOf(artifact("implementation", "com.google.firebase:firebase-appcheck-playintegrity"))))
+            .isEmpty()
+    }
+
+    @Test
+    fun credentialManagerOnlyInAccountAndWorkManagerOnlyInSync() {
+        assertThat(ModuleGraphRules.violations(":feature:account", listOf(artifact("implementation", "androidx.credentials:credentials"))))
+            .containsExactly("implementation(\"androidx.credentials:credentials\"): Credential Manager belongs only in :core:account")
+        assertThat(ModuleGraphRules.violations(":core:sync", listOf(artifact("implementation", "com.google.android.libraries.identity.googleid:googleid"))))
+            .hasSize(1)
+        assertThat(ModuleGraphRules.violations(":core:account", listOf(artifact("implementation", "androidx.work:work-runtime-ktx"))))
+            .containsExactly("implementation(\"androidx.work:work-runtime-ktx\"): WorkManager belongs only in :core:sync")
+        assertThat(ModuleGraphRules.violations(":app", listOf(artifact("implementation", "androidx.work:work-runtime")))).hasSize(1)
+        // Test code outside the features may drive WorkManager (work-testing in :core:sync's tests).
+        assertThat(ModuleGraphRules.violations(":core:testing", listOf(artifact("testImplementation", "androidx.work:work-testing")))).isEmpty()
     }
 
     @Test
