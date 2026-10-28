@@ -86,11 +86,12 @@ internal class DevicesViewModel @Inject constructor(private val backup: BackupCo
         }
     }
 
+    /** "Remove", confirmed: runs to the end even if the screen goes away meanwhile. */
     fun remove(device: BackupDevice) {
         if (device.isThisPhone || _state.value.busy) return
         _state.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
-            when (val result = backup.removeDevice(device.id)) {
+            when (val result = finishing { backup.removeDevice(device.id) }) {
                 BackupResult.Done -> load()
                 is BackupResult.Failed -> _state.update { it.copy(busy = false, error = result.error) }
             }

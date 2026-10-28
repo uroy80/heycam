@@ -54,6 +54,7 @@ import heycam.core.designsystem.Heycam
 import heycam.core.designsystem.HeycamIcons
 import heycam.core.designsystem.HeycamSize
 import heycam.core.designsystem.HeycamTextField
+import heycam.core.designsystem.LoadBar
 import heycam.core.designsystem.PrimaryButton
 import heycam.core.designsystem.SecondaryButton
 import heycam.core.designsystem.StatusBanner
@@ -92,9 +93,15 @@ internal sealed interface KeyProblem {
     data class Failed(val error: BackupError) : KeyProblem
 }
 
-internal enum class KeyMove { SAVED_TO_FILE, DONE }
+internal enum class KeyMove {
+    SAVED_TO_FILE,
+    DONE,
 
-/** The new recovery key (design §4.6, §6.2): shown, copied or saved, then confirmed by its last group. */
+    /** Saving the key needs a sign-in from the last 5 minutes (design §4.5): confirm it's you, then Done again. */
+    REAUTHENTICATE,
+}
+
+/** The new recovery key (design §4.6, §6.2): shown, copied, saved or printed, then confirmed by its last group. */
 @HiltViewModel
 internal class RecoveryKeyViewModel @Inject constructor(
     private val backup: BackupController,
@@ -110,17 +117,20 @@ internal class RecoveryKeyViewModel @Inject constructor(
 
     fun setLastGroup(text: String) = form.update { it.copy(lastGroup = text, problem = null) }
 
-    /** The key as text: what Copy puts on the clipboard and Save as file writes. */
+    /** The key as text: what Copy puts on the clipboard and Save writes. */
     fun keyText(): String? = backup.keyToShow.value?.groups?.joinToString(" ")
 
-    /** "Save as file": the system picker gave [uri]; the file holds the key and nothing else of the user's. */
+    /**
+     * "Save": the system picker gave [uri]. The file holds the key and nothing else, so pasting all of it on
+     * EnterRecoveryKeyRoute reads as the key.
+     */
     fun saveTo(uri: Uri) {
         val text = keyText() ?: return
         viewModelScope.launch {
             val saved = try {
                 withContext(dispatchers.io) {
                     val out = context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("no stream")
-                    out.bufferedWriter().use { it.write("heycam recovery key\n$text\n") }
+                    out.bufferedWriter().use { it.write("$text\n") }
                 }
                 true
             } catch (_: IOException) {
@@ -132,21 +142,25 @@ internal class RecoveryKeyViewModel @Inject constructor(
         }
     }
 
-    /** "Done": checks the last group, then creates the backup or saves the new key. */
+    /**
+     * "Done": checks the last group, then creates the backup or saves the new key, to the end even if the screen goes
+     * away. A sign-in older than 5 minutes asks for a fresh one; the key and the typed group wait here meanwhile.
+     */
     fun confirm() {
         val typed = form.value.lastGroup
         if (form.value.busy) return
         form.update { it.copy(busy = true, problem = null) }
         viewModelScope.launch {
             val result = try {
-                backup.confirmRecoveryKey(typed)
+                finishing { backup.confirmRecoveryKey(typed) }
             } finally {
                 form.update { it.copy(busy = false) }
             }
-            when (result) {
-                KeyConfirmResult.Saved -> events.send(KeyMove.DONE)
-                KeyConfirmResult.Mismatch -> form.update { it.copy(problem = KeyProblem.Mismatch) }
-                is KeyConfirmResult.Failed -> form.update { it.copy(problem = KeyProblem.Failed(result.error)) }
+            when {
+                result == KeyConfirmResult.Saved -> events.send(KeyMove.DONE)
+                result == KeyConfirmResult.Mismatch -> form.update { it.copy(problem = KeyProblem.Mismatch) }
+                result is KeyConfirmResult.Failed && result.error.needsSignIn -> events.send(KeyMove.REAUTHENTICATE)
+                result is KeyConfirmResult.Failed -> form.update { it.copy(problem = KeyProblem.Failed(result.error)) }
             }
         }
     }
@@ -156,7 +170,16 @@ internal class RecoveryKeyViewModel @Inject constructor(
 internal fun RecoveryKeyRouteScreen(navigator: AccountNavigator, viewModel: RecoveryKeyViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val activity = LocalActivity.current
     SecureWindow()
+    // "Confirm it's you" opened over this screen for Done: once it succeeds, Done goes again with the same group.
+    val reauthenticated = navigator.reauthenticated()
+    LaunchedEffect(reauthenticated) {
+        if (reauthenticated == ReauthReason.NEW_KEY) {
+            navigator.consumeReauth()
+            viewModel.confirm()
+        }
+    }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri != null) viewModel.saveTo(uri)
     }
@@ -169,6 +192,7 @@ internal fun RecoveryKeyRouteScreen(navigator: AccountNavigator, viewModel: Reco
                 when (move) {
                     KeyMove.SAVED_TO_FILE -> Toast.makeText(context, R.string.backup_key_saved, Toast.LENGTH_SHORT).show()
                     KeyMove.DONE -> navigator.toAccount()
+                    KeyMove.REAUTHENTICATE -> navigator.toReauth(ReauthReason.NEW_KEY)
                 }
             }
         }
@@ -178,6 +202,12 @@ internal fun RecoveryKeyRouteScreen(navigator: AccountNavigator, viewModel: Reco
         onBack = navigator::back,
         onCopy = { viewModel.keyText()?.let { copySensitive(context, it) } },
         onSave = { save.launch(KEY_FILE_NAME) },
+        onPrint = {
+            val groups = state.groups
+            if (activity == null || groups == null || !printRecoveryKey(activity, groups)) {
+                Toast.makeText(context, R.string.backup_print_failed, Toast.LENGTH_SHORT).show()
+            }
+        },
         onLastGroup = viewModel::setLastGroup,
         onDone = viewModel::confirm,
     )
@@ -189,6 +219,7 @@ internal fun RecoveryKeyScreen(
     onBack: () -> Unit,
     onCopy: () -> Unit,
     onSave: () -> Unit,
+    onPrint: () -> Unit,
     onLastGroup: (String) -> Unit,
     onDone: () -> Unit,
 ) {
@@ -202,6 +233,7 @@ internal fun RecoveryKeyScreen(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(HeycamSize.touchSpacing), verticalArrangement = Arrangement.spacedBy(HeycamSize.touchSpacing)) {
             SecondaryButton(stringResource(R.string.backup_copy), onClick = onCopy, icon = HeycamIcons.Copy)
             SecondaryButton(stringResource(R.string.backup_save_file), onClick = onSave, icon = HeycamIcons.Save)
+            SecondaryButton(stringResource(R.string.backup_print), onClick = onPrint, icon = HeycamIcons.Print)
         }
         if (state.problem == KeyProblem.NotSaved) {
             StatusBanner(stringResource(R.string.backup_save_failed), Modifier.padding(top = 12.dp), isError = true)
@@ -234,6 +266,7 @@ internal fun RecoveryKeyScreen(
             large = true,
             enabled = !state.busy && state.lastGroup.isNotBlank(),
         )
+        if (state.busy) LoadBar(Modifier.padding(top = 8.dp))
     }
 }
 

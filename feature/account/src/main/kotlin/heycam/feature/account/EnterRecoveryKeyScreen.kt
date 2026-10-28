@@ -3,6 +3,7 @@ package heycam.feature.account
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
@@ -28,6 +29,7 @@ import heycam.core.designsystem.HeycamDialog
 import heycam.core.designsystem.HeycamTextField
 import heycam.core.designsystem.LoadBar
 import heycam.core.designsystem.PrimaryButton
+import heycam.core.designsystem.StatusBanner
 import heycam.core.designsystem.TextButton
 import heycam.core.sync.BackupController
 import heycam.core.sync.BackupError
@@ -40,6 +42,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -53,9 +56,11 @@ internal data class EnterKeyUiState(
     val read: TypedRecoveryKey = TypedRecoveryKey.Partial(0),
     val busy: Boolean = false,
     val problem: EnterKeyProblem? = null,
+    /** Start over went through: the old backup is being deleted, and the new key opens when it is gone. */
+    val startingOver: Boolean = false,
 ) {
     /** Unlock waits for a whole key whose checksum matches. */
-    val canUnlock: Boolean get() = !busy && read is TypedRecoveryKey.Complete
+    val canUnlock: Boolean get() = !busy && !startingOver && read is TypedRecoveryKey.Complete
 }
 
 internal sealed interface EnterKeyProblem {
@@ -71,8 +76,8 @@ internal sealed interface EnterKeyProblem {
 internal sealed interface EnterKeyMove {
     data object Unlocked : EnterKeyMove
 
-    /** Start over is under way: the new key, once it is there, or the Account screen meanwhile. */
-    data class StartedOver(val keyReady: Boolean) : EnterKeyMove
+    /** The old backup is gone and the new key is ready: RecoveryKeyRoute (design §4.6 Start over). */
+    data object NewKey : EnterKeyMove
 
     data object Reauthenticate : EnterKeyMove
 }
@@ -98,7 +103,7 @@ internal class EnterRecoveryKeyViewModel @Inject constructor(private val backup:
         _state.update { it.copy(busy = true, problem = null) }
         viewModelScope.launch {
             val result = try {
-                backup.enterRecoveryKey(current.typed)
+                finishing { backup.enterRecoveryKey(current.typed) }
             } finally {
                 _state.update { it.copy(busy = false) }
             }
@@ -111,18 +116,26 @@ internal class EnterRecoveryKeyViewModel @Inject constructor(private val backup:
         }
     }
 
-    /** "Start over", after re-authentication: deletes the backup; a new key follows (design §5.10, §6.2). */
+    /**
+     * "Start over", after re-authentication: deletes the backup, to the end even if the screen goes away, then waits
+     * here for the new key (design §5.10, §6.2). Back meanwhile leaves it to the Account screen, which says "Deleting
+     * backup…" and then "Save your new recovery key.".
+     */
     fun startOver() {
-        if (_state.value.busy) return
+        if (_state.value.busy || _state.value.startingOver) return
         _state.update { it.copy(busy = true, problem = null) }
         viewModelScope.launch {
             val result = try {
-                backup.startOver()
+                finishing { backup.startOver() }
             } finally {
                 _state.update { it.copy(busy = false) }
             }
             when {
-                result is BackupResult.Done -> events.send(EnterKeyMove.StartedOver(keyReady = backup.keyToShow.value != null))
+                result is BackupResult.Done -> {
+                    _state.update { it.copy(startingOver = true) }
+                    backup.keyToShow.first { it != null }
+                    events.send(EnterKeyMove.NewKey)
+                }
                 result is BackupResult.Failed && result.error.needsSignIn -> events.send(EnterKeyMove.Reauthenticate)
                 result is BackupResult.Failed -> _state.update { it.copy(problem = EnterKeyProblem.Failed(result.error)) }
             }
@@ -133,6 +146,7 @@ internal class EnterRecoveryKeyViewModel @Inject constructor(private val backup:
 @Composable
 internal fun EnterRecoveryKeyRouteScreen(navigator: AccountNavigator, viewModel: EnterRecoveryKeyViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    SecureWindow() // the typed key stays out of screenshots and Recents, as on RecoveryKeyRoute
     val reauthenticated = navigator.reauthenticated()
     LaunchedEffect(reauthenticated) {
         if (reauthenticated == ReauthReason.START_OVER) {
@@ -146,7 +160,7 @@ internal fun EnterRecoveryKeyRouteScreen(navigator: AccountNavigator, viewModel:
             viewModel.moves.collect { move ->
                 when (move) {
                     EnterKeyMove.Unlocked -> navigator.toAccount()
-                    is EnterKeyMove.StartedOver -> if (move.keyReady) navigator.toRecoveryKey() else navigator.toAccount()
+                    EnterKeyMove.NewKey -> navigator.toRecoveryKey()
                     EnterKeyMove.Reauthenticate -> navigator.toReauth(ReauthReason.START_OVER)
                 }
             }
@@ -171,6 +185,9 @@ internal fun EnterRecoveryKeyScreen(
 ) {
     var askingStartOver by rememberSaveable { mutableStateOf(false) }
     AccountPage(title = stringResource(R.string.account_enter_key_title), onBack = onBack) {
+        if (state.startingOver) {
+            StatusBanner(stringResource(R.string.backup_deleting), Modifier.padding(top = 12.dp), busy = true)
+        }
         Spacer(Modifier.height(16.dp))
         HeycamTextField(
             value = state.typed,
@@ -189,6 +206,7 @@ internal fun EnterRecoveryKeyScreen(
             // A password field to the keyboard: no suggestions, nothing learned.
             keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { onUnlock() }),
+            enabled = !state.startingOver,
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(16.dp))
@@ -201,7 +219,7 @@ internal fun EnterRecoveryKeyScreen(
         )
         if (state.busy) LoadBar(Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
-        TextButton(stringResource(R.string.backup_lost_key), onClick = { askingStartOver = true }, enabled = !state.busy)
+        TextButton(stringResource(R.string.backup_lost_key), onClick = { askingStartOver = true }, enabled = !state.busy && !state.startingOver)
     }
     if (askingStartOver) {
         HeycamDialog(

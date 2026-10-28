@@ -39,7 +39,7 @@ internal data class HomeUiState(
     val documents: List<DocumentSummary> = emptyList(),
     val sort: SortOrder = SortOrder.UPDATED_DESC,
     val selection: Set<DocumentId> = emptySet(),
-    /** The backup for the dateline (account-sync design §5.11); null in a build without backup: "On this phone". */
+    /** The backup for the dateline (account-sync design §5.11); null in a build without backup: the counts lead. */
     val backup: BackupState? = null,
     /** Documents with pages the full backup cannot take: flagged "Not backed up" (design §5.9). */
     val notBackedUp: Set<DocumentId> = emptySet(),

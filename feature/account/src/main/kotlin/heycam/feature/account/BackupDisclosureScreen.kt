@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import heycam.core.common.SiteLinks
 import heycam.core.designsystem.Heycam
 import heycam.core.designsystem.HeycamIcons
 import heycam.core.designsystem.LoadBar
@@ -57,12 +58,13 @@ internal class BackupDisclosureViewModel @Inject constructor(private val backup:
     private val events = Channel<TurnOnMove>(Channel.BUFFERED)
     val moves: Flow<TurnOnMove> = events.receiveAsFlow()
 
+    /** Consent: turns backup on, to the end even if Back leaves the screen meanwhile (a new key then waits on Account). */
     fun turnOn() {
         if (_state.value.busy) return
         _state.value = DisclosureUiState(busy = true)
         viewModelScope.launch {
             val result = try {
-                backup.turnOn()
+                finishing { backup.turnOn() }
             } finally {
                 _state.update { it.copy(busy = false) }
             }
@@ -98,7 +100,7 @@ internal fun BackupDisclosureRouteScreen(navigator: AccountNavigator, viewModel:
         onTurnOn = viewModel::turnOn,
         onNotNow = navigator::back,
         onDevices = navigator::toDevices,
-        onPrivacyPolicy = { openWebPage(context, PRIVACY_POLICY_URL) },
+        onPrivacyPolicy = { openWebPage(context, SiteLinks.PRIVACY_POLICY) },
     )
 }
 

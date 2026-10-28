@@ -26,9 +26,6 @@ import java.util.Locale
  * words; :core:domain's BackupState carries only facts.
  */
 
-/** The site page the backup screens link to instead of explaining what is sent where (owner's copy rule). */
-internal const val PRIVACY_POLICY_URL = "https://heycam.edgr.in/privacy/"
-
 /**
  * The line under the Backup switch, or null when a banner above it says it instead (design §4.6: removed, reset
  * elsewhere, deleting, unavailable, frozen, needs the key).
@@ -109,6 +106,6 @@ internal fun openWebPage(context: Context, url: String) {
     try {
         context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE))
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, R.string.account_error_backup_failed, Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, R.string.backup_no_browser, Toast.LENGTH_SHORT).show()
     }
 }

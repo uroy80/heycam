@@ -5,11 +5,18 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.FileProvider
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import heycam.core.account.AuthError
+import heycam.core.domain.backup.BackupState
 import heycam.core.sync.BackupError
+import heycam.core.sync.TypedRecoveryKey
 import heycam.core.testing.common.MainDispatcherRule
 import heycam.core.testing.common.TestDispatcherProvider
 import heycam.core.testing.data.FakeFileStore
@@ -18,6 +25,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
+import kotlin.reflect.KClass
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Rule
@@ -26,7 +34,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/** The recovery key's Done, Copy and Save as file, and the diagnostics share (design §4.6, §4.9, §11.1). */
+/** The recovery key's Done, Copy and Save, and the diagnostics share (design §4.6, §4.9, §11.1). */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [36])
 class KeyAndDiagnosticsViewModelsTest {
@@ -75,6 +83,42 @@ class KeyAndDiagnosticsViewModelsTest {
     }
 
     @Test
+    fun aStaleSignInAsksForAFreshOneAndKeepsTheKey() = runTest {
+        // Users take their time writing the key down; the server wants a sign-in from the last 5 minutes (§4.5).
+        backup.keyToShow.value = FakeBackupController.KEY
+        val vm = keyViewModel()
+        vm.moves.test {
+            backup.failNext = BackupError.Auth(AuthError.RecentLoginRequired)
+            vm.setLastGroup("9DKF")
+            vm.confirm()
+            assertThat(awaitItem()).isEqualTo(KeyMove.REAUTHENTICATE)
+            with(vm.state.value) {
+                assertThat(problem).isNull() // asking again is not an error
+                assertThat(groups).isEqualTo(FakeBackupController.KEY.groups)
+                assertThat(lastGroup).isEqualTo("9DKF")
+                assertThat(busy).isFalse()
+            }
+            vm.confirm() // after "Confirm it's you"
+            assertThat(awaitItem()).isEqualTo(KeyMove.DONE)
+        }
+        assertThat(backup.calls).containsExactly("confirmRecoveryKey", "confirmRecoveryKey")
+    }
+
+    @Test
+    fun doneFinishesWhenTheScreenGoesAway() = runTest {
+        backup.keyToShow.value = FakeBackupController.KEY
+        val held = HeldBackupController(backup)
+        val store = ViewModelStore()
+        val vm = ViewModelProvider.create(store, factory { RecoveryKeyViewModel(held, context, TestDispatcherProvider()) })[RecoveryKeyViewModel::class]
+        vm.setLastGroup("9DKF")
+        vm.confirm()
+        store.clear()
+        held.gate.complete(Unit)
+        assertThat(backup.keyToShow.value).isNull() // saved: the backup was created
+        assertThat(backup.state.value).isInstanceOf(BackupState.UpToDate::class.java)
+    }
+
+    @Test
     fun saveAsFileWritesTheKeyAndNothingElse() = runTest {
         backup.keyToShow.value = FakeBackupController.KEY
         val vm = keyViewModel()
@@ -85,7 +129,10 @@ class KeyAndDiagnosticsViewModelsTest {
             vm.saveTo(picked)
             assertThat(awaitItem()).isEqualTo(KeyMove.SAVED_TO_FILE)
         }
-        assertThat(written.toString(Charsets.UTF_8)).isEqualTo("heycam recovery key\n0W4F BAV7 8M6F MFC7 CZKS 1V34 FMX6 9DKF\n")
+        val file = written.toString(Charsets.UTF_8)
+        assertThat(file).isEqualTo("0W4F BAV7 8M6F MFC7 CZKS 1V34 FMX6 9DKF\n")
+        // Pasted whole on a new phone, the file reads as the key.
+        assertThat(TypedRecoveryKey.read(file)).isEqualTo(TypedRecoveryKey.Complete(FakeBackupController.KEY.groups))
     }
 
     @Test
@@ -132,5 +179,10 @@ class KeyAndDiagnosticsViewModelsTest {
         val vm = BackupDiagnosticsViewModel(backup, FakeFileStore(context.cacheDir), TestDispatcherProvider(), context)
         vm.shareFailed()
         assertThat(vm.state.value.shareFailed).isTrue()
+    }
+
+    private fun factory(create: () -> ViewModel) = object : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: KClass<T>, extras: CreationExtras): T = create() as T
     }
 }

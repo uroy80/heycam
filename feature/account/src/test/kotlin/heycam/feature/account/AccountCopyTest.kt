@@ -73,6 +73,7 @@ class AccountCopyTest {
         val rendered = lines(lines.keys.toList()) { backupErrorText(it) }
         lines.values.zip(rendered).zip(lines.keys).forEach { (pair, error) ->
             assertWithMessage(error.toString()).that(pair.second).isEqualTo(pair.first)
+            assertWithMessage("$error hasLine").that(error.hasLine).isEqualTo(pair.first != null)
         }
     }
 
@@ -90,8 +91,8 @@ class AccountCopyTest {
         }
         assertThat(texts).isNotEmpty()
         val filler = Regex(
-            """stays? on (your|this) (phone|device)|never leaves|we never see|private|nothing is uploaded|no tracking|""" +
-                """deleted after|\b\d+ (days?|hours?|weeks?|months?)\b""",
+            """stays? (on|in) (your|this) (phone|device|account)|never leaves|we never see|private|nothing is uploaded|""" +
+                """no tracking|deleted after|\b\d+ (days?|hours?|weeks?|months?)\b""",
             RegexOption.IGNORE_CASE,
         )
         texts.forEach { text ->

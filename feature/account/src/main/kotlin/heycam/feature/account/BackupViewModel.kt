@@ -13,9 +13,11 @@ import heycam.core.sync.BackupError
 import heycam.core.sync.BackupOptions
 import heycam.core.sync.BackupQuestion
 import heycam.core.sync.BackupResult
+import heycam.core.sync.TurnOnResult
 import java.time.Duration
 import java.time.Instant
 import javax.inject.Inject
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +28,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** The Backup part of the Account screen (account-sync design §4.6, §5.11). */
 internal data class BackupUiState(
@@ -52,14 +55,55 @@ internal data class BackupUiState(
     val canSwitch: Boolean
         get() = !busy && backup !is BackupState.Deleting && backup !is BackupState.Unavailable
 
+    /**
+     * "Make new key" and "Check backup" can work: they need this phone's keys (not NeedsKey) and a backup that takes
+     * writes (not Frozen).
+     */
+    val canUseKeys: Boolean
+        get() = !busy && backup !is BackupState.NeedsKey && backup != BackupState.Frozen
+
+    /**
+     * The one banner above the switch (design §4.6), the most pressing first: the last action's error, the backup's
+     * state, a new key to save, then the one-time key-changed note. While a question is open its error shows in it.
+     */
+    val banner: BackupBanner?
+        get() = when {
+            !visible -> null
+            error != null && error.hasLine && question == null -> BackupBanner.Error(error)
+            backup.hasBanner -> BackupBanner.State
+            keyWaiting -> BackupBanner.KeyWaiting
+            keyChangedNote -> BackupBanner.KeyChangedNote
+            else -> null
+        }
+
     companion object {
         val STILL_DELETING: Duration = Duration.ofHours(24)
     }
 }
 
-/** What the screen does for the view model: open the key, or ask for a fresh sign-in first. */
+/** States the switch's line cannot say alone: they get a banner, and the line under the switch is empty. */
+private val BackupState.hasBanner: Boolean
+    get() = this is BackupState.Deleting || this == BackupState.Frozen || this is BackupState.Unavailable ||
+        this == BackupState.Removed || this == BackupState.ResetElsewhere || this is BackupState.NeedsKey
+
+internal sealed interface BackupBanner {
+    data class Error(val error: BackupError) : BackupBanner
+
+    /** Removed, reset elsewhere, deleting, frozen, unavailable or needs the key. */
+    data object State : BackupBanner
+
+    /** "Save your new recovery key." [Show key] */
+    data object KeyWaiting : BackupBanner
+
+    /** "Your recovery key was changed on another phone." */
+    data object KeyChangedNote : BackupBanner
+}
+
+/** What the screen does for the view model: open a key screen, or ask for a fresh sign-in first. */
 internal sealed interface BackupEvent {
     data object OpenRecoveryKey : BackupEvent
+
+    data object OpenEnterKey : BackupEvent
 
     data class Reauthenticate(val reason: ReauthReason) : BackupEvent
 }
@@ -95,12 +139,9 @@ internal class BackupViewModel @Inject constructor(
 
     private var noteShown = false
 
-    init {
-        // The note is one-time: once this screen has shown it, leaving the screen clears it.
-        viewModelScope.launch {
-            backup.keyChangedNote.first { it }
-            noteShown = true
-        }
+    /** The screen drew the key-changed note: it is one-time, so leaving the screen clears it. */
+    fun keyChangedNoteShown() {
+        noteShown = true
     }
 
     /** The screen came back to the front: "5 min ago" moves on. */
@@ -111,17 +152,28 @@ internal class BackupViewModel @Inject constructor(
     /** "Turn off", after the question. */
     fun turnOff() = act { backup.turnOff() }
 
-    /** [yes] is "Delete from backup" or "Add scans". */
-    fun answer(question: BackupQuestion, yes: Boolean) = act { backup.answer(question, yes) }
+    /** [yes] is "Delete from backup" or "Add scans". "Add scans" answered the turn-on's question: it goes on. */
+    fun answer(question: BackupQuestion, yes: Boolean) = act {
+        val answered = backup.answer(question, yes)
+        if (answered == BackupResult.Done && yes && question is BackupQuestion.AddScans) turnOnAgain() else answered
+    }
+
+    /** The rest of the turn-on (design §5.10), routed as from the disclosure, whose consent still holds. */
+    private suspend fun turnOnAgain(): BackupResult = when (val result = backup.turnOn()) {
+        TurnOnResult.On, TurnOnResult.Ask -> BackupResult.Done
+        TurnOnResult.ShowRecoveryKey -> BackupResult.Done.also { events.send(BackupEvent.OpenRecoveryKey) }
+        TurnOnResult.EnterRecoveryKey -> BackupResult.Done.also { events.send(BackupEvent.OpenEnterKey) }
+        is TurnOnResult.Failed -> BackupResult.Failed(result.error)
+    }
 
     fun checkBackup() = act { backup.checkBackup() }
 
     fun setUseMobileData(on: Boolean) {
-        viewModelScope.launch { backup.setUseMobileData(on) }
+        viewModelScope.launch { finishing { backup.setUseMobileData(on) } }
     }
 
     fun setOnlyWhileCharging(on: Boolean) {
-        viewModelScope.launch { backup.setOnlyWhileCharging(on) }
+        viewModelScope.launch { finishing { backup.setOnlyWhileCharging(on) } }
     }
 
     /** After re-authentication for [ReauthReason.DELETE_BACKUP]: the state reads Deleting until the server is done. */
@@ -140,8 +192,9 @@ internal class BackupViewModel @Inject constructor(
     }
 
     /**
-     * Runs one action at a time. A [reason]'d action that needs a fresher sign-in asks for it again; any other failure
-     * shows its line until the next action.
+     * Runs one action at a time, to its end even if the screen goes away (the backup's state then tells the rest). A
+     * [reason]'d action that needs a fresher sign-in asks for it again; any other failure shows its line until the
+     * next action.
      */
     private fun act(reason: ReauthReason? = null, then: suspend () -> Unit = {}, block: suspend () -> BackupResult) {
         if (busy.value) return
@@ -149,7 +202,7 @@ internal class BackupViewModel @Inject constructor(
         error.value = null
         viewModelScope.launch {
             val result = try {
-                block()
+                finishing { block() }
             } finally {
                 busy.value = false
             }
@@ -170,3 +223,13 @@ internal class BackupViewModel @Inject constructor(
 /** The server wants a sign-in within the last 5 minutes (design §4.5, §7.1). */
 internal val BackupError.needsSignIn: Boolean
     get() = this is BackupError.Auth && error == AuthError.RecentLoginRequired
+
+/** The screens show a line for it ([backupErrorText]); a cancel or a sign-in to ask for again has none. */
+internal val BackupError.hasLine: Boolean
+    get() = !(this is BackupError.Auth && (error == AuthError.Cancelled || error == AuthError.RecentLoginRequired))
+
+/**
+ * Runs a call the user asked for to its end, even when its screen goes away meanwhile: Back must not stop a
+ * confirmed delete half way. The screen then never sees the result; the backup's state shows what happened.
+ */
+internal suspend fun <T> finishing(call: suspend () -> T): T = withContext(NonCancellable) { call() }

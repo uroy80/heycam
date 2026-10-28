@@ -46,6 +46,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import heycam.core.common.SiteLinks
 import heycam.core.designsystem.Heycam
 import heycam.core.designsystem.HeycamDialog
 import heycam.core.designsystem.HeycamIcons
@@ -417,7 +418,7 @@ private fun YourDataDialog(backupOn: Boolean, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         dismissLabel = null,
     ) {
-        TextButton(stringResource(R.string.settings_privacy_policy), onClick = { openWebPage(context, PRIVACY_POLICY_URL) })
+        TextButton(stringResource(R.string.settings_privacy_policy), onClick = { openWebPage(context, SiteLinks.PRIVACY_POLICY) })
     }
 }
 

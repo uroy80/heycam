@@ -9,16 +9,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -26,6 +28,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -34,6 +37,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import heycam.core.common.SiteLinks
 import heycam.core.designsystem.HeycamTheme
 import heycam.core.designsystem.ThemeMode
 import heycam.core.domain.backup.BackupState
@@ -52,6 +56,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowToast
 
 /** The backup screens' labels, lines, roles and enabled states (design §4.6, §5.11, §11.1 Compose semantics). */
 @RunWith(AndroidJUnit4::class)
@@ -100,9 +105,20 @@ class BackupScreensTest {
         rule.onNodeWithText("Backed up · 5 min ago").assertIsDisplayed()
         backupSwitch().performClick()
         rule.onNodeWithText("Turn off backup?").assertIsDisplayed()
-        rule.onNodeWithText("Your backup stays in your account.").assertIsDisplayed()
+        rule.onNodeWithText("Your backup stays in your account.").assertDoesNotExist() // the title says enough
         rule.onNodeWithText("Turn off").performClick()
         assertThat(calls).containsExactly("turnOff")
+    }
+
+    @Test
+    fun anActionUnderWayShowsItsProgress() {
+        var state by mutableStateOf(on.copy(busy = true))
+        show { AccountPage(title = "Account", onBack = {}) { BackupContent(state, actions) } }
+        rule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate)).assertExists()
+        backupSwitch().assertIsNotEnabled()
+        rule.onNode(hasText("Delete backup") and hasClickAction()).performScrollTo().assertIsNotEnabled()
+        state = on
+        rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)).assertDoesNotExist()
     }
 
     @Test
@@ -149,6 +165,20 @@ class BackupScreensTest {
         rule.onNodeWithText("Delete backup").performScrollTo().performClick()
         rule.onNode(hasText("Delete backup") and hasClickAction() and isInDialog()).performClick()
         assertThat(calls).containsExactly("deleteBackup")
+    }
+
+    @Test
+    fun withoutKeysOrWhileFrozenTheKeyAndCheckWait() {
+        var state by mutableStateOf(on.copy(backup = BackupState.NeedsKey(changedElsewhere = false)))
+        show { AccountPage(title = "Account", onBack = {}) { BackupContent(state, actions) } }
+        rule.onNode(hasText("Recovery key") and hasClickAction()).performScrollTo().assertIsNotEnabled()
+        rule.onNode(hasText("Check backup") and hasClickAction()).performScrollTo().assertIsNotEnabled()
+        state = on.copy(backup = BackupState.Frozen)
+        rule.onNode(hasText("Recovery key") and hasClickAction()).performScrollTo().assertIsNotEnabled()
+        rule.onNode(hasText("Check backup") and hasClickAction()).performScrollTo().assertIsNotEnabled()
+        state = on
+        rule.onNode(hasText("Recovery key") and hasClickAction()).performScrollTo().assertIsEnabled()
+        rule.onNode(hasText("Check backup") and hasClickAction()).performScrollTo().assertIsEnabled()
     }
 
     @Test
@@ -223,10 +253,25 @@ class BackupScreensTest {
     }
 
     @Test
-    fun keyChangedNoteAndErrors() {
-        section(on.copy(keyChangedNote = true, error = BackupError.Offline))
-        rule.onNodeWithText("Your recovery key was changed on another phone.").assertIsDisplayed()
-        rule.onNodeWithText("No connection. Try again when you're online.").assertIsDisplayed()
+    fun oneBannerAtATimeTheMostPressingFirst() {
+        var state by mutableStateOf(on.copy(backup = BackupState.Removed, keyChangedNote = true, error = BackupError.Offline))
+        show { AccountPage(title = "Account", onBack = {}) { BackupContent(state, actions) } }
+        val offline = "No connection. Try again when you're online."
+        val note = "Your recovery key was changed on another phone."
+        rule.onNodeWithText(offline).assertIsDisplayed() // the last action's error first
+        rule.onNodeWithText("This phone was removed.").assertDoesNotExist()
+        rule.onNodeWithText(note).assertDoesNotExist()
+
+        state = state.copy(error = null)
+        rule.onNodeWithText("This phone was removed.").assertIsDisplayed()
+        rule.onNodeWithText(note).assertDoesNotExist()
+
+        state = state.copy(backup = on.backup, keyWaiting = true)
+        rule.onNodeWithText("Save your new recovery key.").assertIsDisplayed()
+        rule.onNodeWithText(note).assertDoesNotExist()
+
+        state = state.copy(keyWaiting = false)
+        rule.onNodeWithText(note).assertIsDisplayed()
     }
 
     @Test
@@ -244,9 +289,30 @@ class BackupScreensTest {
     fun anotherAccountAsksBeforeAddingScans() {
         val question = BackupQuestion.AddScans(scans = 1, email = "bob@example.com")
         section(on.copy(backup = BackupState.Off, question = question))
-        rule.onNodeWithText("Add this phone's 1 scan to bob@example.com?").assertIsDisplayed()
+        rule.onNodeWithText("Add this phone's 1 scan?").assertIsDisplayed()
+        rule.onNode(hasText("bob@example.com") and isInDialog()).assertIsDisplayed() // read whole, though it wraps after "@" or "."
         rule.onNodeWithText("Not now").performClick()
         assertThat(calls).containsExactly("answer($question, false)")
+    }
+
+    @Test
+    fun anAnswerUnderWayOrFailedShowsInTheQuestion() {
+        val question = BackupQuestion.AddScans(scans = 42, email = "ada@example.com")
+        var state by mutableStateOf(on.copy(backup = BackupState.Off, question = question, busy = true))
+        show { AccountPage(title = "Account", onBack = {}) { BackupContent(state, actions) } }
+        rule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate) and isInDialog())
+            .assertExists()
+        state = state.copy(busy = false, error = BackupError.Offline)
+        // In the question, which stays open, and only there: not in a banner behind it.
+        rule.onNode(hasText("No connection. Try again when you're online.") and isInDialog()).assertIsDisplayed()
+        rule.onAllNodesWithText("No connection. Try again when you're online.").assertCountEquals(1)
+        rule.onNodeWithText("Add scans").performClick()
+        assertThat(calls).containsExactly("answer($question, true)")
+    }
+
+    @Test
+    fun addressesBreakOnlyAfterTheAtSignOrADot() {
+        assertThat(breakableAddress("ada.lovelace@example.com")).isEqualTo("ada.\u200Blovelace@\u200Bexample.\u200Bcom")
     }
 
     @Test
@@ -254,7 +320,7 @@ class BackupScreensTest {
         var state by mutableStateOf(DisclosureUiState())
         show { BackupDisclosureScreen(state, { calls += "turnOn" }, { calls += "notNow" }, { calls += "devices" }, { calls += "policy" }) }
         rule.onNodeWithText("Turn on backup?").assertIsDisplayed()
-        rule.onNodeWithText("Uploads your scans and text to your account, end-to-end encrypted.").assertIsDisplayed()
+        rule.onNodeWithText("Uploads scans and text, end-to-end encrypted, for backup and sync.").assertIsDisplayed()
         rule.onNodeWithText("Privacy policy").performClick()
         rule.onNodeWithText("Not now").performClick()
         rule.onNodeWithText("Turn on backup").performClick()
@@ -273,12 +339,19 @@ class BackupScreensTest {
     fun thePrivacyPolicyOpensTheSite() {
         show {
             val context = LocalContext.current
-            BackupDisclosureScreen(DisclosureUiState(), {}, {}, {}, onPrivacyPolicy = { openWebPage(context, PRIVACY_POLICY_URL) })
+            BackupDisclosureScreen(DisclosureUiState(), {}, {}, {}, onPrivacyPolicy = { openWebPage(context, SiteLinks.PRIVACY_POLICY) })
         }
         rule.onNodeWithText("Privacy policy").performClick()
         val intent = shadowOf(ApplicationProvider.getApplicationContext<Application>()).nextStartedActivity
         assertThat(intent.action).isEqualTo(Intent.ACTION_VIEW)
         assertThat(intent.data).isEqualTo(Uri.parse("https://heycam.edgr.in/privacy/"))
+    }
+
+    @Test
+    fun aPhoneWithoutABrowserSaysSo() {
+        shadowOf(ApplicationProvider.getApplicationContext<Application>()).checkActivities(true) // no app opens the page
+        openWebPage(rule.activity, SiteLinks.PRIVACY_POLICY)
+        assertThat(ShadowToast.getTextOfLatestToast()).isEqualTo("No app can open the page.")
     }
 
     @Test
@@ -290,6 +363,7 @@ class BackupScreensTest {
                 onBack = {},
                 onCopy = { calls += "copy" },
                 onSave = { calls += "save" },
+                onPrint = { calls += "print" },
                 onLastGroup = { state = state.copy(lastGroup = it) },
                 onDone = { calls += "done" },
             )
@@ -298,11 +372,12 @@ class BackupScreensTest {
         rule.onNodeWithContentDescription("Group 1 of 8, 0 W 4 F").assertIsDisplayed()
         rule.onNodeWithContentDescription("Group 8 of 8, 9 D K F").assertIsDisplayed()
         rule.onNodeWithText("Copy").performClick()
-        rule.onNodeWithText("Save as file").performClick()
+        rule.onNodeWithText("Save").performClick()
+        rule.onNodeWithText("Print").performClick()
         rule.onNode(hasText("Done") and hasClickAction()).performScrollTo().assertIsNotEnabled()
         rule.onNode(hasSetTextAction()).performTextInput("9DKF")
         rule.onNode(hasText("Done") and hasClickAction()).assertIsEnabled().performClick()
-        assertThat(calls).containsExactly("copy", "save", "done").inOrder()
+        assertThat(calls).containsExactly("copy", "save", "print", "done").inOrder()
 
         state = state.copy(problem = KeyProblem.Mismatch)
         rule.onNodeWithText("That doesn't match the last group.").assertIsDisplayed()
@@ -343,6 +418,12 @@ class BackupScreensTest {
         rule.onNodeWithText("Deletes your backup and makes a new key.").assertIsDisplayed()
         rule.onNode(hasText("Start over") and hasClickAction() and isInDialog()).performClick()
         assertThat(calls).containsExactly("unlock", "startOver").inOrder()
+
+        // Start over went through: the old backup is being deleted, and the screen waits for the new key.
+        state = state.copy(problem = null, startingOver = true)
+        rule.onNodeWithText("Deleting backup…").assertIsDisplayed()
+        rule.onNode(hasText("Unlock") and hasClickAction()).assertIsNotEnabled()
+        rule.onNode(hasText("Lost it? Start over") and hasClickAction()).assertIsNotEnabled()
     }
 
     @Test

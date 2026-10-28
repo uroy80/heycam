@@ -69,7 +69,7 @@ private val screens: Map<String, @Composable () -> Unit> = mapOf(
     "key_changed_unverified" to { Section(on.copy(backup = BackupState.NeedsKey(changedElsewhere = true))) },
     "offline_error" to { Section(on.copy(error = BackupError.Offline)) },
     "backup_disclosure" to { BackupDisclosureScreen(DisclosureUiState(), {}, {}, {}, {}) },
-    "recovery_key" to { RecoveryKeyScreen(RecoveryKeyUiState(groups = FakeBackupController.KEY.groups), {}, {}, {}, {}, {}) },
+    "recovery_key" to { RecoveryKeyScreen(RecoveryKeyUiState(groups = FakeBackupController.KEY.groups), {}, {}, {}, {}, {}, {}) },
     "enter_recovery_key" to {
         EnterRecoveryKeyScreen(EnterKeyUiState(typed = "0W4F BAV7 8M6F", read = TypedRecoveryKey.Partial(12)), {}, {}, {}, {})
     },
@@ -124,10 +124,13 @@ class BackupScreenshotTest(private val screen: String, private val mode: ThemeMo
     }
 }
 
-/** Every screen at 200 % text: nothing clipped, the key's groups wrap, buttons keep their words. */
+/**
+ * Every screen at 200 % text: nothing clipped, the key's groups wrap, buttons keep their words. The phone is tall
+ * enough to show each screen whole, so what a real phone scrolls to is checked too.
+ */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [36], qualifiers = "w390dp-h844dp-xhdpi")
+@Config(sdk = [36], qualifiers = "w390dp-h1800dp-xhdpi")
 class BackupLargeTextScreenshotTest(private val screen: String) {
     @get:Rule val compose = createComposeRule()
 
@@ -148,6 +151,32 @@ class BackupLargeTextScreenshotTest(private val screen: String) {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun cases() = screens.keys.map { arrayOf<Any>(it) }
+    }
+}
+
+/** The screens with the most on them, on a phone turned sideways (844 x 390 dp). */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w844dp-h390dp-land-xhdpi")
+class BackupLandscapeScreenshotTest(private val screen: String) {
+    @get:Rule val compose = createComposeRule()
+
+    private val zone = TimeZone.getDefault()
+
+    @Before fun utc() = TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+
+    @After fun restoreZone() = TimeZone.setDefault(zone)
+
+    @Test
+    fun screen() {
+        compose.setContent { HeycamTheme(ThemeMode.DayPaper) { Box(Modifier.testTag("screen")) { screens.getValue(screen)() } } }
+        compose.onNodeWithTag("screen").captureRoboImage("$GOLDENS/${screen}_landscape.png")
+    }
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+        fun cases() = listOf("recovery_key", "enter_recovery_key", "devices", "backup_diagnostics", "account_signed_in_backup_on").map { arrayOf<Any>(it) }
     }
 }
 

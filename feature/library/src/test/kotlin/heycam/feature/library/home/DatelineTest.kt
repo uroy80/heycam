@@ -20,7 +20,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * The dateline never clips: not at 200% text, where its two labels used to run together ("ON THIS PHONEMON, OCT"),
- * and not on a narrow phone, where the counts used to lose their unit ("2 DOCS · 5").
+ * and not on a narrow phone, where the counts used to lose their unit ("2 DOCS · 5"). Without backup it leads with
+ * the counts: no "On this phone" (owner's copy rule, 2026-10-29).
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [36])
@@ -69,9 +70,17 @@ class DatelineTest {
     @Test
     @Config(qualifiers = "w308dp-h640dp")
     fun countsThatCannotFitDropOutRatherThanBreak() {
-        show(LibraryStats(1_234_567, 98_765_432, 1_000))
+        show(LibraryStats(1_234_567, 98_765_432, 1_000), backup = BackupState.Working(left = 12))
         assertNothingClipped()
         assertThat(counts).isAnyOf("1234567 DOCS", null)
+    }
+
+    @Test
+    @Config(qualifiers = "w308dp-h640dp")
+    fun withoutBackupTheCountsHaveTheRoomOfThePlace() {
+        show(LibraryStats(1_234_567, 98_765_432, 1_000))
+        assertNothingClipped()
+        assertThat(counts).isEqualTo("1234567 DOCS · 98765432 PP")
     }
 
     @Test
@@ -83,6 +92,14 @@ class DatelineTest {
     }
 
     @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun withoutBackupTheCountsLeadAndNoPlaceIsNamed() {
+        show(LibraryStats(42, 318, 1_000))
+        rule.onNodeWithContentDescription("42 documents, 318 pages, Monday, October 26").assertExists()
+        assertThat(layouts.map { it.layoutInput.text.text }).doesNotContain("ON THIS PHONE")
+    }
+
+    @Test
     @Config(qualifiers = "w360dp-h740dp")
     fun doubleSizeTextWrapsBothLabelsInsteadOfJoiningThem() {
         show(LibraryStats(2, 5, 1_000), fontScale = 2f)
@@ -91,14 +108,23 @@ class DatelineTest {
 
     @Test
     @Config(qualifiers = "w411dp-h891dp")
-    fun doubleSizeTextPutsThePlaceAndTheDateOnLinesOfTheirOwn() {
+    fun doubleSizeTextPutsTheStateAndTheDateOnLinesOfTheirOwn() {
         // On a wide phone both would fit on one line, where they read as one run of caps.
+        show(LibraryStats(2, 5, 1_000), fontScale = 2f, backup = BackupState.UpToDate(Instant.EPOCH))
+        assertNothingClipped()
+        val place = layouts.last { it.layoutInput.text.text == "BACKED UP" }.size.height
+        val date = layouts.last { it.layoutInput.text.text == "MON, OCT 26" }.size.height
+        val line = rule.onNodeWithContentDescription("Backed up", substring = true).fetchSemanticsNode().size.height
+        assertThat(line).isAtLeast(place + date)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun doubleSizeTextWithoutBackupIsTheDateAlone() {
         show(LibraryStats(2, 5, 1_000), fontScale = 2f)
         assertNothingClipped()
-        val place = layouts.last { it.layoutInput.text.text == "ON THIS PHONE" }.size.height
-        val date = layouts.last { it.layoutInput.text.text == "MON, OCT 26" }.size.height
-        val line = rule.onNodeWithContentDescription("On this phone", substring = true).fetchSemanticsNode().size.height
-        assertThat(line).isAtLeast(place + date)
+        assertThat(layouts.map { it.layoutInput.text.text }.distinct()).containsExactly("MON, OCT 26")
+        rule.onNodeWithContentDescription("2 documents, 5 pages, Monday, October 26").assertExists()
     }
 
     @Test
@@ -141,8 +167,8 @@ class DatelineTest {
 
     @Test
     @Config(qualifiers = "w411dp-h891dp")
-    fun aRemovedPhoneIsBackOnThisPhone() {
+    fun aRemovedPhoneReadsAsWithoutBackup() {
         show(LibraryStats(2, 5, 1_000), backup = BackupState.Removed)
-        rule.onNodeWithContentDescription("On this phone", substring = true).assertExists()
+        rule.onNodeWithContentDescription("2 documents, 5 pages, Monday, October 26").assertExists()
     }
 }

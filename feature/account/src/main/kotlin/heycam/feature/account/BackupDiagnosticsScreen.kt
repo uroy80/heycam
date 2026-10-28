@@ -17,7 +17,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -160,9 +162,10 @@ internal fun BackupDiagnosticsScreen(state: DiagnosticsUiState, onBack: () -> Un
             StatusBanner(stringResource(R.string.backup_share_failed), Modifier.padding(top = 12.dp), isError = true)
         }
         Spacer(Modifier.height(16.dp))
+        // One fact a line; a fact too long for the width hangs under its start, so it still reads as one row.
         Text(
             text.trimEnd(),
-            style = Heycam.type.figure,
+            style = Heycam.type.figure.copy(textIndent = TextIndent(restLine = 16.sp)),
             color = Heycam.colors.ink,
             modifier = Modifier
                 .fillMaxWidth()

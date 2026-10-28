@@ -97,6 +97,17 @@ class LibraryScreenshotTest {
         capture("home_dateline_restoring_font200", full.copy(backup = BackupState.Restoring(pagesDone = 120, pagesTotal = 318)), fontScale = 2f)
 
     @Test
+    @Config(qualifiers = "w308dp-h640dp-xhdpi")
+    fun datelineRestoringOnTheNarrowPhone() =
+        capture("home_dateline_restoring_narrow", full.copy(backup = BackupState.Restoring(pagesDone = 1_204, pagesTotal = 3_318)))
+
+    // At large text the date goes under the state: under its words past the check mark, at the start without one.
+    @Test
+    @Config(qualifiers = "w360dp-h740dp-xhdpi")
+    fun datelineBackedUpAtDoubleFontSize() =
+        capture("home_dateline_backed_up_font200", full.copy(backup = BackupState.UpToDate(Instant.EPOCH)), fontScale = 2f)
+
+    @Test
     @Config(qualifiers = "w390dp-h844dp-xhdpi")
     fun datelineWaitingForWifi() = capture("home_dateline_waiting_wifi", full.copy(backup = BackupState.WaitingForWifi(pagesLeft = 40)))
 

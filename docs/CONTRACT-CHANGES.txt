@@ -3,6 +3,27 @@ heycam contract changes (PLAN §4)
 Additive changes need the lead's approval; breaking changes also need an entry here. Newest first.
 Format: date · owner · kind · change · why · status.
 
+2026-10-29 · M8 · behaviour · :core:sync BackupController (docs only, no signature change): the account screens run
+  every call the user asked for to its end even when the screen goes away (withContext(NonCancellable)), so Back
+  never stops a confirmed delete, start over, new key, turn-on or device removal half way; and after
+  answer(AddScans, yes = true) the Account screen calls turnOn() again to finish the turn-on, which must not ask the
+  same question twice. Wave 3's controller needs both.
+  Why: review of M8 (a Back during the 20 s delete cancelled it silently; "Add scans" left backup off).
+  Status: awaiting lead approval.
+
+2026-10-29 · M8 · additive · :core:common `SiteLinks.PRIVACY_POLICY`, the one privacy-policy URL. :feature:settings
+  (its internal PRIVACY_POLICY_URL is gone) and :feature:account's backup screens use it. For the sign-in merge:
+  :feature:account AccountComponents.PRIVACY_URL should use it too.
+  Why: the URL was copied in each feature, and features may not depend on each other.
+  Status: awaiting lead approval.
+
+2026-10-29 · M8 · behaviour · :feature:library Home dateline: without backup (and in the states that leave scans only
+  on the phone: removed, reset elsewhere, unavailable, signed out by the server) nothing leads the line: the counts
+  start it and the date ends it ("5 DOCS · 12 PP ... TUE, OCT 20"); at large text the date stands alone. "On this
+  phone" and library_on_this_phone are gone. Release-visible copy change, like the first-run note's.
+  Why: owner's copy rule 2 (2026-10-29), newer than account-sync design §4.7.
+  Status: awaiting lead approval.
+
 2026-10-29 · M8 · additive · :core:domain `BackupStatus.notBackedUp: StateFlow<Set<DocumentId>>`, with a default of
   "none" in the interface, so UnavailableBackupController and every existing fake compile unchanged. The documents
   whose pages the full backup cannot take (design §5.9); Home and folders flag them "Not backed up". The wave 3

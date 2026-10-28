@@ -1,11 +1,13 @@
 package heycam.feature.account
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -15,7 +17,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -27,6 +33,7 @@ import heycam.core.designsystem.HeycamDialog
 import heycam.core.designsystem.HeycamIcons
 import heycam.core.designsystem.HeycamSize
 import heycam.core.designsystem.LinkRow
+import heycam.core.designsystem.LoadBar
 import heycam.core.designsystem.Note
 import heycam.core.designsystem.PrintedSwitchRow
 import heycam.core.designsystem.StatusBanner
@@ -69,11 +76,15 @@ internal fun BackupSection(navigator: AccountNavigator, viewModel: BackupViewMod
             viewModel.moves.collect { move ->
                 when (move) {
                     BackupEvent.OpenRecoveryKey -> navigator.toRecoveryKey()
+                    BackupEvent.OpenEnterKey -> navigator.toEnterRecoveryKey()
                     is BackupEvent.Reauthenticate -> navigator.toReauth(move.reason)
                 }
             }
         }
     }
+    // The key-changed note is one-time: it counts as seen only once it was on screen.
+    val noteOnScreen = state.banner == BackupBanner.KeyChangedNote
+    LaunchedEffect(noteOnScreen) { if (noteOnScreen) viewModel.keyChangedNoteShown() }
     BackupContent(
         state = state,
         actions = BackupActions(
@@ -119,15 +130,7 @@ internal fun BackupContent(state: BackupUiState, actions: BackupActions, modifie
     var asking by rememberSaveable { mutableStateOf<Asking?>(null) }
     val backup = state.backup
     Column(modifier.fillMaxWidth()) {
-        state.error?.let { error ->
-            backupErrorText(error)?.let { text ->
-                StatusBanner(text, Modifier.padding(top = 12.dp), isError = true)
-            }
-        }
         Banner(state, actions)
-        if (state.keyChangedNote) {
-            Note(stringResource(R.string.backup_key_changed_note), Modifier.padding(top = 12.dp), icon = HeycamIcons.Info)
-        }
         PrintedSwitchRow(
             checked = backup.isOn,
             onCheckedChange = { on -> if (on) actions.onTurnOn() else asking = Asking.TURN_OFF },
@@ -135,16 +138,18 @@ internal fun BackupContent(state: BackupUiState, actions: BackupActions, modifie
             hint = backupLine(backup, state.now),
             enabled = state.canSwitch,
         )
+        // An action is under way (up to 20 s on a slow network): the controls wait, and this says so.
+        if (state.busy) LoadBar(Modifier.fillMaxWidth())
         if (backup.isOn) {
             Rule()
-            LinkRow(stringResource(R.string.backup_recovery_key), onClick = { asking = Asking.NEW_KEY }, enabled = !state.busy)
+            LinkRow(stringResource(R.string.backup_recovery_key), onClick = { asking = Asking.NEW_KEY }, enabled = state.canUseKeys)
             Rule()
             LinkRow(stringResource(R.string.account_devices_title), onClick = actions.onDevices)
             Rule()
             LinkRow(
                 stringResource(R.string.backup_check),
                 onClick = actions.onCheck,
-                enabled = !state.busy && backup !is BackupState.Checking,
+                enabled = state.canUseKeys && backup !is BackupState.Checking,
             )
             Rule()
             LinkRow(stringResource(R.string.account_diagnostics_title), onClick = actions.onDiagnostics)
@@ -174,7 +179,6 @@ internal fun BackupContent(state: BackupUiState, actions: BackupActions, modifie
     when (asking) {
         Asking.TURN_OFF -> HeycamDialog(
             title = stringResource(R.string.backup_turn_off_title),
-            text = stringResource(R.string.backup_turn_off_text),
             confirmLabel = stringResource(R.string.backup_turn_off),
             onConfirm = { asking = null; actions.onTurnOff() },
             onDismissRequest = { asking = null },
@@ -194,7 +198,8 @@ internal fun BackupContent(state: BackupUiState, actions: BackupActions, modifie
         )
         null -> Unit
     }
-    // The controller's questions wait for an answer: Back and a tap outside leave them open.
+    // The controller's questions wait for an answer: Back and a tap outside leave them open. An answer that is under
+    // way or failed shows in the question, which stays on top until the answer goes through.
     when (val question = state.question) {
         is BackupQuestion.DeleteFromBackup -> HeycamDialog(
             title = pluralStringResource(R.plurals.backup_reattach_title, question.documents, question.documents),
@@ -204,23 +209,68 @@ internal fun BackupContent(state: BackupUiState, actions: BackupActions, modifie
             dismissLabel = stringResource(R.string.backup_keep_in_backup),
             onDismiss = { actions.onAnswer(question, false) },
             onDismissRequest = {},
+            content = if (state.busy || state.error != null) ({ AnswerStatus(state) }) else null,
         )
         is BackupQuestion.AddScans -> HeycamDialog(
-            title = pluralStringResource(R.plurals.backup_add_scans_title, question.scans, question.scans, question.email),
+            title = pluralStringResource(R.plurals.backup_add_scans_title, question.scans, question.scans),
             confirmLabel = stringResource(R.string.backup_add_scans),
             onConfirm = { actions.onAnswer(question, true) },
             dismissLabel = stringResource(R.string.backup_not_now),
             onDismiss = { actions.onAnswer(question, false) },
             onDismissRequest = {},
-        )
+        ) {
+            Address(question.email)
+            AnswerStatus(state)
+        }
         null -> Unit
     }
 }
 
-/** One banner at a time, above the switch (design §4.6), the most pressing first. */
+/** The account a question is about, in mono on a line of its own; a long address wraps only after "@" or ".". */
+@Composable
+private fun Address(email: String) {
+    Text(
+        breakableAddress(email),
+        style = Heycam.type.figureStrong.copy(fontSize = 15.sp, lineHeight = 20.sp),
+        color = Heycam.colors.ink,
+        modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(email) },
+    )
+}
+
+/** [email] with a zero-width space after each "@" and ".", the only places a line may break. */
+internal fun breakableAddress(email: String): String = email.replace("@", "@\u200B").replace(".", ".\u200B")
+
+/** Under a question: the answer under way, or why it did not go through. */
+@Composable
+private fun ColumnScope.AnswerStatus(state: BackupUiState) {
+    if (state.busy) LoadBar(Modifier.padding(top = 12.dp))
+    state.error?.let { backupErrorText(it) }?.let { text ->
+        StatusBanner(text, Modifier.padding(top = 12.dp), isError = true)
+    }
+}
+
+/** The one banner above the switch ([BackupUiState.banner]). */
 @Composable
 private fun Banner(state: BackupUiState, actions: BackupActions) {
     val top = Modifier.padding(top = 12.dp)
+    when (val banner = state.banner) {
+        is BackupBanner.Error -> backupErrorText(banner.error)?.let { StatusBanner(it, top, isError = true) }
+        BackupBanner.State -> StateBanner(state, actions, top)
+        BackupBanner.KeyWaiting -> StatusBanner(
+            text = stringResource(R.string.backup_key_not_saved),
+            modifier = top,
+            icon = HeycamIcons.Info,
+            actionLabel = stringResource(R.string.backup_show_key),
+            onAction = actions.onShowKey,
+        )
+        BackupBanner.KeyChangedNote -> Note(stringResource(R.string.backup_key_changed_note), top, icon = HeycamIcons.Info)
+        null -> Unit
+    }
+}
+
+/** The banner of a state the switch's line leaves to it. */
+@Composable
+private fun StateBanner(state: BackupUiState, actions: BackupActions, top: Modifier) {
     when (val backup = state.backup) {
         is BackupState.Deleting -> StatusBanner(
             text = stringResource(if (state.stillDeleting) R.string.backup_still_deleting else R.string.backup_deleting),
@@ -243,15 +293,7 @@ private fun Banner(state: BackupUiState, actions: BackupActions) {
             actionLabel = stringResource(R.string.backup_enter_key),
             onAction = actions.onEnterKey,
         )
-        else -> if (state.keyWaiting) {
-            StatusBanner(
-                text = stringResource(R.string.backup_key_not_saved),
-                modifier = top,
-                icon = HeycamIcons.Info,
-                actionLabel = stringResource(R.string.backup_show_key),
-                onAction = actions.onShowKey,
-            )
-        }
+        else -> Unit
     }
 }
 

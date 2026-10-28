@@ -94,7 +94,7 @@ class HomeScreenTest {
         var settings = false
         show(full, HomeCallbacks(onSearch = { searched = true }, onSettings = { settings = true }))
         rule.onNodeWithContentDescription("heycam").assertIsDisplayed()
-        rule.onNodeWithContentDescription("On this phone, 3 documents, 7 pages, Tuesday", substring = true).assertIsDisplayed()
+        rule.onNodeWithContentDescription("3 documents, 7 pages, Tuesday", substring = true).assertIsDisplayed()
         rule.onNodeWithContentDescription("Search").performClick()
         rule.onNodeWithContentDescription("Settings").performClick()
         assertThat(searched).isTrue()
@@ -104,9 +104,9 @@ class HomeScreenTest {
     @Test
     fun datelineIsSpokenInWords() {
         show(full.copy(stats = LibraryStats(1, 1, 1_000)))
-        val spoken = rule.onNodeWithContentDescription("On this phone", substring = true)
+        val spoken = rule.onNodeWithContentDescription("1 document, 1 page, ", substring = true)
             .fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
-        assertThat(spoken).startsWith("On this phone, 1 document, 1 page, ")
+        assertThat(spoken).startsWith("1 document, 1 page, ") // no "On this phone" (owner's copy rule, 2026-10-29)
         assertThat(spoken).doesNotContain("pp")
         assertThat(spoken).doesNotContain("docs")
     }

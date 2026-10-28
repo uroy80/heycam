@@ -65,7 +65,6 @@
 
     <!-- Questions. -->
     <string name="backup_turn_off_title">Turn off backup?</string>
-    <string name="backup_turn_off_text">Your backup stays in your account.</string>
     <string name="backup_turn_off">Turn off</string>
     <string name="backup_delete_title">Delete your backup?</string>
     <string name="backup_new_key_title">Make a new key?</string>
@@ -81,24 +80,31 @@
     <string name="backup_reattach_text">Deleted here while backup was off.</string>
     <string name="backup_delete_from_backup">Delete from backup</string>
     <string name="backup_keep_in_backup">Keep in backup</string>
+    <!-- The account's email follows on a line of its own. -->
     <plurals name="backup_add_scans_title">
-        <item quantity="one">Add this phone\'s %1$d scan to %2$s?</item>
-        <item quantity="other">Add this phone\'s %1$d scans to %2$s?</item>
+        <item quantity="one">Add this phone\'s %d scan?</item>
+        <item quantity="other">Add this phone\'s %d scans?</item>
     </plurals>
     <string name="backup_add_scans">Add scans</string>
     <string name="backup_not_now">Not now</string>
 
-    <!-- BackupDisclosureRoute: the prominent disclosure. -->
-    <string name="backup_disclosure_line">Uploads your scans and text to your account, end-to-end encrypted.</string>
+    <!-- BackupDisclosureRoute: the prominent disclosure. Play wants the data and its use in it; the rest is in the policy. -->
+    <string name="backup_disclosure_line">Uploads scans and text, end-to-end encrypted, for backup and sync.</string>
     <string name="backup_privacy_policy">Privacy policy</string>
+    <string name="backup_no_browser">No app can open the page.</string>
 
     <!-- RecoveryKeyRoute. -->
     <string name="backup_key_line">Without this key, a new phone can\'t open your backup.</string>
     <string name="backup_copy">Copy</string>
     <string name="backup_copied">Copied</string>
-    <string name="backup_save_file">Save as file</string>
+    <!-- Saves the key as a text file through the system picker; short, so Copy, Save and Print share a line. -->
+    <string name="backup_save_file">Save</string>
     <string name="backup_key_saved">Saved</string>
     <string name="backup_save_failed">Couldn\'t save the file. Try again.</string>
+    <string name="backup_print">Print</string>
+    <!-- The printed page's heading and the print job's name. -->
+    <string name="backup_key_print_heading">heycam recovery key</string>
+    <string name="backup_print_failed">This phone can\'t print.</string>
     <string name="backup_last_group">Type the last group</string>
     <string name="backup_done">Done</string>
     <string name="backup_last_group_mismatch">That doesn\'t match the last group.</string>

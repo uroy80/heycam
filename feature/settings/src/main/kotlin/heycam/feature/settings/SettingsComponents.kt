@@ -112,6 +112,5 @@ private fun launch(context: Context, intent: Intent) {
     }
 }
 
-internal const val PRIVACY_POLICY_URL = "https://heycam.edgr.in/privacy/"
 internal const val SOURCE_URL = "https://github.com/uroy80/heycam"
 internal const val SUPPORT_EMAIL = "support@edgr.in"
