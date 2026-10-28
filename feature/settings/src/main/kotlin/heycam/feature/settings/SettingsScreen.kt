@@ -186,7 +186,7 @@ internal fun SettingsScreen(
             onDismiss = { choosingScript = false },
         )
     }
-    if (showingData) YourDataDialog(onDismiss = { showingData = false })
+    if (showingData) YourDataDialog(signInAvailable = state.signInAvailable, onDismiss = { showingData = false })
 }
 
 /** First, and only in builds with sign-in (account-sync design §4.6). Every row opens the Account screen. */
@@ -196,11 +196,16 @@ private fun AccountRows(section: AccountSection, onOpenAccount: () -> Unit) {
     when (section) {
         AccountSection.SignedOut -> LinkRow(label = stringResource(R.string.settings_sign_in), onClick = onOpenAccount)
         is AccountSection.SignedIn -> {
-            LinkRow(
-                label = stringResource(R.string.settings_account),
-                value = if (section.verified) section.email else stringResource(R.string.settings_verify_email),
-                onClick = onOpenAccount,
-            )
+            val email = section.email
+            if (section.verified && email != null) {
+                AccountLinkRow(email, onOpenAccount)
+            } else {
+                LinkRow(
+                    label = stringResource(R.string.settings_account),
+                    value = if (section.verified) null else stringResource(R.string.settings_verify_email),
+                    onClick = onOpenAccount,
+                )
+            }
             if (section.verified && section.backupOn != null) {
                 RowDivider()
                 LinkRow(
@@ -210,6 +215,31 @@ private fun AccountRows(section: AccountSection, onOpenAccount: () -> Unit) {
                 )
             }
         }
+    }
+}
+
+/**
+ * "Account" with the address under it in mono (design §4.6): a long address wraps on its own line instead of
+ * squeezing the label. One TalkBack node, "Account, ada@example.com".
+ */
+@Composable
+private fun AccountLinkRow(email: String, onClick: () -> Unit) {
+    val c = Heycam.colors
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = HeycamSize.settingsRow)
+            .focusRing()
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) {}
+            .padding(vertical = 12.dp),
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(stringResource(R.string.settings_account), style = Heycam.type.label, color = c.ink)
+            Text(email, style = Heycam.type.figureStrong, color = c.muted, modifier = Modifier.padding(top = 2.dp))
+        }
+        Icon(HeycamIcons.ChevronEnd, contentDescription = null, tint = c.muted, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -397,13 +427,16 @@ private fun ScriptChoice(script: OcrScript?, chosen: Boolean, onClick: () -> Uni
     }
 }
 
-/** PLAN F10 "How heycam handles your data": the plain statement and the policy link, nothing more. */
+/**
+ * PLAN F10 "How heycam handles your data": the plain statement and the policy link, nothing more. A build with
+ * sign-in says where sign-in goes instead of "No account".
+ */
 @Composable
-private fun YourDataDialog(onDismiss: () -> Unit) {
+private fun YourDataDialog(signInAvailable: Boolean, onDismiss: () -> Unit) {
     val context = LocalContext.current
     HeycamDialog(
         title = stringResource(R.string.settings_your_data),
-        text = stringResource(R.string.settings_your_data_statement),
+        text = stringResource(if (signInAvailable) R.string.settings_your_data_statement_sign_in else R.string.settings_your_data_statement),
         confirmLabel = stringResource(R.string.settings_ok),
         onConfirm = onDismiss,
         onDismissRequest = onDismiss,

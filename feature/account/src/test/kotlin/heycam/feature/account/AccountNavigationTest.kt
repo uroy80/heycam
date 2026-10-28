@@ -4,7 +4,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -16,16 +18,27 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
+import dagger.hilt.android.testing.HiltTestApplication
 import heycam.core.designsystem.HeycamTheme
 import heycam.core.designsystem.ThemeMode
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
-/** The account graph's contract (design §3.6): every route has its screen, and the navigator moves as documented. */
+/**
+ * The account graph's contract (design §3.6): every route has its screen, and the navigator moves as documented. The
+ * screens get their view models from Hilt, as in the app, over the fakes of :core:testing.
+ */
+@HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
+@Config(application = HiltTestApplication::class)
 class AccountNavigationTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule(order = 0) val hilt = HiltAndroidRule(this)
+    @get:Rule(order = 1) val host = RegisterActivity(HiltTestActivity::class.java)
+    @get:Rule(order = 2) val rule = createAndroidComposeRule<HiltTestActivity>()
 
     private lateinit var nav: NavHostController
 
@@ -55,10 +68,10 @@ class AccountNavigationTest {
             DevicesRoute to "Devices", DeleteAccountRoute to "Delete account", BackupDiagnosticsRoute to "Backup diagnostics",
             ReauthRoute(ReauthReason.START_OVER) to "Confirm it's you",
         )
-        rule.onNodeWithText("Account").assertExists()
+        rule.onNode(hasText("Account") and isHeading()).assertExists()
         screens.forEach { (route, title) ->
             rule.runOnIdle { nav.navigate(route) }
-            rule.onNodeWithText(title).assertExists()
+            rule.onNode(hasText(title) and isHeading()).assertExists()
             rule.runOnIdle { nav.popBackStack() }
         }
         rule.runOnIdle { assertThat(stack()).containsExactly("AccountRoute") }

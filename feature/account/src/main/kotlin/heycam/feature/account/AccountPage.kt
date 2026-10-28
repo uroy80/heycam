@@ -25,12 +25,12 @@ import heycam.core.designsystem.HeycamSize
 
 /**
  * A full-screen account page: the Broadsheet top bar, then a centred column (640 dp at most) that scrolls, padded
- * for the system bars like the settings pages.
+ * for the system bars like the settings pages. No [onBack], no back arrow.
  */
 @Composable
 internal fun AccountPage(
     title: String,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     windowInsets: WindowInsets = WindowInsets.safeDrawing,
     content: @Composable ColumnScope.() -> Unit,

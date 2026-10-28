@@ -4,7 +4,7 @@
 #   build        Android lint, unit tests (JVM, Robolectric, Compose) and build-logic's own tests, module / import /
 #                permission rules, no banned SDK in the release classpath, the minified release APK and bundle, the 16 KB page-size checks, and gate G2 over
 #                the generated PDFs (qpdf --check, pdftotext)
-#   screenshots  every module's Roborazzi goldens (design system and the six feature modules), compared on macOS
+#   screenshots  every module's Roborazzi goldens (design system and the seven feature modules), compared on macOS
 #                arm64 because they were recorded there (Robolectric's native graphics anti-alias differently on Linux
 #                x86_64). Run by hand with record_screenshots to re-record them all; review the artifact, then commit.
 #   firebase     the Firestore and Storage rules matrix, the Cloud Functions code and triggers, and the owner's scripts

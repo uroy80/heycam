@@ -50,13 +50,17 @@ import androidx.compose.ui.unit.sp
 private val ButtonShape = BroadsheetShapes.extraSmall
 private val ButtonPadding = PaddingValues(horizontal = 18.dp)
 
-/** Ink block with paper type; turns editorial red while pressed (heyp's primary button). */
+/**
+ * Ink block with paper type; turns editorial red while pressed (heyp's primary button). [destructive] prints it in
+ * editorial red, turning ink while pressed, for an action that cannot be undone (Delete account).
+ */
 @Composable
 fun PrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     large: Boolean = false,
     enabled: Boolean = true,
+    destructive: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
     val c = Heycam.colors
@@ -68,7 +72,7 @@ fun PrimaryButton(
         interactionSource = source,
         shape = ButtonShape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = if (pressed) c.accent else c.ink,
+            containerColor = if (pressed != destructive) c.accent else c.ink,
             contentColor = c.onInk,
             disabledContainerColor = c.rule,
             disabledContentColor = c.muted,
@@ -88,8 +92,9 @@ fun PrimaryButton(
     icon: ImageVector? = null,
     large: Boolean = false,
     enabled: Boolean = true,
+    destructive: Boolean = false,
 ) {
-    PrimaryButton(onClick, modifier, large, enabled) { ButtonLabel(text, icon, large) }
+    PrimaryButton(onClick, modifier, large, enabled, destructive) { ButtonLabel(text, icon, large) }
 }
 
 /** 1 dp ink outline on a transparent fill. */

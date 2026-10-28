@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     The account screens' words (account-sync design §4.6, under the owner's copy rule of 2026-10-29: a short title,
-    at most one short line, buttons that say what they do, errors as what happened and what to do).
+    at most one short line, buttons that say what they do, errors as what happened and what to do). What is sent
+    where, and what deletion removes, is the privacy policy's job; the screens link to it.
 -->
 <resources>
     <string name="account_title">Account</string>
@@ -18,6 +19,66 @@
     <string name="account_diagnostics_title">Backup diagnostics</string>
     <string name="account_cancel">Cancel</string>
 
+    <!-- Signed out (AccountRoute). -->
+    <string name="account_headline">Sign in to heycam.</string>
+    <string name="account_headline_backup">Back up your scans.</string>
+    <string name="account_lede_backup">Sign in to open them on your other phones.</string>
+    <!-- Google's own wording for its button (Google sign-in branding guidelines). -->
+    <string name="account_continue_google">Continue with Google</string>
+    <string name="account_sign_in_email">Sign in with email</string>
+    <string name="account_create">Create account</string>
+    <!-- %1$s is account_terms and %2$s account_privacy, each a link to its page on heycam.edgr.in. -->
+    <string name="account_terms_note">By continuing, you agree to the %1$s and %2$s.</string>
+    <string name="account_terms">Terms</string>
+    <string name="account_privacy">Privacy policy</string>
+
+    <!-- Signed in (AccountRoute). -->
+    <string name="account_signed_in_as">Signed in as</string>
+    <string name="account_not_verified">Email not verified.</string>
+    <string name="account_verified">I\'ve verified</string>
+    <string name="account_send_again">Send again</string>
+    <!-- %1$s is the time left in m:ss, e.g. "Send again in 0:42". -->
+    <string name="account_send_again_in">Send again in %1$s</string>
+    <string name="account_sign_out">Sign out</string>
+    <string name="account_delete">Delete account</string>
+    <string name="account_deleted">Account deleted.</string>
+    <!-- After a password sign-in that was to connect Google too (design §4.4); the next Google sign-in tries again. -->
+    <string name="account_google_not_connected">Couldn\'t connect Google. Try again next time.</string>
+
+    <!-- Sign-out dialog (design §4.5). -->
+    <string name="account_sign_out_title">Sign out?</string>
+    <plurals name="account_sign_out_unsynced">
+        <item quantity="one">%1$d change isn\'t backed up yet.</item>
+        <item quantity="other">%1$d changes aren\'t backed up yet.</item>
+    </plurals>
+    <string name="account_sign_out_remove_key">Remove the backup key from this phone</string>
+    <string name="account_sign_out_remove_scans">Remove scans restored from backup</string>
+
+    <!-- Email forms. -->
+    <string name="account_email">Email</string>
+    <string name="account_password">Password</string>
+    <string name="account_password_hint">10 or more characters</string>
+    <string name="account_sign_in">Sign in</string>
+    <string name="account_forgot_password">Forgot password?</string>
+
+    <!-- VerifyEmailRoute. %1$s is the address. -->
+    <string name="account_verify_line">We sent a link to %1$s.</string>
+    <string name="account_verify_not_yet">Not verified yet. Open the link, then try again.</string>
+    <string name="account_use_other_email">Use a different email</string>
+
+    <!-- ResetPasswordRoute. The same line whether or not the address has an account (design §4.2). -->
+    <string name="account_send_link">Send link</string>
+    <string name="account_reset_sent">If there\'s an account, a link is on its way.</string>
+    <string name="account_back_to_sign_in">Back to sign in</string>
+
+    <!-- ReauthRoute. -->
+    <string name="account_continue">Continue</string>
+    <string name="account_reauth_wrong_password">Password is wrong.</string>
+
+    <!-- DeleteAccountRoute. -->
+    <string name="account_delete_line_backup">Deletes your account and its backup.</string>
+    <string name="account_delete_failed">Couldn\'t delete account. Try again.</string>
+
     <!-- Account errors (AuthError). -->
     <string name="account_error_offline">No connection. Try again when you\'re online.</string>
     <string name="account_error_wrong_credentials">Email or password is wrong.</string>
@@ -31,7 +92,11 @@
     <string name="account_error_link_google">Sign in with your password to connect Google.</string>
     <string name="account_error_no_google_account">No Google account on this phone.</string>
     <string name="account_error_google_unavailable">Google sign-in isn\'t available. Use email.</string>
-    <string name="account_error_failed">Sign-in isn\'t available. Try again.</string>
+    <!-- Anything else, by what the screen was doing. -->
+    <string name="account_error_failed">Couldn\'t reach your account. Try again.</string>
+    <string name="account_error_sign_in_failed">Couldn\'t sign in. Try again.</string>
+    <string name="account_error_create_failed">Couldn\'t create account. Try again.</string>
+    <string name="account_error_send_failed">Couldn\'t send the link. Try again.</string>
 
     <!-- Backup errors (BackupError). -->
     <string name="account_error_verify_email">Verify your email to use backup.</string>

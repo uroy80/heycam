@@ -67,6 +67,13 @@ class SettingsViewModelTest {
     fun noAccountSectionInABuildWithoutSignIn() = runTest {
         account = FakeAccountSummary(isAvailable = false, initial = AccountState.SignedIn(verified))
         assertThat(viewModel().uiState.value.account).isNull()
+        assertThat(viewModel().uiState.value.signInAvailable).isFalse()
+    }
+
+    @Test
+    fun aBuildWithSignInSaysSoUnderYourData() = runTest {
+        account = FakeAccountSummary(isAvailable = true, initial = AccountState.SignedOut)
+        assertThat(viewModel().uiState.value.signInAvailable).isTrue()
     }
 
     @Test

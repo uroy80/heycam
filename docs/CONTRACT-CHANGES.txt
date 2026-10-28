@@ -3,6 +3,38 @@ heycam contract changes (PLAN §4)
 Additive changes need the lead's approval; breaking changes also need an entry here. Newest first.
 Format: date · owner · kind · change · why · status.
 
+2026-10-29 · M2 · behaviour · :core:account `AccountRepository` now states what the screens already relied on: a
+  call that succeeds with an Account (createAccount, signIn, signInWithGoogle, reload, linkGoogle) has put it in
+  `state` before it returns, and signOut / deleteAccount leave `state` signed out. Firebase's AuthStateListener does
+  not report a reload or a link, so the wave-3 FirebaseAccountRepository must set `state` itself after those.
+  Why: review of M2 ("I've verified" and the Google link read the new account from `state`).
+  Status: awaiting lead approval.
+
+2026-10-29 · M2 · additive · sign-in screens (design §4.1–§4.7, §8.1):
+  - :feature:account `AccountNavigator.toAccount(notice: AccountNotice)`, `notice()` and `consumeNotice()`, with
+    `enum class AccountNotice { ACCOUNT_DELETED, GOOGLE_NOT_CONNECTED }`: the account screen shows "Account
+    deleted." (after DeleteAccountRoute) or "Couldn't connect Google. Try again next time." (a password sign-in
+    whose Google connect failed, §4.4) once. Same mechanism as reauthenticated() / consumeReauth().
+  - :core:designsystem `PrimaryButton(…, destructive: Boolean = false)`: editorial red, ink while pressed, for an
+    action that cannot be undone (DeleteAccountRoute's confirm, design §4.6). Trailing default; existing callers
+    and goldens unchanged (the controls catalog gains one specimen).
+  - :feature:account `AccountScreen(…, backupSection: @Composable ColumnScope.() -> Unit = {})`: the slot where the
+    backup rows of the signed-in account page go (M8). Empty until then, and in builds without backup. Never shown
+    for an unverified address (design §4.3), so M8 need not check verification itself.
+  - :core:designsystem `HeycamTextField(…, hint, visualTransformation, contentType)` (trailing defaults, existing
+    callers and goldens unchanged), `PasswordField` (masked, show/hide eye, autofill Password / NewPassword),
+    `PrintedCheckboxRow`, and `HeycamIcons.Show` / `Hide` (Material Symbols visibility / visibility_off, added to
+    fetch-icons.sh).
+  Why: M2. The forms need masking, autofill and a show/hide control (design §4.2); sign-out needs its two choices.
+  Status: awaiting lead approval.
+
+2026-10-29 · M2 · behaviour · :core:testing `FakeBackupController.deleteAccount()` no longer fails with
+  BackupError.Unavailable when the fake is built with isAvailable = false. BackupController documents that
+  sign-out and account deletion work in a build without backup, and UnavailableBackupController does so; the fake
+  disagreed, so the Gate A build's deletion could not be tested.
+  Why: Gate A ships deletion with backup off (DECISIONS 2026-10-28).
+  Status: awaiting lead approval.
+
 2026-10-29 · M1 · additive · account-sync contracts for the sign-in and backup teams (design §3.6, §4, §5.11, §6, §8):
   - :core:domain `account.AccountSummary` (isAvailable, state: StateFlow<AccountState>; AccountState Loading |
     SignedOut | SignedIn(Account); Account(uid, email, emailVerified, methods)) and `backup.BackupStatus`

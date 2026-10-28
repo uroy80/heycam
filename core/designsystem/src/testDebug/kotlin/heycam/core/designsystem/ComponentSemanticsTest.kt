@@ -15,6 +15,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -45,6 +46,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
@@ -199,6 +201,49 @@ class ComponentSemanticsTest {
     fun textFieldReportsItsError() {
         show { HeycamTextField("Receipts/", {}, label = "Folder name", error = "Use letters and numbers", modifier = Modifier.testTag("field")) }
         compose.onNodeWithTag("field").assert(SemanticsMatcher.expectValue(SemanticsProperties.Error, "Use letters and numbers"))
+    }
+
+    @Test
+    fun passwordFieldIsMaskedForAutofillAndTheEyeShowsIt() {
+        var value by mutableStateOf("correct horse")
+        show { PasswordField(value, { value = it }, label = "Password", newPassword = true, modifier = Modifier.testTag("field")) }
+        val field = compose.onNodeWithTag("field")
+        field.assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentType, ContentType.NewPassword))
+            .assertHeightIsAtLeast(HeycamSize.textField)
+        // Masked: the field shows bullets, never the characters.
+        val masked = field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+        assertThat(masked).doesNotContain("horse")
+        assertThat(masked).hasLength(value.length)
+
+        compose.onNodeWithContentDescription("Show password").assert(hasRole(Role.Button)).performClick()
+        assertThat(field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text).isEqualTo("correct horse")
+        compose.onNodeWithContentDescription("Hide password").assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription("Show password").assertIsDisplayed()
+    }
+
+    @Test
+    fun passwordFieldKeepsTheTextFieldHeight() {
+        show {
+            Column {
+                HeycamTextField("ada@example.com", {}, label = "Email", modifier = Modifier.testTag("email"))
+                PasswordField("correct horse", {}, label = "Password", modifier = Modifier.testTag("password"))
+            }
+        }
+        // The 48 dp eye button sits inside the 52 dp box instead of stretching it.
+        val email = compose.onNodeWithTag("email").getUnclippedBoundsInRoot().height
+        val password = compose.onNodeWithTag("password").getUnclippedBoundsInRoot().height
+        assertThat(password).isEqualTo(email)
+        compose.onNodeWithContentDescription("Show password").assertHeightIsAtLeast(HeycamSize.touch)
+    }
+
+    @Test
+    fun printedCheckboxRowIsOneCheckbox() {
+        var checked by mutableStateOf(false)
+        show { PrintedCheckboxRow(checked, { checked = it }, "Remove restored scans", Modifier.testTag("row")) }
+        compose.onNodeWithTag("row").assert(hasRole(Role.Checkbox)).assertIsOff().assertHeightIsAtLeast(HeycamSize.touch).performClick()
+        assertThat(checked).isTrue()
+        compose.onNodeWithTag("row").assertIsOn()
     }
 
     @Test

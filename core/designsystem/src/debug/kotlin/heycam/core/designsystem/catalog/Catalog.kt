@@ -46,7 +46,9 @@ import heycam.core.designsystem.Nameplate
 import heycam.core.designsystem.Note
 import heycam.core.designsystem.OcrText
 import heycam.core.designsystem.PageThumb
+import heycam.core.designsystem.PasswordField
 import heycam.core.designsystem.PrimaryButton
+import heycam.core.designsystem.PrintedCheckboxRow
 import heycam.core.designsystem.PrintedSwitchRow
 import heycam.core.designsystem.RowAction
 import heycam.core.designsystem.ScanBar
@@ -139,6 +141,7 @@ fun ControlsSheet() = Sheet {
                 SecondaryButton("Import photos", noop, icon = HeycamIcons.Gallery, modifier = Modifier.weight(1f))
                 PrimaryButton("Save", noop, enabled = false)
             }
+            PrimaryButton("Delete account", noop, destructive = true, modifier = Modifier.fillMaxWidth())
         }
     }
     Specimen("TextButton · IconButton · InfoButton") {
@@ -177,11 +180,18 @@ fun ControlsSheet() = Sheet {
             PrintedSwitchRow(checked = false, onCheckedChange = {}, label = "Read text automatically")
         }
     }
-    Specimen("HeycamTextField · FindBar") {
+    Specimen("PrintedCheckboxRow") {
+        Column(Inset) {
+            PrintedCheckboxRow(checked = true, onCheckedChange = {}, label = "Remove the backup key")
+            PrintedCheckboxRow(checked = false, onCheckedChange = {}, label = "Remove restored scans")
+        }
+    }
+    Specimen("HeycamTextField · PasswordField · FindBar") {
         Column(Inset, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             HeycamTextField(value = "", onValueChange = {}, placeholder = "Search", leadingIcon = HeycamIcons.Search)
             HeycamTextField(value = "lease-agreement-flat-4b", onValueChange = {}, label = "File name", mono = true, suffix = ".pdf")
             HeycamTextField(value = "Receipts/", onValueChange = {}, label = "Folder name", error = "Use letters and numbers")
+            PasswordField(value = "correct horse", onValueChange = {}, label = "Password", newPassword = true, hint = "10 or more characters")
             FindBar(query = "deposit", onQueryChange = {}, current = 2, total = 5, onPrevious = noop, onNext = noop)
         }
     }

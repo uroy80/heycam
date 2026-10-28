@@ -51,6 +51,9 @@
     <string name="hc_find_position">Match %1$d of %2$d</string>
     <string name="hc_find_none">No matches</string>
     <string name="hc_has_matches">Has matches</string>
+    <!-- PasswordField's eye button. -->
+    <string name="hc_show_password">Show password</string>
+    <string name="hc_hide_password">Hide password</string>
     <!-- The honest line under recognised text. -->
     <string name="hc_ocr_note">Recognised on this phone. Check names and numbers.</string>
 </resources>

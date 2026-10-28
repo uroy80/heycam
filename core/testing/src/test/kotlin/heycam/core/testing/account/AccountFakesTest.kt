@@ -31,6 +31,21 @@ class AccountFakesTest {
     }
 
     @Test
+    fun everyAccountItReturnsIsAlreadyTheState() = runTest {
+        // AccountRepository's contract: the screens read only `state`, so it holds the account a call returns.
+        val created = (accounts.createAccount("ada@work.example", "correct horse") as AuthResult.Done).value
+        assertThat(signedIn()).isEqualTo(created)
+        accounts.openVerificationLink("ada@work.example")
+        val reloaded = (accounts.reload() as AuthResult.Done).value
+        assertThat(signedIn()).isEqualTo(reloaded)
+        val linked = (accounts.linkGoogle(GoogleIdToken("token", "ada@work.example")) as AuthResult.Done).value
+        assertThat(signedIn()).isEqualTo(linked)
+        accounts.signOut()
+        val google = (accounts.signInWithGoogle(GoogleIdToken("token", "ada@work.example")) as AuthResult.Done).value
+        assertThat(signedIn()).isEqualTo(google)
+    }
+
+    @Test
     fun passwordsAndOffline() = runTest {
         accounts.addPasswordAccount("ada@example.com", "correct horse")
         assertThat(accounts.signIn("ada@example.com", "wrong horse")).isEqualTo(AuthResult.Failed(AuthError.WrongCredentials))

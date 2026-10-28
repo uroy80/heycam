@@ -32,6 +32,29 @@ class AccountNavigator internal constructor(private val nav: NavController, priv
         if (!nav.popBackStack<AccountRoute>(inclusive = false)) go(AccountRoute)
     }
 
+    /** [toAccount], and the account screen shows [notice] once ("Account deleted.", say). */
+    fun toAccount(notice: AccountNotice) {
+        val account = try {
+            nav.getBackStackEntry<AccountRoute>()
+        } catch (_: IllegalArgumentException) { // not on the stack: toAccount opens a new one
+            null
+        }
+        account?.savedStateHandle?.set(NOTICE, notice.name)
+        toAccount()
+    }
+
+    /** The notice another screen left for this one (the account screen), until [consumeNotice]. */
+    @Composable
+    fun notice(): AccountNotice? {
+        val flow = remember(entry) { entry.savedStateHandle.getStateFlow<String?>(NOTICE, null) }
+        val name by flow.collectAsStateWithLifecycle()
+        return AccountNotice.entries.firstOrNull { it.name == name }
+    }
+
+    fun consumeNotice() {
+        entry.savedStateHandle[NOTICE] = null
+    }
+
     fun toBackupDisclosure() = go(BackupDisclosureRoute)
 
     /** After the disclosure, or a re-authentication for a new key: the key replaces the screen that led here. */
@@ -79,5 +102,15 @@ class AccountNavigator internal constructor(private val nav: NavController, priv
 
     private companion object {
         const val REAUTH_RESULT = "heycam.account.reauthenticated"
+        const val NOTICE = "heycam.account.notice"
     }
+}
+
+/** A one-time line the account screen shows when another screen sends the user back to it. */
+enum class AccountNotice {
+    /** "Account deleted." */
+    ACCOUNT_DELETED,
+
+    /** "Couldn't connect Google. Try again next time.": signed in with the password, Google not connected (§4.4). */
+    GOOGLE_NOT_CONNECTED,
 }

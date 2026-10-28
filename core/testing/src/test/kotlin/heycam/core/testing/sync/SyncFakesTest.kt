@@ -69,4 +69,13 @@ class SyncFakesTest {
         assertThat(off.turnOn()).isEqualTo(TurnOnResult.Failed(BackupError.Unavailable))
         assertThat(off.newRecoveryKey()).isEqualTo(BackupResult.Failed(BackupError.Unavailable))
     }
+
+    @Test
+    fun aBuildWithoutBackupStillDeletesTheAccount() = runTest {
+        val off = FakeBackupController(isAvailable = false, account = accounts)
+        accounts.signInAs("ada@example.com")
+        assertThat(off.deleteAccount()).isEqualTo(BackupResult.Done)
+        assertThat(accounts.state.value).isEqualTo(AccountState.SignedOut)
+        assertThat(accounts.calls).contains("deleteAccount")
+    }
 }

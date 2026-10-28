@@ -91,6 +91,10 @@ object HeycamIcons {
     val Undo: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_undo)
     /** Material Symbols "verified_user". */
     val Shield: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_verified_user)
+    /** Material Symbols "visibility": "Show password". */
+    val Show: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_visibility)
+    /** Material Symbols "visibility_off": "Hide password". */
+    val Hide: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_visibility_off)
     /** Material Symbols "warning". */
     val Warning: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_warning)
     /** Material Symbols "wifi_off". */

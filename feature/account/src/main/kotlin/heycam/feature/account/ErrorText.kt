@@ -1,5 +1,6 @@
 package heycam.feature.account
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -8,10 +9,11 @@ import heycam.core.sync.BackupError
 
 /**
  * The one line a screen shows for [error] (design §4.1, §4.2, §4.6), or null when it shows nothing: the user
- * cancelled, or re-authentication comes next. Re-authentication says "Password is wrong." itself.
+ * cancelled, or re-authentication comes next. Re-authentication says "Password is wrong." itself. Anything else
+ * says what failed where the screen knows it ([failed]: "Couldn't sign in. Try again." and the like).
  */
 @Composable
-internal fun authErrorText(error: AuthError): String? = when (error) {
+internal fun authErrorText(error: AuthError, @StringRes failed: Int = R.string.account_error_failed): String? = when (error) {
     AuthError.Cancelled, AuthError.RecentLoginRequired -> null
     AuthError.Offline -> stringResource(R.string.account_error_offline)
     AuthError.WrongCredentials -> stringResource(R.string.account_error_wrong_credentials)
@@ -25,7 +27,7 @@ internal fun authErrorText(error: AuthError): String? = when (error) {
     is AuthError.LinkWithPassword -> stringResource(R.string.account_error_link_google)
     AuthError.NoGoogleAccount -> stringResource(R.string.account_error_no_google_account)
     AuthError.GoogleUnavailable -> stringResource(R.string.account_error_google_unavailable)
-    AuthError.Unavailable, AuthError.Failed -> stringResource(R.string.account_error_failed)
+    AuthError.Unavailable, AuthError.Failed -> stringResource(failed)
 }
 
 /** The one line a screen shows for a backup [error], or null when re-authentication comes next. */

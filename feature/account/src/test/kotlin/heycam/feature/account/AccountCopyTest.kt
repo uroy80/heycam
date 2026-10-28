@@ -46,8 +46,8 @@ class AccountCopyTest {
             AuthError.LinkWithPassword("ada@work.example") to "Sign in with your password to connect Google.",
             AuthError.NoGoogleAccount to "No Google account on this phone.",
             AuthError.GoogleUnavailable to "Google sign-in isn't available. Use email.",
-            AuthError.Unavailable to "Sign-in isn't available. Try again.",
-            AuthError.Failed to "Sign-in isn't available. Try again.",
+            AuthError.Unavailable to "Couldn't reach your account. Try again.",
+            AuthError.Failed to "Couldn't reach your account. Try again.",
             AuthError.Cancelled to null,
             AuthError.RecentLoginRequired to null,
         )
@@ -55,6 +55,24 @@ class AccountCopyTest {
         lines.values.zip(rendered).zip(lines.keys).forEach { (pair, error) ->
             assertWithMessage(error.toString()).that(pair.second).isEqualTo(pair.first)
         }
+    }
+
+    @Test
+    fun anythingElseSaysWhatFailedWhereTheScreenKnows() {
+        val cases = listOf(
+            AuthError.Failed to R.string.account_error_sign_in_failed,
+            AuthError.Failed to R.string.account_error_create_failed,
+            AuthError.Unavailable to R.string.account_error_send_failed,
+            // A known error keeps its own line whatever the screen.
+            AuthError.Offline to R.string.account_error_create_failed,
+        )
+        val rendered = lines(cases) { (error, failed) -> authErrorText(error, failed) }
+        assertThat(rendered).containsExactly(
+            "Couldn't sign in. Try again.",
+            "Couldn't create account. Try again.",
+            "Couldn't send the link. Try again.",
+            "No connection. Try again when you're online.",
+        ).inOrder()
     }
 
     @Test

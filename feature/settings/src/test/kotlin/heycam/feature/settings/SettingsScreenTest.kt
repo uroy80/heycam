@@ -134,7 +134,7 @@ class SettingsScreenTest {
     @Test
     fun signedInShowsTheEmailOrWhatIsMissing() {
         show(loaded.copy(account = AccountSection.SignedIn("ada@example.com", verified = true, backupOn = false)))
-        rule.onNodeWithText("ada@example.com").assertIsDisplayed()
+        rule.onNode(hasText("Account") and hasText("ada@example.com") and hasClickAction()).assertIsDisplayed()
         rule.onNodeWithText("Backup").assertIsDisplayed()
         rule.onNodeWithText("Off").assertIsDisplayed()
         rule.onNodeWithText("Backup").performClick()
@@ -221,6 +221,14 @@ class SettingsScreenTest {
         assertThat(intent.data).isEqualTo(Uri.parse("https://heycam.edgr.in/privacy/"))
         rule.onNodeWithText("OK").performClick()
         rule.onNodeWithText("Privacy policy").assertDoesNotExist()
+    }
+
+    @Test
+    fun withSignInYourDataSaysWhereSignInGoes() {
+        show(loaded.copy(account = AccountSection.SignedOut, signInAvailable = true))
+        rule.onNodeWithText("Your data").performScrollTo().performClick()
+        rule.onNodeWithText("Sign-in uses Google Firebase.", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("No account", substring = true).assertDoesNotExist()
     }
 
     @Test
