@@ -57,7 +57,7 @@ internal fun ResetPasswordScreen(
                 imeAction = ImeAction.Send,
                 keyboardActions = KeyboardActions(onSend = { onSend() }),
             )
-            FormStatus(state)
+            FormStatus(state, failed = R.string.account_error_send_failed)
             Spacer(Modifier.height(24.dp))
             PrimaryButton(
                 text = stringResource(R.string.account_send_link),

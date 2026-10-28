@@ -20,7 +20,6 @@
     <string name="account_cancel">Cancel</string>
 
     <!-- Signed out (AccountRoute). -->
-    <string name="account_kicker">Optional</string>
     <string name="account_headline">Sign in to heycam.</string>
     <string name="account_headline_backup">Back up your scans.</string>
     <string name="account_lede_backup">Sign in to open them on your other phones.</string>
@@ -43,6 +42,8 @@
     <string name="account_sign_out">Sign out</string>
     <string name="account_delete">Delete account</string>
     <string name="account_deleted">Account deleted.</string>
+    <!-- After a password sign-in that was to connect Google too (design §4.4); the next Google sign-in tries again. -->
+    <string name="account_google_not_connected">Couldn\'t connect Google. Try again next time.</string>
 
     <!-- Sign-out dialog (design §4.5). -->
     <string name="account_sign_out_title">Sign out?</string>
@@ -75,7 +76,6 @@
     <string name="account_reauth_wrong_password">Password is wrong.</string>
 
     <!-- DeleteAccountRoute. -->
-    <string name="account_delete_line">Deletes your account.</string>
     <string name="account_delete_line_backup">Deletes your account and its backup.</string>
     <string name="account_delete_failed">Couldn\'t delete account. Try again.</string>
 
@@ -92,7 +92,11 @@
     <string name="account_error_link_google">Sign in with your password to connect Google.</string>
     <string name="account_error_no_google_account">No Google account on this phone.</string>
     <string name="account_error_google_unavailable">Google sign-in isn\'t available. Use email.</string>
-    <string name="account_error_failed">Sign-in isn\'t available. Try again.</string>
+    <!-- Anything else, by what the screen was doing. -->
+    <string name="account_error_failed">Couldn\'t reach your account. Try again.</string>
+    <string name="account_error_sign_in_failed">Couldn\'t sign in. Try again.</string>
+    <string name="account_error_create_failed">Couldn\'t create account. Try again.</string>
+    <string name="account_error_send_failed">Couldn\'t send the link. Try again.</string>
 
     <!-- Backup errors (BackupError). -->
     <string name="account_error_verify_email">Verify your email to use backup.</string>

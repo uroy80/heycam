@@ -1,6 +1,5 @@
 package heycam.feature.account
 
-import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -28,18 +27,23 @@ import heycam.core.designsystem.PasswordField
 import heycam.core.designsystem.PrimaryButton
 import heycam.core.designsystem.TextButton
 
-/** CreateAccountRoute (design §4.2, §4.6): then the verify screen. */
+/** CreateAccountRoute (design §4.2, §4.6): then the verify screen, or the account page after Google. */
 @Composable
 internal fun CreateAccountRouteScreen(navigator: AccountNavigator, viewModel: CreateAccountViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val activity = LocalActivity.current
+    AttachPromptHost(viewModel.host)
     val autofill = LocalAutofillManager.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(viewModel, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            viewModel.created.collect {
-                autofill?.cancel() // Credential Manager has already offered to save the new password
-                navigator.toVerifyEmail()
+            viewModel.events.collect { event ->
+                // Credential Manager has already offered to save a new password; nothing else typed here is kept.
+                autofill?.cancel()
+                when (event) {
+                    CreateAccountEvent.CREATED -> navigator.toVerifyEmail()
+                    CreateAccountEvent.SIGNED_IN_WITH_GOOGLE -> navigator.toAccount()
+                    CreateAccountEvent.CONNECT_WITH_PASSWORD -> navigator.toSignIn()
+                }
             }
         }
     }
@@ -48,11 +52,17 @@ internal fun CreateAccountRouteScreen(navigator: AccountNavigator, viewModel: Cr
         onBack = navigator::back,
         onEmail = viewModel::setEmail,
         onPassword = viewModel::setPassword,
-        onCreate = { viewModel.create(activity) },
+        onCreate = viewModel::create,
         onSignIn = navigator::toSignIn,
+        onGoogle = viewModel::continueWithGoogle,
     )
 }
 
+/**
+ * An address that already has an account ("This email has an account. Sign in instead.") gets both ways in: "Continue
+ * with Google" for one that signed up with Google ([EmailFormState.offerGoogle]), and "Sign in" for a password
+ * (design §4.4).
+ */
 @Composable
 internal fun CreateAccountScreen(
     state: EmailFormState,
@@ -61,6 +71,7 @@ internal fun CreateAccountScreen(
     onPassword: (String) -> Unit,
     onCreate: () -> Unit,
     onSignIn: () -> Unit,
+    onGoogle: () -> Unit,
     windowInsets: WindowInsets = WindowInsets.safeDrawing,
 ) {
     AccountPage(title = stringResource(R.string.account_create_title), onBack = onBack, windowInsets = windowInsets) {
@@ -78,8 +89,11 @@ internal fun CreateAccountScreen(
                 keyboardActions = KeyboardActions(onDone = { onCreate() }),
             )
         }
-        FormStatus(state)
-        // "This email has an account. Sign in instead.": the way there.
+        FormStatus(state, failed = R.string.account_error_create_failed)
+        if (state.offerGoogle) {
+            Spacer(Modifier.height(12.dp))
+            GoogleButton(onGoogle, Modifier.fillMaxWidth(), enabled = !state.busy)
+        }
         if (state.error == AuthError.EmailInUse) TextButton(stringResource(R.string.account_sign_in), onSignIn)
         Spacer(Modifier.height(24.dp))
         PrimaryButton(

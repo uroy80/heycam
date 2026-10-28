@@ -11,6 +11,10 @@ import kotlinx.coroutines.flow.StateFlow
  * throwing, and checks the connection first (offline: [AuthError.Offline], nothing started). Foreground calls time
  * out after 20 s (design §4.6).
  *
+ * Every call that succeeds with an [Account] has already put that account in [state] when it returns, and so have
+ * [signOut] and [deleteAccount] (signed out). The screens read [state] only. Firebase's AuthStateListener reports
+ * sign-in and sign-out, not a reload or a new link, so an implementation sets [state] itself after those.
+ *
  * Backup is not this interface's business: sign-out and account deletion go through BackupController
  * (:core:sync), which runs the backup half (design §4.5, §8.1) and then calls [signOut] or [deleteAccount] here.
  */
@@ -25,7 +29,8 @@ interface AccountRepository : AccountSummary {
 
     /**
      * "Create account" (design §4.2): creates the account, which signs it in, then sends the verification email.
-     * The account comes back unverified; a failed email send is not a failure here (the verify screen can resend).
+     * The account comes back unverified, and is in [state]; a failed email send is not a failure here (the verify
+     * screen can resend).
      */
     suspend fun createAccount(email: String, password: String): AuthResult<Account>
 
@@ -37,7 +42,8 @@ interface AccountRepository : AccountSummary {
 
     /**
      * "I've verified": reloads the account and, once verified, refreshes the ID token so the server sees it
-     * (design §4.2). Returns the account either way; the caller checks [Account.emailVerified].
+     * (design §4.2). Returns the account either way, after putting it in [state]; the caller checks
+     * [Account.emailVerified].
      */
     suspend fun reload(): AuthResult<Account>
 
@@ -46,7 +52,8 @@ interface AccountRepository : AccountSummary {
 
     /**
      * Connects Google to the signed-in password account (design §4.4), after [signInWithGoogle] failed with
-     * [AuthError.LinkWithPassword] and the user signed in with the password.
+     * [AuthError.LinkWithPassword] and the user signed in with the password. The account in [state] then lists
+     * Google among its methods.
      */
     suspend fun linkGoogle(token: GoogleIdToken): AuthResult<Account>
 

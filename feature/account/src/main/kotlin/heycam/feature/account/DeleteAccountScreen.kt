@@ -1,5 +1,6 @@
 package heycam.feature.account
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,6 +32,7 @@ import heycam.core.sync.BackupError
 /**
  * DeleteAccountRoute (design §8.1): "Delete account" asks "Confirm it's you" first, and deletion starts only when
  * that succeeds. A server that wants a fresher sign-in asks again. Done: back to the account page, "Account deleted."
+ * While it runs, Back waits too: the screen stays until the answer is in.
  */
 @Composable
 internal fun DeleteAccountRouteScreen(navigator: AccountNavigator, viewModel: DeleteAccountViewModel = hiltViewModel()) {
@@ -60,6 +62,10 @@ internal fun DeleteAccountRouteScreen(navigator: AccountNavigator, viewModel: De
     )
 }
 
+/**
+ * The account to delete and the button, printed in accent: it cannot be undone. With backup, one line says the backup
+ * goes too; without, the title and the button say it all. Busy, there is no way back (no back arrow, Back waits).
+ */
 @Composable
 internal fun DeleteAccountScreen(
     state: DeleteAccountUiState,
@@ -68,15 +74,18 @@ internal fun DeleteAccountScreen(
     windowInsets: WindowInsets = WindowInsets.safeDrawing,
 ) {
     val c = Heycam.colors
-    AccountPage(title = stringResource(R.string.account_delete_title), onBack = onBack, windowInsets = windowInsets) {
+    BackHandler(enabled = state.busy) {}
+    AccountPage(
+        title = stringResource(R.string.account_delete_title),
+        onBack = onBack.takeUnless { state.busy },
+        windowInsets = windowInsets,
+    ) {
         Spacer(Modifier.height(20.dp))
-        Text(
-            stringResource(if (state.backupAvailable) R.string.account_delete_line_backup else R.string.account_delete_line),
-            style = Heycam.type.lede,
-            color = c.ink2,
-        )
-        if (state.email.isNotEmpty()) {
+        if (state.backupAvailable) {
+            Text(stringResource(R.string.account_delete_line_backup), style = Heycam.type.lede, color = c.ink2)
             Spacer(Modifier.height(8.dp))
+        }
+        if (state.email.isNotEmpty()) {
             StackedRow(stringResource(R.string.account_title)) { AddressText(state.email) }
             HorizontalDivider(thickness = HeycamSize.hair, color = c.rule)
         }
@@ -88,6 +97,7 @@ internal fun DeleteAccountScreen(
             onClick = onDelete,
             modifier = Modifier.fillMaxWidth(),
             enabled = !state.busy,
+            destructive = true,
         )
         TextButton(stringResource(R.string.account_cancel), onBack, Modifier.padding(top = 6.dp), enabled = !state.busy, color = c.ink)
     }

@@ -32,7 +32,7 @@ class AccountNavigator internal constructor(private val nav: NavController, priv
         if (!nav.popBackStack<AccountRoute>(inclusive = false)) go(AccountRoute)
     }
 
-    /** [toAccount], and the account screen shows [notice] once ("Account deleted."). */
+    /** [toAccount], and the account screen shows [notice] once ("Account deleted.", say). */
     fun toAccount(notice: AccountNotice) {
         val account = try {
             nav.getBackStackEntry<AccountRoute>()
@@ -107,4 +107,10 @@ class AccountNavigator internal constructor(private val nav: NavController, priv
 }
 
 /** A one-time line the account screen shows when another screen sends the user back to it. */
-enum class AccountNotice { ACCOUNT_DELETED }
+enum class AccountNotice {
+    /** "Account deleted." */
+    ACCOUNT_DELETED,
+
+    /** "Couldn't connect Google. Try again next time.": signed in with the password, Google not connected (§4.4). */
+    GOOGLE_NOT_CONNECTED,
+}

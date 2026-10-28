@@ -1,6 +1,9 @@
 package heycam.feature.account
 
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.material3.Text
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -8,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.Role
@@ -21,6 +25,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -31,6 +36,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performFirstLinkClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.google.common.truth.Truth.assertThat
 import heycam.core.account.AuthError
@@ -104,6 +110,7 @@ class AccountScreensTest {
     fun signedOutIsAFrontPageWithGoogleEmailAndTheTermsFirst() {
         account(AccountUiState(account = AccountState.SignedOut, googleAvailable = true, backupAvailable = true))
         rule.onNode(isHeading() and hasText("Back up your scans.")).assertIsDisplayed()
+        rule.onNodeWithText("Optional", ignoreCase = true).assertDoesNotExist() // no reassurance kicker
         rule.onNodeWithText("Sign in to open them on your other phones.").assertIsDisplayed()
         button("Continue with Google").assert(hasRole(Role.Button)).performClick()
         button("Sign in with email").performClick()
@@ -158,6 +165,23 @@ class AccountScreensTest {
     }
 
     @Test
+    fun backupRowsWaitForAVerifiedAddress() {
+        var state by mutableStateOf(AccountUiState(account = signedIn(verified = false)))
+        show { AccountScreen(state, actions, SnackbarHostState(), noInsets) { Text("Backup rows") } }
+        rule.onNodeWithText("Email not verified.").assertIsDisplayed()
+        rule.onNodeWithText("Backup rows").assertDoesNotExist()
+        state = state.copy(account = signedIn(verified = true))
+        rule.onNodeWithText("Backup rows").assertIsDisplayed()
+    }
+
+    @Test
+    fun signedOutFailuresSayTheSignInFailed() {
+        var state by mutableStateOf(AccountUiState(account = AccountState.SignedOut, error = AuthError.Failed))
+        account(state)
+        rule.onNodeWithText("Couldn't sign in. Try again.").assertIsDisplayed()
+    }
+
+    @Test
     fun sendAgainWorksOnceTheWaitIsOver() {
         account(AccountUiState(account = signedIn(verified = false), resendIn = 0))
         button("Send again").assertIsEnabled().performClick()
@@ -199,15 +223,22 @@ class AccountScreensTest {
 
     @Test
     fun signInSaysWhenItWillConnectGoogle() {
-        show { SignInScreen(EmailFormState(email = "ada@work.example"), connectingGoogle = true, {}, {}, {}, {}, {}, {}, noInsets) }
+        val state = EmailFormState(email = "ada@work.example", error = AuthError.WrongCredentials, offerGoogle = true)
+        show { SignInScreen(state, connectingGoogle = true, {}, {}, {}, {}, {}, {}, {}, noInsets) }
         rule.onNodeWithText("Sign in with your password to connect Google.").assertIsDisplayed()
         field("Email").assertIsDisplayed()
+        rule.onNodeWithText("Continue with Google").assertDoesNotExist() // Google is what waits for this password
     }
 
     @Test
     fun signInWaitsForBothFieldsAndPutsEachErrorWhereItBelongs() {
         var state by mutableStateOf(EmailFormState(email = "ada@example.com"))
-        show { SignInScreen(state, connectingGoogle = false, {}, {}, {}, { calls += "signIn" }, { calls += "forgot" }, { calls += "create" }, noInsets) }
+        show {
+            SignInScreen(
+                state, connectingGoogle = false, {}, {}, {}, { calls += "signIn" }, { calls += "forgot" }, { calls += "create" },
+                { calls += "google" }, noInsets,
+            )
+        }
         rule.onNode(isHeading() and hasText("Sign in")).assertIsDisplayed()
         rule.onNodeWithText("Sign in with your password to connect Google.").assertDoesNotExist()
         button("Sign in").assertIsNotEnabled()
@@ -217,21 +248,35 @@ class AccountScreensTest {
         state = state.copy(password = "correct horse battery", error = AuthError.WrongCredentials)
         button("Sign in").assertIsEnabled().performClick()
         field("Password").assert(hasError("Email or password is wrong."))
+        rule.onNodeWithText("Continue with Google").assertDoesNotExist() // only where this build has Google
 
         state = state.copy(error = AuthError.InvalidEmail)
         field("Email").assert(hasError("Check the email address."))
 
         state = state.copy(error = AuthError.Offline)
         rule.onNodeWithText("No connection. Try again when you're online.").assertIsDisplayed()
+        state = state.copy(error = AuthError.Failed)
+        rule.onNodeWithText("Couldn't sign in. Try again.").assertIsDisplayed()
         button("Forgot password?").performClick()
         button("Create account").performClick()
         assertThat(calls).containsExactly("signIn", "forgot", "create").inOrder()
     }
 
     @Test
+    fun aWrongPasswordOffersGoogleWithItsTerms() {
+        val state = EmailFormState("ada@gmail.com", "correct horse", error = AuthError.WrongCredentials, offerGoogle = true)
+        show { SignInScreen(state, connectingGoogle = false, {}, {}, {}, {}, { calls += "forgot" }, {}, { calls += "google" }, noInsets) }
+        field("Password").assert(hasError("Email or password is wrong."))
+        button("Continue with Google").assert(hasRole(Role.Button)).performClick()
+        button("Forgot password?").performClick()
+        rule.onNodeWithText("By continuing, you agree to the Terms and Privacy policy.").performScrollTo().assertIsDisplayed()
+        assertThat(calls).containsExactly("google", "forgot").inOrder()
+    }
+
+    @Test
     fun createAccountWaitsForTenCharactersAndShowsTheTerms() {
         var state by mutableStateOf(EmailFormState(email = "ada@example.com", password = "123456789"))
-        show { CreateAccountScreen(state, {}, {}, {}, { calls += "create" }, { calls += "signIn" }, noInsets) }
+        show { CreateAccountScreen(state, {}, {}, {}, { calls += "create" }, { calls += "signIn" }, { calls += "google" }, noInsets) }
         rule.onNodeWithText("10 or more characters").assertIsDisplayed()
         field("Password").assert(hasAutofill(ContentType.NewPassword))
         button("Create account").assertIsNotEnabled()
@@ -241,8 +286,17 @@ class AccountScreensTest {
 
         state = state.copy(error = AuthError.EmailInUse)
         rule.onNodeWithText("This email has an account. Sign in instead.").assertIsDisplayed()
+        rule.onNodeWithText("Continue with Google").assertDoesNotExist()
         button("Sign in").performClick()
-        assertThat(calls).containsExactly("create", "signIn").inOrder()
+
+        // An address that signed up with Google: both ways in.
+        state = state.copy(offerGoogle = true)
+        button("Continue with Google").performClick()
+        button("Sign in").assertIsDisplayed()
+
+        state = state.copy(error = AuthError.Failed)
+        rule.onNodeWithText("Couldn't create account. Try again.").assertIsDisplayed()
+        assertThat(calls).containsExactly("create", "signIn", "google").inOrder()
     }
 
     @Test
@@ -318,7 +372,8 @@ class AccountScreensTest {
     fun deleteSaysWhatGoesAndKeepsItsErrorsShort() {
         var state by mutableStateOf(DeleteAccountUiState(email = "ada@example.com", backupAvailable = false))
         show { DeleteAccountScreen(state, { calls += "cancel" }, { calls += "delete" }, noInsets) }
-        rule.onNodeWithText("Deletes your account.").assertIsDisplayed()
+        // Without backup the title and the button say it all.
+        rule.onNode(hasText("Deletes your account", substring = true)).assertDoesNotExist()
         rule.onNodeWithText("ada@example.com").assertIsDisplayed()
 
         state = state.copy(backupAvailable = true)
@@ -332,5 +387,50 @@ class AccountScreensTest {
         button("Delete account").performClick()
         button("Cancel").performClick()
         assertThat(calls).containsExactly("delete", "cancel").inOrder()
+    }
+
+    @Test
+    fun whileDeletingThereIsNoWayBack() {
+        var state by mutableStateOf(DeleteAccountUiState(email = "ada@example.com", busy = true))
+        lateinit var back: OnBackPressedDispatcher
+        show {
+            back = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+            DeleteAccountScreen(state, { calls += "back" }, { calls += "delete" }, noInsets)
+        }
+        rule.onNode(hasContentDescription("Back")).assertDoesNotExist()
+        button("Delete account").assertIsNotEnabled()
+        button("Cancel").assertIsNotEnabled()
+        rule.runOnUiThread { back.onBackPressed() } // the system Back waits too
+        rule.waitForIdle()
+        assertThat(calls).isEmpty()
+
+        state = state.copy(busy = false)
+        rule.onNode(hasContentDescription("Back") and hasClickAction()).performClick()
+        assertThat(calls).containsExactly("back")
+    }
+
+    @Test
+    @Config(qualifiers = "w844dp-h390dp")
+    fun confirmItsYouScrollsToItsButtonsInLandscapeWithLargeText() {
+        show {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
+                ReauthSheet(
+                    ReauthUiState(
+                        email = "ada.lovelace@example.com",
+                        usesGoogle = true,
+                        password = "lovelace",
+                        error = AuthError.WrongCredentials,
+                    ),
+                    {}, { calls += "continue" }, { calls += "google" }, { calls += "cancel" },
+                    windowInsets = WindowInsets(0.dp, 24.dp, 0.dp, 48.dp),
+                )
+            }
+        }
+        button("Continue").performScrollTo().assertIsDisplayed().performClick()
+        button("Continue with Google").performScrollTo().assertIsDisplayed()
+        button("Cancel").performScrollTo().assertIsDisplayed().performClick()
+        rule.onNode(isHeading() and hasText("Confirm it's you")).performScrollTo().assertIsDisplayed()
+        assertThat(calls).containsExactly("continue", "cancel").inOrder()
     }
 }

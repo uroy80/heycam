@@ -1,6 +1,5 @@
 package heycam.feature.account
 
-import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,7 +43,6 @@ import heycam.core.designsystem.HeycamDialog
 import heycam.core.designsystem.HeycamIcons
 import heycam.core.designsystem.HeycamSize
 import heycam.core.designsystem.HeycamSnackbarHost
-import heycam.core.designsystem.Kicker
 import heycam.core.designsystem.LoadBar
 import heycam.core.designsystem.PrimaryButton
 import heycam.core.designsystem.PrintedCheckboxRow
@@ -59,14 +57,18 @@ import heycam.core.domain.account.AccountState
 @Composable
 internal fun AccountRouteScreen(navigator: AccountNavigator, viewModel: AccountViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val activity = LocalActivity.current
+    AttachPromptHost(viewModel.host)
     val snackbar = remember { SnackbarHostState() }
     val notice = navigator.notice()
-    val deleted = stringResource(R.string.account_deleted)
+    val noticeText = when (notice) {
+        AccountNotice.ACCOUNT_DELETED -> stringResource(R.string.account_deleted)
+        AccountNotice.GOOGLE_NOT_CONNECTED -> stringResource(R.string.account_google_not_connected)
+        null -> null
+    }
     LaunchedEffect(notice) {
-        if (notice == AccountNotice.ACCOUNT_DELETED) {
+        if (noticeText != null) {
             navigator.consumeNotice()
-            snackbar.showHeycamSnackbar(deleted)
+            snackbar.showHeycamSnackbar(noticeText)
         }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -80,7 +82,7 @@ internal fun AccountRouteScreen(navigator: AccountNavigator, viewModel: AccountV
         snackbar = snackbar,
         actions = AccountActions(
             onBack = navigator::back,
-            onGoogle = { activity?.let(viewModel::continueWithGoogle) },
+            onGoogle = viewModel::continueWithGoogle,
             onSignInWithEmail = navigator::toSignIn,
             onCreateAccount = navigator::toCreateAccount,
             onCheckVerified = viewModel::checkVerified,
@@ -111,7 +113,8 @@ internal class AccountActions(
 /**
  * The account page. Signed out, a front page: a headline, Google and email, and the Terms note under both, so it is
  * read before any account exists. Signed in, the address, the backup rows when this build has backup
- * ([backupSection]), sign-out and deletion. An unverified address gets its banner and two actions first.
+ * ([backupSection]), sign-out and deletion. An unverified address gets its banner and two actions first, and no
+ * backup rows: backup waits for the verified address (design §4.3), so [backupSection] is never shown for it.
  */
 @Composable
 internal fun AccountScreen(
@@ -143,8 +146,6 @@ internal fun AccountScreen(
 private fun ColumnScope.SignedOut(state: AccountUiState, actions: AccountActions) {
     val c = Heycam.colors
     Spacer(Modifier.height(28.dp))
-    Kicker(stringResource(R.string.account_kicker))
-    Spacer(Modifier.height(8.dp))
     Text(
         text = stringResource(if (state.backupAvailable) R.string.account_headline_backup else R.string.account_headline),
         style = Heycam.type.display.copy(fontSize = 34.sp, lineHeight = 37.sp),
@@ -199,7 +200,7 @@ private fun ColumnScope.SignedIn(
     }
     StackedRow(stringResource(R.string.account_signed_in_as)) { AddressText(email) }
     HorizontalDivider(thickness = HeycamSize.hair, color = c.rule)
-    backupSection()
+    if (!unverified) backupSection()
     Status(state)
     Spacer(Modifier.height(24.dp))
     SecondaryButton(
@@ -212,11 +213,12 @@ private fun ColumnScope.SignedIn(
     TextButton(stringResource(R.string.account_delete), actions.onDeleteAccount, enabled = !state.busy)
 }
 
-/** The busy bar or the error line under the actions. */
+/** The busy bar or the error line under the actions: signed out, a failed sign-in; signed in, the account's calls. */
 @Composable
 private fun Status(state: AccountUiState) {
     if (state.busy) LoadBar(Modifier.padding(top = 12.dp))
-    state.error?.let { authErrorText(it) }?.let { ErrorLine(it, Modifier.padding(top = 8.dp)) }
+    val failed = if (state.account is AccountState.SignedIn) R.string.account_error_failed else R.string.account_error_sign_in_failed
+    state.error?.let { authErrorText(it, failed) }?.let { ErrorLine(it, Modifier.padding(top = 8.dp)) }
 }
 
 /** An email address as heycam prints it: IBM Plex Mono (design §4). */

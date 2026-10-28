@@ -141,6 +141,7 @@ fun ControlsSheet() = Sheet {
                 SecondaryButton("Import photos", noop, icon = HeycamIcons.Gallery, modifier = Modifier.weight(1f))
                 PrimaryButton("Save", noop, enabled = false)
             }
+            PrimaryButton("Delete account", noop, destructive = true, modifier = Modifier.fillMaxWidth())
         }
     }
     Specimen("TextButton · IconButton · InfoButton") {

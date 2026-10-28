@@ -1,6 +1,5 @@
 package heycam.feature.account
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -44,11 +43,15 @@ data class VerifyEmailUiState(
 /** What the verify screen does next. */
 enum class VerifyEmailEvent { VERIFIED, SIGNED_OUT }
 
-/** VerifyEmailRoute (design §4.2, §4.6): "I've verified", "Send again" after its cooldown, "Use a different email". */
+/**
+ * VerifyEmailRoute (design §4.2, §4.6): "I've verified", "Send again" after its cooldown, "Use a different email",
+ * whose sign-out runs to its end even if the screen closes meanwhile ([LastingCalls]).
+ */
 @HiltViewModel
 class VerifyEmailViewModel @Inject constructor(
     private val account: AccountRepository,
     private val backup: BackupController,
+    private val lasting: LastingCalls,
     cooldown: VerificationCooldown,
 ) : ViewModel() {
     private val verification = EmailVerification(account, cooldown)
@@ -80,7 +83,7 @@ class VerifyEmailViewModel @Inject constructor(
 
     /** "Use a different email": signs this one out (no backup can exist before verification, design §4.3). */
     fun useDifferentEmail() = work {
-        backup.signOut(removeKey = false, removeRestoredScans = false)
+        lasting.run { backup.signOut(removeKey = false, removeRestoredScans = false) }
         _events.send(VerifyEmailEvent.SIGNED_OUT)
     }
 
@@ -120,6 +123,9 @@ class ReauthViewModel @Inject constructor(
     private val local = MutableStateFlow(ReauthUiState())
     private val _done = Channel<Unit>(Channel.BUFFERED)
 
+    /** The sheet's Activity, for Google's account picker. */
+    val host = PromptHost()
+
     /** Re-authentication succeeded. */
     val done: Flow<Unit> = _done.receiveAsFlow()
 
@@ -129,7 +135,7 @@ class ReauthViewModel @Inject constructor(
         ui.copy(
             email = state.email,
             // An account with no method on record still gets the password route. A Google account always gets the
-            // button: where this phone cannot ask Google, the button says so ("Google sign-in isn't available").
+            // button: where this phone cannot ask Google, the button says so ("Couldn't sign in. Try again.").
             usesPassword = SignInMethod.PASSWORD in methods || methods.isEmpty(),
             usesGoogle = SignInMethod.GOOGLE in methods,
         )
@@ -143,9 +149,9 @@ class ReauthViewModel @Inject constructor(
         work { account.reauthenticateWithPassword(password) }
     }
 
-    /** [activity] hosts Google's account picker, which offers accounts that already signed in to heycam first. */
-    fun continueWithGoogle(activity: Context) = work {
-        when (val token = credentials.googleIdToken(activity, GooglePurpose.REAUTH)) {
+    /** Google's account picker, which offers the accounts that already signed in to heycam first. */
+    fun continueWithGoogle() = work {
+        when (val token = credentials.googleIdToken(host, GooglePurpose.REAUTH)) {
             is AuthResult.Failed -> token
             is AuthResult.Done -> account.reauthenticateWithGoogle(token.value)
         }
@@ -185,12 +191,14 @@ enum class DeleteAccountEvent {
 
 /**
  * DeleteAccountRoute (design §8.1): after "Confirm it's you", [BackupController.deleteAccount] stops backup, deletes
- * the account and then this phone's keys. On any failure nothing on the phone is deleted, and the screen says so.
+ * the account and then this phone's keys, and runs to its end even if the screen closes meanwhile ([LastingCalls]).
+ * On any failure nothing on the phone is deleted, and the screen says so.
  */
 @HiltViewModel
 class DeleteAccountViewModel @Inject constructor(
     account: AccountRepository,
     private val backup: BackupController,
+    private val lasting: LastingCalls,
 ) : ViewModel() {
     private val local = MutableStateFlow(DeleteAccountUiState(backupAvailable = backup.isAvailable))
     private val _events = Channel<DeleteAccountEvent>(Channel.BUFFERED)
@@ -212,7 +220,7 @@ class DeleteAccountViewModel @Inject constructor(
         viewModelScope.launch {
             var error: BackupError? = null
             try {
-                when (val result = backup.deleteAccount()) {
+                when (val result = lasting.run { backup.deleteAccount() }) {
                     BackupResult.Done -> _events.send(DeleteAccountEvent.DELETED)
                     is BackupResult.Failed -> {
                         val auth = (result.error as? BackupError.Auth)?.error

@@ -1,6 +1,10 @@
 package heycam.feature.account
 
 import android.content.Context
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.test.core.app.ApplicationProvider
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
@@ -11,8 +15,11 @@ import heycam.core.common.Clock
 import heycam.core.domain.account.AccountState
 import heycam.core.testing.account.FakeAccountRepository
 import heycam.core.testing.account.FakePhoneCredentials
+import heycam.core.sync.BackupController
 import heycam.core.testing.sync.FakeBackupController
 import java.time.Instant
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -44,10 +51,16 @@ class AccountViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
+    private fun TestScope.newViewModel(backup: BackupController = this@AccountViewModelTest.backup): AccountViewModel {
+        val cooldown = VerificationCooldown(Clock { Instant.ofEpochMilli(testScheduler.currentTime) })
+        val google = GoogleSignIn(account, credentials, googleLink)
+        return AccountViewModel(account, backup, google, LastingCalls(backgroundScope, EmptyCoroutineContext), cooldown)
+            .also { it.host.attach(activity) }
+    }
+
     /** The view model, with a collector that keeps its WhileSubscribed state alive and a clock on virtual time. */
     private fun TestScope.viewModel(): AccountViewModel {
-        val cooldown = VerificationCooldown(Clock { Instant.ofEpochMilli(testScheduler.currentTime) })
-        val vm = AccountViewModel(account, backup, credentials, googleLink, cooldown)
+        val vm = newViewModel()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         runCurrent()
         return vm
@@ -63,6 +76,25 @@ class AccountViewModelTest {
     }
 
     @Test
+    fun theFirstFrameAlreadyKnowsWhatThisBuildOffers() = runTest {
+        // Before any collector runs: the page must not first draw without Google, or with the no-backup headline.
+        val vm = newViewModel()
+        assertThat(vm.uiState.value.googleAvailable).isTrue()
+        assertThat(vm.uiState.value.backupAvailable).isTrue()
+        assertThat(vm.uiState.value.account).isEqualTo(AccountState.SignedOut)
+    }
+
+    @Test
+    fun withNoScreenToShowItOnThePickerIsNotAsked() = runTest {
+        val vm = viewModel()
+        vm.host.detach(activity) // the page closed
+        vm.continueWithGoogle()
+        runCurrent()
+        assertThat(credentials.requests).isEmpty()
+        assertThat(vm.uiState.value.error).isEqualTo(AuthError.Cancelled) // prints nothing
+    }
+
+    @Test
     fun theSignedOutPageTalksAboutBackupOnlyInABuildWithBackup() = runTest {
         assertThat(viewModel().uiState.value.backupAvailable).isTrue()
         backup = FakeBackupController(isAvailable = false, account = account)
@@ -72,7 +104,7 @@ class AccountViewModelTest {
     @Test
     fun googleSignsInWithTheAccountPicked() = runTest {
         val vm = viewModel()
-        vm.continueWithGoogle(activity)
+        vm.continueWithGoogle()
         runCurrent()
         assertThat(credentials.requests).containsExactly(GooglePurpose.SIGN_IN)
         val signedIn = vm.uiState.value.account as AccountState.SignedIn
@@ -85,7 +117,7 @@ class AccountViewModelTest {
     fun aClosedPickerShowsNothingAndNeverRetries() = runTest {
         val vm = viewModel()
         credentials.nextGoogleResult = AuthResult.Failed(AuthError.Cancelled)
-        vm.continueWithGoogle(activity)
+        vm.continueWithGoogle()
         runCurrent()
         assertThat(credentials.requests).hasSize(1)
         assertThat(account.calls).isEmpty()
@@ -97,7 +129,7 @@ class AccountViewModelTest {
     fun offlineGoogleSignInStartsNothing() = runTest {
         val vm = viewModel()
         credentials.nextGoogleResult = AuthResult.Failed(AuthError.Offline)
-        vm.continueWithGoogle(activity)
+        vm.continueWithGoogle()
         runCurrent()
         assertThat(vm.uiState.value.error).isEqualTo(AuthError.Offline)
         assertThat(account.calls).isEmpty()
@@ -109,7 +141,7 @@ class AccountViewModelTest {
         credentials.googleEmail = "ada@work.example"
         val vm = viewModel()
         vm.connectWithPassword.test {
-            vm.continueWithGoogle(activity)
+            vm.continueWithGoogle()
             awaitItem()
         }
         assertThat(googleLink.pending.value?.email).isEqualTo("ada@work.example")
@@ -190,6 +222,32 @@ class AccountViewModelTest {
     }
 
     @Test
+    fun signOutFinishesEvenIfThePageClosesMidway() = runTest {
+        account.signInAs("ada@example.com")
+        val gated = GatedSignOut(backup)
+        val store = ViewModelStore()
+        val vm = ViewModelProvider.create(store, viewModelFactory { initializer { newViewModel(gated) } })[AccountViewModel::class]
+        vm.signOut(removeKey = true, removeRestoredScans = false)
+        runCurrent()
+        assertThat(backup.calls).isEmpty() // stopped between two steps
+        store.clear() // Back: the page and its view model are gone
+        gated.gate.complete(Unit)
+        runCurrent()
+        assertThat(backup.calls).containsExactly("signOut(removeKey=true, removeRestoredScans=false)")
+        assertThat(account.state.value).isEqualTo(AccountState.SignedOut)
+    }
+
+    /** Sign-out that waits at [gate] before it does anything, as a real one waits on the network between steps. */
+    private class GatedSignOut(private val fake: FakeBackupController) : BackupController by fake {
+        val gate = CompletableDeferred<Unit>()
+
+        override suspend fun signOut(removeKey: Boolean, removeRestoredScans: Boolean) {
+            gate.await()
+            fake.signOut(removeKey, removeRestoredScans)
+        }
+    }
+
+    @Test
     fun cancellingSignOutKeepsTheAccount() = runTest {
         account.signInAs("ada@example.com")
         val vm = viewModel()
@@ -205,8 +263,8 @@ class AccountViewModelTest {
     @Test
     fun oneCallAtATime() = runTest {
         val vm = viewModel()
-        vm.continueWithGoogle(activity)
-        vm.continueWithGoogle(activity) // a double tap before the first call ran
+        vm.continueWithGoogle()
+        vm.continueWithGoogle() // a double tap before the first call ran
         runCurrent()
         assertThat(credentials.requests).hasSize(1)
     }

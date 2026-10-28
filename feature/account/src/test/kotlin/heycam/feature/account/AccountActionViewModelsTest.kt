@@ -1,6 +1,10 @@
 package heycam.feature.account
 
 import android.content.Context
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.test.core.app.ApplicationProvider
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
@@ -10,11 +14,15 @@ import heycam.core.account.GooglePurpose
 import heycam.core.common.Clock
 import heycam.core.domain.account.AccountState
 import heycam.core.domain.account.SignInMethod
+import heycam.core.sync.BackupController
 import heycam.core.sync.BackupError
+import heycam.core.sync.BackupResult
 import heycam.core.testing.account.FakeAccountRepository
 import heycam.core.testing.account.FakePhoneCredentials
 import heycam.core.testing.sync.FakeBackupController
 import java.time.Instant
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -49,10 +57,15 @@ class AccountActionViewModelsTest {
         runCurrent()
     }
 
+    private fun TestScope.lasting() = LastingCalls(backgroundScope, EmptyCoroutineContext)
+
     private fun TestScope.verifyViewModel(): VerifyEmailViewModel {
         val cooldown = VerificationCooldown(Clock { Instant.ofEpochMilli(testScheduler.currentTime) })
-        return VerifyEmailViewModel(account, backup, cooldown).also { keepAlive(it.uiState) }
+        return VerifyEmailViewModel(account, backup, lasting(), cooldown).also { keepAlive(it.uiState) }
     }
+
+    private fun TestScope.reauthViewModel() =
+        ReauthViewModel(account, credentials).also { it.host.attach(activity) }.also { keepAlive(it.uiState) }
 
     @Test
     fun verifyShowsTheAddressAndGoesOnOnceTheLinkIsOpened() = runTest {
@@ -113,7 +126,7 @@ class AccountActionViewModelsTest {
     @Test
     fun reauthAsksAPasswordAccountForItsPassword() = runTest {
         account.signInAs("ada@example.com")
-        val vm = ReauthViewModel(account, credentials).also { keepAlive(it.uiState) }
+        val vm = reauthViewModel()
         assertThat(vm.uiState.value.email).isEqualTo("ada@example.com")
         assertThat(vm.uiState.value.usesPassword).isTrue()
         assertThat(vm.uiState.value.usesGoogle).isFalse()
@@ -133,18 +146,18 @@ class AccountActionViewModelsTest {
     @Test
     fun reauthWithGoogleNeedsTheSameAccount() = runTest {
         account.signInAs("ada@gmail.com", method = SignInMethod.GOOGLE)
-        val vm = ReauthViewModel(account, credentials).also { keepAlive(it.uiState) }
+        val vm = reauthViewModel()
         assertThat(vm.uiState.value.usesGoogle).isTrue()
         assertThat(vm.uiState.value.usesPassword).isFalse()
 
         credentials.googleEmail = "someone.else@gmail.com"
-        vm.continueWithGoogle(activity)
+        vm.continueWithGoogle()
         runCurrent()
         assertThat(vm.uiState.value.error).isEqualTo(AuthError.WrongAccount("ada@gmail.com"))
 
         credentials.googleEmail = "Ada@Gmail.com"
         vm.done.test {
-            vm.continueWithGoogle(activity)
+            vm.continueWithGoogle()
             awaitItem()
         }
         assertThat(credentials.requests).containsExactly(GooglePurpose.REAUTH, GooglePurpose.REAUTH)
@@ -153,10 +166,10 @@ class AccountActionViewModelsTest {
     @Test
     fun aClosedPickerStartsNothing() = runTest {
         account.signInAs("ada@gmail.com", method = SignInMethod.GOOGLE)
-        val vm = ReauthViewModel(account, credentials).also { keepAlive(it.uiState) }
+        val vm = reauthViewModel()
         credentials.nextGoogleResult = AuthResult.Failed(AuthError.Cancelled)
         vm.done.test {
-            vm.continueWithGoogle(activity)
+            vm.continueWithGoogle()
             runCurrent()
             expectNoEvents()
         }
@@ -167,7 +180,7 @@ class AccountActionViewModelsTest {
     @Test
     fun reauthOfflineAndThrottledSaySo() = runTest {
         account.signInAs("ada@example.com")
-        val vm = ReauthViewModel(account, credentials).also { keepAlive(it.uiState) }
+        val vm = reauthViewModel()
         account.online = false
         vm.setPassword("correct horse")
         vm.continueWithPassword()
@@ -181,7 +194,7 @@ class AccountActionViewModelsTest {
         assertThat(vm.uiState.value.error).isEqualTo(AuthError.TooManyRequests)
     }
 
-    private fun TestScope.deleteViewModel() = DeleteAccountViewModel(account, backup).also { keepAlive(it.uiState) }
+    private fun TestScope.deleteViewModel() = DeleteAccountViewModel(account, backup, lasting()).also { keepAlive(it.uiState) }
 
     @Test
     fun deleteAccountDeletesItThroughBackup() = runTest {
@@ -207,6 +220,68 @@ class AccountActionViewModelsTest {
             vm.delete()
             assertThat(awaitItem()).isEqualTo(DeleteAccountEvent.DELETED)
         }
+    }
+
+    @Test
+    fun deletionFinishesEvenIfTheScreenClosesMidway() = runTest {
+        account.signInAs("ada@example.com")
+        val gated = GatedDelete(backup)
+        val store = ViewModelStore()
+        val factory = viewModelFactory { initializer { DeleteAccountViewModel(account, gated, lasting()) } }
+        val vm = ViewModelProvider.create(store, factory)[DeleteAccountViewModel::class]
+        vm.delete()
+        runCurrent()
+        assertThat(backup.calls).isEmpty() // stopped between two steps
+        store.clear() // Back: the screen and its view model are gone
+        gated.gate.complete(Unit)
+        runCurrent()
+        // The account and then this phone's keys went, as if the screen had stayed.
+        assertThat(backup.calls).containsExactly("deleteAccount")
+        assertThat(account.state.value).isEqualTo(AccountState.SignedOut)
+    }
+
+    @Test
+    fun aDifferentEmailSignsOutEvenIfTheScreenClosesMidway() = runTest {
+        account.signInAs("ada@example.com", verified = false)
+        val gated = GatedDelete(backup)
+        val store = ViewModelStore()
+        val cooldown = VerificationCooldown(Clock { Instant.ofEpochMilli(testScheduler.currentTime) })
+        val factory = viewModelFactory { initializer { VerifyEmailViewModel(account, gated, lasting(), cooldown) } }
+        val vm = ViewModelProvider.create(store, factory)[VerifyEmailViewModel::class]
+        vm.useDifferentEmail()
+        runCurrent()
+        store.clear()
+        gated.gate.complete(Unit)
+        runCurrent()
+        assertThat(backup.calls).containsExactly("signOut(removeKey=false, removeRestoredScans=false)")
+        assertThat(account.state.value).isEqualTo(AccountState.SignedOut)
+    }
+
+    /** Deletion and sign-out that wait at [gate] first, as the real ones wait on the network between their steps. */
+    private class GatedDelete(private val fake: FakeBackupController) : BackupController by fake {
+        val gate = CompletableDeferred<Unit>()
+
+        override suspend fun deleteAccount(): BackupResult {
+            gate.await()
+            return fake.deleteAccount()
+        }
+
+        override suspend fun signOut(removeKey: Boolean, removeRestoredScans: Boolean) {
+            gate.await()
+            fake.signOut(removeKey, removeRestoredScans)
+        }
+    }
+
+    @Test
+    fun reauthWithoutGoogleOnThisPhoneStartsNothing() = runTest {
+        account.signInAs("ada@gmail.com", method = SignInMethod.GOOGLE)
+        credentials.googleAvailable = false
+        val vm = reauthViewModel()
+        assertThat(vm.uiState.value.usesGoogle).isTrue()
+        vm.continueWithGoogle()
+        runCurrent()
+        assertThat(vm.uiState.value.error).isEqualTo(AuthError.GoogleUnavailable) // the sheet: "Couldn't sign in. Try again."
+        assertThat(account.calls).doesNotContain("reauthenticateWithGoogle")
     }
 
     @Test

@@ -146,6 +146,39 @@ class AccountFlowTest {
     }
 
     @Test
+    fun anAddressThatSignedUpWithGoogleGetsGoogleOnCreate() {
+        account.addGoogleAccount("ada@gmail.com")
+        credentials.googleEmail = "ada@gmail.com"
+        show()
+        button("Create account").performClick()
+        field("Email").performTextInput("ada@gmail.com")
+        field("Password").performTextInput("correct horse battery")
+        button("Create account").performClick()
+        rule.onNodeWithText("This email has an account. Sign in instead.").assertExists()
+        button("Continue with Google").performClick()
+
+        heading("Account").assertExists()
+        rule.onNodeWithText("Signed in as").assertExists()
+        rule.onNodeWithText("ada@gmail.com").assertExists()
+        assertThat(credentials.passwordsSaved).isEqualTo(0)
+    }
+
+    @Test
+    fun aWrongPasswordForAGoogleAccountOffersGoogle() {
+        account.addGoogleAccount("ada@gmail.com")
+        credentials.googleEmail = "ada@gmail.com"
+        show()
+        button("Sign in with email").performClick()
+        field("Email").performTextInput("ada@gmail.com")
+        field("Password").performTextInput("correct horse battery")
+        button("Sign in").performClick()
+        button("Continue with Google").performScrollTo().performClick()
+
+        rule.onNodeWithText("Signed in as").assertExists()
+        assertThat((account.state.value as AccountState.SignedIn).account.methods).containsExactly(SignInMethod.GOOGLE)
+    }
+
+    @Test
     fun deletionWaitsForConfirmItsYou() {
         account.signInAs("ada@example.com") // password "correct horse"
         show()

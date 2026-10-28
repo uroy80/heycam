@@ -1,6 +1,5 @@
 package heycam.feature.account
 
-import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -31,6 +30,11 @@ data class EmailFormState(
     val password: String = "",
     val busy: Boolean = false,
     val error: AuthError? = null,
+    /**
+     * "Continue with Google" is offered beside the form: the address turned out to have an account the password does
+     * not open, which may be a Google account (design §4.4). Stays once shown.
+     */
+    val offerGoogle: Boolean = false,
 )
 
 /** The shared half of the email forms: the fields, one call at a time, and the line for its failure. */
@@ -49,6 +53,9 @@ abstract class EmailFormViewModel(private val saved: SavedStateHandle) : ViewMod
     protected val email: String get() = _state.value.email.trim()
 
     protected val password: String get() = _state.value.password
+
+    /** Shows "Continue with Google" beside the form from now on. */
+    protected fun offerGoogle() = _state.update { it.copy(offerGoogle = true) }
 
     /** Runs [block] unless a call is already running; its result is the error to show, or null. */
     protected fun submit(block: suspend () -> AuthError?) {
@@ -70,20 +77,32 @@ abstract class EmailFormViewModel(private val saved: SavedStateHandle) : ViewMod
 }
 
 /**
+ * A finished sign-in. [verified] goes on to the account page, otherwise to the verify screen. [withPassword]: the
+ * phone's password manager may offer to save what was typed. [googleNotConnected]: Google waited to be connected to
+ * this account and could not be (design §4.4); the account page says so once.
+ */
+data class SignInDone(val verified: Boolean, val withPassword: Boolean = true, val googleNotConnected: Boolean = false)
+
+/**
  * SignInRoute (design §4.2). An unverified account signs in too, and goes on to the verify screen. Opened by Google
  * for an address with a password account ([GoogleLink], design §4.4), it signs in with that address's password and
- * then connects Google; a failed connect leaves the user signed in with the password, as before.
+ * then connects Google; a failed connect leaves the user signed in with the password, and [SignInDone] says so. A
+ * wrong password offers "Continue with Google" too, for an address that signed up with Google (design §4.4).
  */
 @HiltViewModel
 class SignInViewModel @Inject constructor(
     saved: SavedStateHandle,
     private val account: AccountRepository,
     private val googleLink: GoogleLink,
+    private val google: GoogleSignIn,
 ) : EmailFormViewModel(saved) {
-    private val _signedIn = Channel<Boolean>(Channel.BUFFERED)
+    private val _signedIn = Channel<SignInDone>(Channel.BUFFERED)
 
-    /** Each sign-in, with whether the email is verified. */
-    val signedIn: Flow<Boolean> = _signedIn.receiveAsFlow()
+    /** Each finished sign-in. */
+    val signedIn: Flow<SignInDone> = _signedIn.receiveAsFlow()
+
+    /** The screen's Activity, for Google's account picker. */
+    val host = PromptHost()
 
     /** The address Google waits to be connected to, or null for a plain sign-in. */
     val connecting: StateFlow<String?> = googleLink.pending
@@ -100,17 +119,35 @@ class SignInViewModel @Inject constructor(
             when (val result = account.signIn(email, password)) {
                 is AuthResult.Done -> {
                     var signedIn = result.value
+                    var googleNotConnected = false
                     val link = googleLink.pending.value
                     if (link != null && link.email.equals(email, ignoreCase = true)) {
                         googleLink.clear()
-                        val linked = account.linkGoogle(link.token)
-                        if (linked is AuthResult.Done) signedIn = linked.value
+                        when (val linked = account.linkGoogle(link.token)) {
+                            is AuthResult.Done -> signedIn = linked.value
+                            is AuthResult.Failed -> googleNotConnected = true
+                        }
                     }
-                    _signedIn.send(signedIn.emailVerified)
+                    _signedIn.send(SignInDone(verified = signedIn.emailVerified, googleNotConnected = googleNotConnected))
                     null
                 }
-                is AuthResult.Failed -> result.error
+                is AuthResult.Failed -> result.error.also { if (it == AuthError.WrongCredentials && google.isAvailable) offerGoogle() }
             }
+        }
+    }
+
+    /** "Continue with Google" beside a wrong password. A password account for Google's address fills it in here. */
+    fun continueWithGoogle() = submit {
+        when (val outcome = google.signIn(host)) {
+            GoogleSignIn.Outcome.SignedIn -> {
+                _signedIn.send(SignInDone(verified = true, withPassword = false))
+                null
+            }
+            is GoogleSignIn.Outcome.NeedsPassword -> {
+                setEmail(outcome.email)
+                null
+            }
+            is GoogleSignIn.Outcome.Failed -> outcome.error
         }
     }
 
@@ -120,10 +157,23 @@ class SignInViewModel @Inject constructor(
     }
 }
 
+/** What the create screen does next. */
+enum class CreateAccountEvent {
+    /** The account exists, unverified, and its link is out: the verify screen. */
+    CREATED,
+
+    /** "Continue with Google" signed in instead: the account page. */
+    SIGNED_IN_WITH_GOOGLE,
+
+    /** Google's address has a password account: the sign-in screen connects Google after the password. */
+    CONNECT_WITH_PASSWORD,
+}
+
 /**
  * CreateAccountRoute (design §4.2): 10 or more characters, mirrored from the server's rule. A new account is signed
  * in and unverified, and its verification email is out, so "Send again" waits. The phone's password manager is then
- * offered the new password; whether it is saved does not matter.
+ * offered the new password on the Activity showing the screen at that moment; whether it is saved does not matter.
+ * An address that already has an account offers "Continue with Google" too, for one that signed up with Google.
  */
 @HiltViewModel
 class CreateAccountViewModel @Inject constructor(
@@ -131,12 +181,15 @@ class CreateAccountViewModel @Inject constructor(
     private val account: AccountRepository,
     private val credentials: PhoneCredentials,
     private val cooldown: VerificationCooldown,
+    private val google: GoogleSignIn,
 ) : EmailFormViewModel(saved) {
-    private val _created = Channel<Unit>(Channel.BUFFERED)
-    val created: Flow<Unit> = _created.receiveAsFlow()
+    private val _events = Channel<CreateAccountEvent>(Channel.BUFFERED)
+    val events: Flow<CreateAccountEvent> = _events.receiveAsFlow()
 
-    /** [activity] hosts the password manager's save prompt; without one there is no prompt. */
-    fun create(activity: Context?) {
+    /** The screen's Activity, for the password manager's save prompt and Google's account picker. */
+    val host = PromptHost()
+
+    fun create() {
         if (!canCreate(state.value)) return
         val email = email
         val password = password
@@ -144,12 +197,27 @@ class CreateAccountViewModel @Inject constructor(
             when (val result = account.createAccount(email, password)) {
                 is AuthResult.Done -> {
                     cooldown.sent(result.value.uid)
-                    if (activity != null) credentials.savePassword(activity, email, password)
-                    _created.send(Unit)
+                    // Read now, after the network call: the Activity on screen, never one kept across it.
+                    host.current?.let { activity -> credentials.savePassword(activity, email, password) }
+                    _events.send(CreateAccountEvent.CREATED)
                     null
                 }
-                is AuthResult.Failed -> result.error
+                is AuthResult.Failed -> result.error.also { if (it == AuthError.EmailInUse && google.isAvailable) offerGoogle() }
             }
+        }
+    }
+
+    fun continueWithGoogle() = submit {
+        when (val outcome = google.signIn(host)) {
+            GoogleSignIn.Outcome.SignedIn -> {
+                _events.send(CreateAccountEvent.SIGNED_IN_WITH_GOOGLE)
+                null
+            }
+            is GoogleSignIn.Outcome.NeedsPassword -> {
+                _events.send(CreateAccountEvent.CONNECT_WITH_PASSWORD)
+                null
+            }
+            is GoogleSignIn.Outcome.Failed -> outcome.error
         }
     }
 

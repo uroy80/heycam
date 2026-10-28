@@ -1,26 +1,29 @@
 package heycam.feature.account
 
-import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -45,7 +48,7 @@ import heycam.core.designsystem.TextButton
 @Composable
 internal fun ReauthRouteSheet(reason: ReauthReason, navigator: AccountNavigator, viewModel: ReauthViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val activity = LocalActivity.current
+    AttachPromptHost(viewModel.host)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(viewModel, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -56,12 +59,16 @@ internal fun ReauthRouteSheet(reason: ReauthReason, navigator: AccountNavigator,
         state = state,
         onPassword = viewModel::setPassword,
         onContinue = viewModel::continueWithPassword,
-        onGoogle = { activity?.let(viewModel::continueWithGoogle) },
+        onGoogle = viewModel::continueWithGoogle,
         onCancel = navigator::back,
     )
 }
 
-/** The account's address in mono, then its password or "Continue with Google", then Cancel. */
+/**
+ * The account's address in mono, then its password or "Continue with Google", then Cancel. The sheet is as tall as
+ * it needs, up to the status bar, which stays under the dim; past that (large text, landscape, the keyboard) its
+ * content scrolls under a top rule that stays put, so Continue and Cancel can always be reached.
+ */
 @Composable
 internal fun ReauthSheet(
     state: ReauthUiState,
@@ -69,9 +76,15 @@ internal fun ReauthSheet(
     onContinue: () -> Unit,
     onGoogle: () -> Unit,
     onCancel: () -> Unit,
-    windowInsets: WindowInsets = WindowInsets.ime.union(WindowInsets.navigationBars),
+    windowInsets: WindowInsets = WindowInsets.safeDrawing,
 ) {
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+    val c = Heycam.colors
+    Column(
+        Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(windowInsets.only(WindowInsetsSides.Top)),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         // The dimmed screen above the sheet: a tap there is Cancel. No semantics; Back and Cancel do the same.
         Spacer(
             Modifier
@@ -79,13 +92,20 @@ internal fun ReauthSheet(
                 .fillMaxWidth()
                 .pointerInput(onCancel) { detectTapGestures { onCancel() } },
         )
-        // Paper runs on under the navigation bar and the keyboard; the sheet's content stays above them.
+        // Measured before the gap above it, so it takes the height it needs. Paper runs on under the navigation bar
+        // and the keyboard; the content scrolls above them.
         SheetFrame(
             title = stringResource(R.string.account_reauth_title),
             modifier = Modifier
                 .widthIn(max = HeycamSize.maxContentWidth)
-                .background(Heycam.colors.paper)
-                .windowInsetsPadding(windowInsets),
+                .background(c.paper)
+                .drawWithContent {
+                    drawContent()
+                    val rule = HeycamSize.ruleThick.toPx()
+                    drawLine(c.ink, Offset(0f, rule / 2), Offset(size.width, rule / 2), rule)
+                }
+                .windowInsetsPadding(windowInsets.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                .verticalScroll(rememberScrollState()),
         ) {
             AddressText(state.email)
             Spacer(Modifier.height(16.dp))
@@ -120,14 +140,15 @@ internal fun ReauthSheet(
 }
 
 /**
- * Re-authentication's lines (design §4.6): the wrong Google account, offline, too many tries, or "Sign-in isn't
- * available. Try again." for anything else. Cancelling Google's picker shows nothing.
+ * Re-authentication's lines (design §4.6): the wrong Google account, offline, too many tries, or "Couldn't sign in.
+ * Try again." for anything else. That includes Google being unavailable: "Use email" would be wrong advice to an
+ * account that has only Google. Cancelling Google's picker shows nothing.
  */
 @Composable
 private fun reauthErrorText(error: AuthError): String? = when (error) {
     AuthError.Cancelled -> null
     is AuthError.WrongAccount, AuthError.Offline, AuthError.TooManyRequests, AuthError.AccountDisabled,
-    AuthError.AccountGone, AuthError.SignInAgain, AuthError.NoGoogleAccount, AuthError.GoogleUnavailable,
+    AuthError.AccountGone, AuthError.SignInAgain, AuthError.NoGoogleAccount,
     -> authErrorText(error)
-    else -> authErrorText(AuthError.Failed)
+    else -> stringResource(R.string.account_error_sign_in_failed)
 }

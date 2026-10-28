@@ -1,14 +1,10 @@
 package heycam.feature.account
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import heycam.core.account.AccountRepository
 import heycam.core.account.AuthError
-import heycam.core.account.AuthResult
-import heycam.core.account.GooglePurpose
-import heycam.core.account.PhoneCredentials
 import heycam.core.domain.account.AccountState
 import heycam.core.sync.BackupController
 import javax.inject.Inject
@@ -47,21 +43,25 @@ data class SignOutPrompt(val unsyncedChanges: Int)
 
 /**
  * AccountRoute (design §4.1, §4.4–§4.6): signed out, "Continue with Google"; signed in but unverified, "Send again"
- * and "I've verified"; signed in, sign-out. Google for an address that has a password account hands its token to
- * [GoogleLink] and opens the sign-in screen ([connectWithPassword]), which connects Google after the password.
- * Sign-out goes through [BackupController], which stops backup first and then signs out of the account.
+ * and "I've verified"; signed in, sign-out. Google for an address that has a password account opens the sign-in
+ * screen ([connectWithPassword]), which connects Google after the password ([GoogleSignIn]). Sign-out goes through
+ * [BackupController], which stops backup first and then signs out of the account, and runs to its end even if the
+ * page closes meanwhile ([LastingCalls]).
  */
 @HiltViewModel
 class AccountViewModel @Inject constructor(
     private val account: AccountRepository,
     private val backup: BackupController,
-    private val credentials: PhoneCredentials,
-    private val googleLink: GoogleLink,
+    private val google: GoogleSignIn,
+    private val lasting: LastingCalls,
     cooldown: VerificationCooldown,
 ) : ViewModel() {
     private val verification = EmailVerification(account, cooldown)
     private val local = MutableStateFlow(AccountUiState())
     private val _connectWithPassword = Channel<Unit>(Channel.BUFFERED)
+
+    /** The screen's Activity, for Google's account picker. */
+    val host = PromptHost()
 
     /** Google found a password account for its address: the sign-in screen takes over (design §4.4). */
     val connectWithPassword: Flow<Unit> = _connectWithPassword.receiveAsFlow()
@@ -72,31 +72,26 @@ class AccountViewModel @Inject constructor(
     val uiState: StateFlow<AccountUiState> = combine(account.state, local, resendIn) { state, ui, seconds ->
         ui.copy(
             account = state,
-            googleAvailable = credentials.isGoogleAvailable(),
+            googleAvailable = google.isAvailable,
             backupAvailable = backup.isAvailable,
             resendIn = seconds,
             // A dialog or line from before a sign-out or sign-in is stale.
             signOut = ui.signOut.takeIf { state is AccountState.SignedIn },
             notVerifiedYet = ui.notVerifiedYet && state is AccountState.SignedIn,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), AccountUiState(account = account.state.value))
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+        // The first frame already knows what this build offers, so the page does not change under the user.
+        AccountUiState(account = account.state.value, googleAvailable = google.isAvailable, backupAvailable = backup.isAvailable),
+    )
 
-    /** "Continue with Google" (design §4.1). [activity] hosts Google's account picker. */
-    fun continueWithGoogle(activity: Context) = work {
-        when (val token = credentials.googleIdToken(activity, GooglePurpose.SIGN_IN)) {
-            is AuthResult.Failed -> fail(token.error)
-            is AuthResult.Done -> when (val result = account.signInWithGoogle(token.value)) {
-                is AuthResult.Done -> Unit
-                is AuthResult.Failed -> {
-                    val error = result.error
-                    if (error is AuthError.LinkWithPassword) {
-                        googleLink.hold(error.email ?: token.value.email, token.value)
-                        _connectWithPassword.send(Unit)
-                    } else {
-                        fail(error)
-                    }
-                }
-            }
+    /** "Continue with Google" (design §4.1). */
+    fun continueWithGoogle() = work {
+        when (val outcome = google.signIn(host)) {
+            GoogleSignIn.Outcome.SignedIn -> Unit
+            is GoogleSignIn.Outcome.NeedsPassword -> _connectWithPassword.send(Unit)
+            is GoogleSignIn.Outcome.Failed -> fail(outcome.error)
         }
     }
 
@@ -128,7 +123,7 @@ class AccountViewModel @Inject constructor(
         local.update { it.copy(signOut = null) }
         work {
             val available = backup.isAvailable
-            backup.signOut(removeKey = removeKey && available, removeRestoredScans = removeRestoredScans && available)
+            lasting.run { backup.signOut(removeKey = removeKey && available, removeRestoredScans = removeRestoredScans && available) }
         }
     }
 
