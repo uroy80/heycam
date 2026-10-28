@@ -3,6 +3,40 @@ heycam contract changes (PLAN §4)
 Additive changes need the lead's approval; breaking changes also need an entry here. Newest first.
 Format: date · owner · kind · change · why · status.
 
+2026-10-29 · M1 · additive · account-sync contracts for the sign-in and backup teams (design §3.6, §4, §5.11, §6, §8):
+  - :core:domain `account.AccountSummary` (isAvailable, state: StateFlow<AccountState>; AccountState Loading |
+    SignedOut | SignedIn(Account); Account(uid, email, emailVerified, methods)) and `backup.BackupStatus`
+    (isAvailable, state: StateFlow<BackupState>, one BackupState per §5.11 row; BackupState.isOn). Settings and
+    Library read these without a :core:account or :core:sync edge.
+  - :core:domain `NetworkMonitor.isOnline(): Boolean` (default true, so the lambda fakes compile unchanged);
+    ConnectivityNetworkMonitor answers from the active network (INTERNET and VALIDATED).
+  - :core:account `AccountRepository : AccountSummary` (Google by ID token, email create / sign-in / verify / reload /
+    reset, linkGoogle, both re-authentications, signOut, deleteAccount; AuthResult Done | Failed(AuthError)),
+    `EntitlementRepository.read(): Entitlement?`, `PhoneCredentials` (Credential Manager: googleIdToken(activity,
+    purpose), savePassword, clear, isGoogleAvailable) and `AuthErrorMapper` over Firebase error-code strings.
+  - :core:sync `BackupController : BackupStatus` with its result types, `SyncBootstrap`, `HeycamWorkerFactory`,
+    `SyncScheduler` (cancelAll only until the engine) and the unique work names in `SyncWork`.
+  - :feature:account routes (AccountRoute, SignInRoute, CreateAccountRoute, VerifyEmailRoute, ResetPasswordRoute,
+    ReauthRoute(reason), BackupDisclosureRoute, RecoveryKeyRoute, EnterRecoveryKeyRoute, DevicesRoute,
+    DeleteAccountRoute, BackupDiagnosticsRoute), `NavGraphBuilder.accountGraph(navController)`,
+    `NavController.navigateToAccount()` and `AccountNavigator`, through which the screens move.
+  - Bindings until wave 3: UnavailableAccountRepository (signed out; isAvailable = BuildConfig.ACCOUNTS_ENABLED),
+    UnavailableEntitlementRepository, UnavailableBackupController (isAvailable false; cancels backup work at start).
+  Why: wave 2 (M1). Two teams build the screens and the engine behind these without touching the graph.
+  Status: awaiting lead approval.
+
+2026-10-29 · M1 · breaking · :feature:settings `settingsGraph(navController, onOpenTrash, onOpenAccount)`: the new
+  callback opens the Account screens from the Settings Account section, which shows only where
+  AccountSummary.isAvailable (heycam.accountsEnabled). HeycamNavHost passes navigateToAccount() and adds accountGraph.
+  Why: design §3.6 navigation.
+  Status: awaiting lead approval.
+
+2026-10-29 · M1 · additive · :core:designsystem `LinkRow(label, onClick, modifier, value, external, enabled, opensIn)`
+  and `StackedRow(label, modifier, content)` are public in Rows.kt; :feature:settings uses them instead of its own
+  internal copies (same drawing, so its goldens are unchanged).
+  Why: design §3.1; the account screens use them and features may not depend on each other.
+  Status: awaiting lead approval.
+
 2026-10-28 · M5 · behaviour · :core:data sync store corrections to the account-sync design (§5.3, §5.4):
   - SyncStore.apply keeps a received tombstone as a pushed sync_tombstone row (the design deleted it), so a page
     order or a folder move that arrives a pull after a delete never waits for what is gone, and no order this

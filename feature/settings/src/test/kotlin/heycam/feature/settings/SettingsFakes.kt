@@ -8,6 +8,10 @@ import heycam.core.data.SettingsRepository
 import heycam.core.data.StorageUsage
 import heycam.core.data.SweepReport
 import heycam.core.domain.TextModels
+import heycam.core.domain.account.AccountState
+import heycam.core.domain.account.AccountSummary
+import heycam.core.domain.backup.BackupState
+import heycam.core.domain.backup.BackupStatus
 import heycam.core.model.Document
 import heycam.core.model.DocumentId
 import heycam.core.model.DocumentSummary
@@ -29,6 +33,7 @@ import java.time.Instant
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.update
 
@@ -157,4 +162,13 @@ class RecordingLog : HeycamLog {
     override fun e(tag: String, message: String, error: Throwable?) {
         lines += "E/$tag $message"
     }
+}
+
+/** The account as Settings reads it; [isAvailable] false is a build without sign-in. */
+class FakeAccountSummary(override val isAvailable: Boolean = false, initial: AccountState = AccountState.SignedOut) : AccountSummary {
+    override val state = MutableStateFlow(initial)
+}
+
+class FakeBackupStatus(override val isAvailable: Boolean = false, initial: BackupState = BackupState.Off) : BackupStatus {
+    override val state = MutableStateFlow(initial)
 }

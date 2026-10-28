@@ -2,7 +2,7 @@
 #   workflows    actionlint, zizmor and shellcheck over .github/ and scripts/, plus the tests of the versionCode,
 #                device-test count and upload-key signing scripts
 #   build        Android lint, unit tests (JVM, Robolectric, Compose) and build-logic's own tests, module / import /
-#                permission rules, the minified release APK and bundle, the 16 KB page-size checks, and gate G2 over
+#                permission rules, no banned SDK in the release classpath, the minified release APK and bundle, the 16 KB page-size checks, and gate G2 over
 #                the generated PDFs (qpdf --check, pdftotext)
 #   screenshots  every module's Roborazzi goldens (design system and the six feature modules), compared on macOS
 #                arm64 because they were recorded there (Robolectric's native graphics anti-alias differently on Linux
@@ -109,7 +109,7 @@ jobs:
         run: >-
           ./gradlew --no-daemon
           lint testDebugUnitTest :build-logic:convention:test
-          checkModuleGraph checkImports :app:checkPermissions
+          checkModuleGraph checkImports :app:checkPermissions :app:checkReleaseDependencies
           :app:assembleRelease :app:bundleRelease
           :core:pdf:testDebugUnitTest --rerun
 

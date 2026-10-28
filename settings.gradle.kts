@@ -30,8 +30,8 @@ rootProject.name = "heycam"
 include(
     ":app",
     ":core:model", ":core:common", ":core:designsystem", ":core:data", ":core:imaging", ":core:ocr", ":core:scanner",
-    ":core:pdf", ":core:export", ":core:domain", ":core:security", ":core:crypto",
+    ":core:pdf", ":core:export", ":core:domain", ":core:security", ":core:crypto", ":core:account", ":core:sync",
     ":feature:library", ":feature:scan", ":feature:document", ":feature:export",
-    ":feature:tools", ":feature:settings",
+    ":feature:tools", ":feature:settings", ":feature:account",
     ":core:testing", // fakes, sample pages and test rules; test configurations only
 )

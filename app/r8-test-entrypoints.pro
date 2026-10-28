@@ -136,6 +136,222 @@
     java.util.List getComponents();
 }
 
+# Account-sync (design §3.6, §3.7). CryptoOnR8Test drives TinkKeyVault on the real Keystore; FakeAccountModule and
+# FakeSyncModule (:core:testing) replace the account and backup bindings in every Hilt device test, so their fakes
+# call the account, backup and crypto types.
+-keep,allowobfuscation class heycam.core.account.AccountRepository {
+    <methods>;
+    java.lang.Object deleteAccount(kotlin.coroutines.Continuation);
+    java.lang.Object signOut(kotlin.coroutines.Continuation);
+}
+-keep class heycam.core.account.AuthError
+-keep,allowobfuscation class heycam.core.account.AuthError
+-keep,allowobfuscation class heycam.core.account.AuthError$AccountGone {
+    heycam.core.account.AuthError$AccountGone INSTANCE;
+}
+-keep,allowobfuscation class heycam.core.account.AuthError$EmailInUse {
+    heycam.core.account.AuthError$EmailInUse INSTANCE;
+}
+-keep,allowobfuscation class heycam.core.account.AuthError$GoogleUnavailable {
+    heycam.core.account.AuthError$GoogleUnavailable INSTANCE;
+}
+-keep,allowobfuscation class heycam.core.account.AuthError$InvalidEmail {
+    heycam.core.account.AuthError$InvalidEmail INSTANCE;
+}
+-keep,allowobfuscation class heycam.core.account.AuthError$LinkWithPassword {
+    void <init>(java.lang.String);
+}
+-keep,allowobfuscation class heycam.core.account.AuthError$Offline {
+    heycam.core.account.AuthError$Offline INSTANCE;
+}
+-keep,allowobfuscation class heycam.core.account.AuthError$SignInAgain {
+    heycam.core.account.AuthError$SignInAgain INSTANCE;
+}
+-keep,allowobfuscation class heycam.core.account.AuthError$WeakPassword {
+    heycam.core.account.AuthError$WeakPassword INSTANCE;
+}
+-keep,allowobfuscation class heycam.core.account.AuthError$WrongAccount {
+    void <init>(java.lang.String);
+}
+-keep,allowobfuscation class heycam.core.account.AuthError$WrongCredentials {
+    heycam.core.account.AuthError$WrongCredentials INSTANCE;
+}
+-keep,allowobfuscation class heycam.core.account.AuthResult
+-keep,allowobfuscation class heycam.core.account.AuthResult$Done {
+    void <init>(java.lang.Object);
+}
+-keep,allowobfuscation class heycam.core.account.AuthResult$Failed {
+    heycam.core.account.AuthError getError();
+    void <init>(heycam.core.account.AuthError);
+}
+-keep class heycam.core.account.Entitlement
+-keep,allowobfuscation class heycam.core.account.Entitlement {
+    heycam.core.account.Entitlement$Companion Companion;
+}
+-keep,allowobfuscation class heycam.core.account.Entitlement$Companion {
+    heycam.core.account.Entitlement getFREE();
+}
+-keep,allowobfuscation class heycam.core.account.EntitlementRepository {
+    <methods>;
+}
+-keep,allowobfuscation class heycam.core.account.GoogleIdToken {
+    java.lang.String getEmail();
+    void <init>(java.lang.String,java.lang.String);
+}
+-keep,allowobfuscation class heycam.core.account.PhoneCredentials
+-keep,allowobfuscation class heycam.core.common.Clock {
+    <methods>;
+    java.time.Instant now();
+}
+-keep class heycam.core.crypto.BackupKeys
+-keep,allowobfuscation class heycam.core.crypto.BackupKeys {
+    byte[] openRecord(java.lang.String,byte[]);
+    byte[] openTombstone(java.lang.String,byte[]);
+    byte[] sealDeviceLabel(java.lang.String,heycam.core.crypto.DeviceLabel);
+    byte[] sealRecord(java.lang.String,byte[]);
+    byte[] sealTombstone(java.lang.String,byte[]);
+    heycam.core.crypto.DeviceLabel openDeviceLabel(java.lang.String,byte[]);
+    long decryptBlob(java.lang.String,java.io.InputStream,java.io.OutputStream);
+    long encryptBlob(java.lang.String,java.io.InputStream,java.io.OutputStream);
+}
+-keep class heycam.core.crypto.DeviceLabel
+-keep,allowobfuscation class heycam.core.crypto.DeviceLabel {
+    void <init>(java.lang.String,java.lang.String);
+}
+-keep,allowobfuscation class heycam.core.crypto.KeyCheck$Current {
+    heycam.core.crypto.KeyCheck$Current INSTANCE;
+}
+-keep,allowobfuscation class heycam.core.crypto.KeyCheck$Rotated {
+    void <init>(int);
+}
+-keep,allowobfuscation class heycam.core.crypto.KeyRotation {
+    heycam.core.crypto.ServerKeys getServerKeys();
+}
+-keep,allowobfuscation class heycam.core.crypto.NewBackup {
+    heycam.core.crypto.RecoveryKey getRecoveryKey();
+    heycam.core.crypto.ServerKeys getServerKeys();
+    java.lang.String getBackupId();
+}
+-keep class heycam.core.crypto.ParsedRecoveryKey
+-keep,allowobfuscation class heycam.core.crypto.ParsedRecoveryKey$Valid {
+    heycam.core.crypto.RecoveryKey getKey();
+}
+-keep class heycam.core.crypto.RecoveryKey
+-keep,allowobfuscation class heycam.core.crypto.RecoveryKey {
+    heycam.core.crypto.RecoveryKey$Companion Companion;
+    java.lang.String formatted();
+}
+-keep,allowobfuscation class heycam.core.crypto.RecoveryKey$Companion {
+    heycam.core.crypto.ParsedRecoveryKey parse(java.lang.String);
+}
+-keep,allowobfuscation class heycam.core.crypto.Restore$Opened
+-keep class heycam.core.crypto.ServerKeys
+-keep,allowobfuscation class heycam.core.crypto.TinkKeyVault {
+    java.lang.Object adoptEpoch(java.lang.String,java.lang.String,int,kotlin.coroutines.Continuation);
+    java.lang.Object check(java.lang.String,heycam.core.crypto.ServerKeys,kotlin.coroutines.Continuation);
+    java.lang.Object createBackup(java.lang.String,kotlin.coroutines.Continuation);
+    java.lang.Object forget(java.lang.String,kotlin.coroutines.Continuation);
+    java.lang.Object restore(java.lang.String,heycam.core.crypto.RecoveryKey,heycam.core.crypto.ServerKeys,kotlin.coroutines.Continuation);
+    java.lang.Object rotate(java.lang.String,heycam.core.crypto.ServerKeys,kotlin.coroutines.Continuation);
+    java.lang.Object unlock(java.lang.String,java.lang.String,kotlin.coroutines.Continuation);
+    void <init>(java.io.File,heycam.core.crypto.LocalKeyWrap,kotlinx.coroutines.CoroutineDispatcher,heycam.core.common.HeycamLog,java.security.SecureRandom,int,kotlin.jvm.internal.DefaultConstructorMarker);
+}
+-keep,allowobfuscation class heycam.core.crypto.Unlock$Unlocked {
+    heycam.core.crypto.BackupKeys getKeys();
+}
+-keep class heycam.core.domain.account.Account
+-keep,allowobfuscation class heycam.core.domain.account.Account {
+    java.lang.String getEmail();
+    void <init>(java.lang.String,java.lang.String,boolean,java.util.Set);
+}
+-keep,allowobfuscation class heycam.core.domain.account.AccountState$SignedIn {
+    heycam.core.domain.account.Account getAccount();
+    void <init>(heycam.core.domain.account.Account);
+}
+-keep,allowobfuscation class heycam.core.domain.account.SignInMethod {
+    heycam.core.domain.account.SignInMethod GOOGLE;
+    heycam.core.domain.account.SignInMethod PASSWORD;
+}
+-keep,allowobfuscation class heycam.core.domain.backup.BackupState$Deleting {
+    void <init>(java.time.Instant);
+}
+-keep,allowobfuscation class heycam.core.domain.backup.BackupState$UpToDate {
+    void <init>(java.time.Instant);
+}
+-keep,allowobfuscation class heycam.core.sync.BackupController {
+    <methods>;
+}
+-keep,allowobfuscation class heycam.core.sync.BackupDevice {
+    java.lang.String getId();
+    void <init>(java.lang.String,java.lang.String,boolean,java.time.Instant);
+}
+-keep class heycam.core.sync.BackupError
+-keep,allowobfuscation class heycam.core.sync.BackupError
+-keep,allowobfuscation class heycam.core.sync.BackupError$Auth {
+    void <init>(heycam.core.account.AuthError);
+}
+-keep,allowobfuscation class heycam.core.sync.BackupError$Failed {
+    heycam.core.sync.BackupError$Failed INSTANCE;
+}
+-keep,allowobfuscation class heycam.core.sync.BackupError$Offline {
+    heycam.core.sync.BackupError$Offline INSTANCE;
+}
+-keep,allowobfuscation class heycam.core.sync.BackupError$Unavailable {
+    heycam.core.sync.BackupError$Unavailable INSTANCE;
+}
+-keep,allowobfuscation class heycam.core.sync.BackupOptions {
+    heycam.core.sync.BackupOptions copy$default(heycam.core.sync.BackupOptions,boolean,boolean,int,java.lang.Object);
+    void <init>(boolean,boolean,int,kotlin.jvm.internal.DefaultConstructorMarker);
+}
+-keep,allowobfuscation class heycam.core.sync.BackupResult$Done {
+    heycam.core.sync.BackupResult$Done INSTANCE;
+}
+-keep,allowobfuscation class heycam.core.sync.BackupResult$Failed
+-keep,allowobfuscation class heycam.core.sync.DevicesResult$Failed {
+    void <init>(heycam.core.sync.BackupError);
+}
+-keep,allowobfuscation class heycam.core.sync.DevicesResult$Loaded {
+    void <init>(java.util.List,int);
+}
+-keep,allowobfuscation class heycam.core.sync.KeyConfirmResult$Failed {
+    void <init>(heycam.core.sync.BackupError);
+}
+-keep,allowobfuscation class heycam.core.sync.KeyConfirmResult$Mismatch {
+    heycam.core.sync.KeyConfirmResult$Mismatch INSTANCE;
+}
+-keep,allowobfuscation class heycam.core.sync.KeyConfirmResult$Saved {
+    heycam.core.sync.KeyConfirmResult$Saved INSTANCE;
+}
+-keep,allowobfuscation class heycam.core.sync.KeyEntryResult$Failed {
+    void <init>(heycam.core.sync.BackupError);
+}
+-keep,allowobfuscation class heycam.core.sync.KeyEntryResult$Typo {
+    heycam.core.sync.KeyEntryResult$Typo INSTANCE;
+}
+-keep,allowobfuscation class heycam.core.sync.KeyEntryResult$Unlocked {
+    heycam.core.sync.KeyEntryResult$Unlocked INSTANCE;
+}
+-keep,allowobfuscation class heycam.core.sync.KeyEntryResult$WrongKey {
+    heycam.core.sync.KeyEntryResult$WrongKey INSTANCE;
+}
+-keep,allowobfuscation class heycam.core.sync.ShownRecoveryKey {
+    java.util.List getGroups();
+    void <init>(java.util.List);
+}
+-keep,allowobfuscation class heycam.core.sync.SyncScheduler {
+    <methods>;
+}
+-keep,allowobfuscation class heycam.core.sync.TurnOnResult
+-keep,allowobfuscation class heycam.core.sync.TurnOnResult$Failed {
+    void <init>(heycam.core.sync.BackupError);
+}
+-keep,allowobfuscation class heycam.core.sync.TurnOnResult$On {
+    heycam.core.sync.TurnOnResult$On INSTANCE;
+}
+-keep,allowobfuscation class heycam.core.sync.TurnOnResult$ShowRecoveryKey {
+    heycam.core.sync.TurnOnResult$ShowRecoveryKey INSTANCE;
+}
+
 # AndroidX classes the app ships and the test libraries call: the runner traces, ActivityScenario waits on futures,
 # and EndToEndTest reads share intents.
 -keep,allowobfuscation class androidx.concurrent.futures.CallbackToFutureAdapter {
@@ -181,6 +397,9 @@
 -keep,allowobfuscation class kotlin.TuplesKt {
     kotlin.Pair to(java.lang.Object,java.lang.Object);
 }
+-keep,allowobfuscation class kotlin.UInt {
+    int constructor-impl(int);
+}
 -keep,allowobfuscation class kotlin.collections.AbstractIterator {
     void <init>();
     void done();
@@ -212,6 +431,7 @@
     boolean addAll(java.util.Collection,java.lang.Iterable);
 }
 -keep,allowobfuscation class kotlin.collections.CollectionsKt___CollectionsKt {
+    java.lang.Object last(java.util.List);
     java.lang.Object single(java.util.List);
     java.lang.String joinToString$default(java.lang.Iterable,java.lang.CharSequence,java.lang.CharSequence,java.lang.CharSequence,int,java.lang.CharSequence,kotlin.jvm.functions.Function1,int,java.lang.Object);
     java.util.List distinct(java.lang.Iterable);
@@ -230,15 +450,19 @@
     java.lang.Object getValue(java.util.Map,java.lang.Object);
     java.util.Map mapOf(kotlin.Pair[]);
 }
--keep,allowobfuscation class kotlin.collections.SetsKt
+-keep,allowobfuscation class kotlin.collections.SetsKt {
+    java.util.Set emptySet();
+}
 -keep,allowobfuscation class kotlin.collections.SetsKt__SetsJVMKt {
     java.util.Set setOf(java.lang.Object);
 }
 -keep,allowobfuscation class kotlin.collections.SetsKt__SetsKt {
+    java.util.Set emptySet();
     java.util.Set setOf(java.lang.Object[]);
 }
 -keep,allowobfuscation class kotlin.collections.SetsKt___SetsKt {
     java.util.Set minus(java.util.Set,java.lang.Iterable);
+    java.util.Set plus(java.util.Set,java.lang.Object);
 }
 -keep,allowobfuscation class kotlin.coroutines.ContinuationKt {
     kotlin.coroutines.Continuation createCoroutine(kotlin.jvm.functions.Function1,kotlin.coroutines.Continuation);
@@ -251,6 +475,7 @@
     java.lang.Object getCOROUTINE_SUSPENDED();
 }
 -keep,allowobfuscation class kotlin.coroutines.jvm.internal.Boxing {
+    java.lang.Boolean boxBoolean(boolean);
     java.lang.Integer boxInt(int);
 }
 # Every suspend lambda in the test APK (each runBlocking block) overrides create(Object, Continuation). Left free,
@@ -323,13 +548,22 @@
 -keep,allowobfuscation class kotlin.text.StringsKt
 -keep,allowobfuscation class kotlin.text.StringsKt__StringsJVMKt {
     boolean endsWith$default(java.lang.String,java.lang.String,boolean,int,java.lang.Object);
+    boolean equals(java.lang.String,java.lang.String,boolean);
     boolean startsWith$default(java.lang.String,java.lang.String,boolean,int,java.lang.Object);
     java.lang.String decodeToString(byte[]);
+    java.lang.String repeat(java.lang.CharSequence,int);
+    java.lang.String replace$default(java.lang.String,char,char,boolean,int,java.lang.Object);
 }
 -keep,allowobfuscation class kotlin.text.StringsKt__StringsKt {
+    boolean contains$default(java.lang.CharSequence,char,boolean,int,java.lang.Object);
+    java.lang.CharSequence trim(java.lang.CharSequence);
+    java.lang.String padStart(java.lang.String,int,char);
     java.lang.String removePrefix(java.lang.String,java.lang.CharSequence);
     java.lang.String removeSuffix(java.lang.String,java.lang.CharSequence);
     java.lang.String substringAfterLast$default(java.lang.String,char,java.lang.String,int,java.lang.Object);
+}
+-keep,allowobfuscation class kotlin.text.UStringsKt {
+    java.lang.String toString-V7xB4Y4(int,int);
 }
 -keep,allowobfuscation class kotlin.time.Duration {
     kotlin.time.Duration$Companion Companion;
@@ -361,6 +595,7 @@
     java.lang.Object await(kotlin.coroutines.Continuation);
 }
 -keep,allowobfuscation class kotlinx.coroutines.Dispatchers {
+    kotlinx.coroutines.CoroutineDispatcher getIO();
     kotlinx.coroutines.CoroutineDispatcher getUnconfined();
     kotlinx.coroutines.MainCoroutineDispatcher getMain();
 }
@@ -385,4 +620,12 @@
 -keep,allowobfuscation class kotlinx.coroutines.flow.FlowKt__ReduceKt {
     java.lang.Object first(kotlinx.coroutines.flow.Flow,kotlin.coroutines.Continuation);
     java.lang.Object last(kotlinx.coroutines.flow.Flow,kotlin.coroutines.Continuation);
+}
+-keep class kotlinx.coroutines.flow.MutableStateFlow
+-keep,allowobfuscation class kotlinx.coroutines.flow.MutableStateFlow {
+    java.lang.Object getValue();
+    void setValue(java.lang.Object);
+}
+-keep,allowobfuscation class kotlinx.coroutines.flow.StateFlowKt {
+    kotlinx.coroutines.flow.MutableStateFlow MutableStateFlow(java.lang.Object);
 }

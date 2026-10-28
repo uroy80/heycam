@@ -7,6 +7,16 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- WorkManager asks for it; heycam runs no foreground or expedited work (PLAN D8, checkImports). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
+    <!--
+        androidx.credentials brings androidx.biometric, whose manifest asks for these. Credential Manager uses it
+        only in its provider API (androidx.credentials.provider), for apps that are a password manager; heycam
+        only asks for credentials and never shows a biometric prompt.
+    -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" tools:node="remove" />
+    <uses-permission android:name="android.permission.USE_FINGERPRINT" tools:node="remove" />
+
     <!-- D9: scans stay out of Google cloud backup but move with phone-to-phone transfer (rules live in :core:data). -->
     <application
         android:name=".HeycamApplication"
@@ -58,6 +68,18 @@
         </service>
 
         <!-- P6: the applicationId + ".exports" FileProvider (cacheDir/exports/ only) is declared by :core:export. -->
+
+        <!-- WorkManager is started by :core:sync's SyncBootstrap (HeycamApplication.onCreate) with heycam's WorkerFactory, not by androidx.startup. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
 
         <!-- The Photo Picker backport for API 28-29, installed through Google Play services (the class is theirs). -->
         <service

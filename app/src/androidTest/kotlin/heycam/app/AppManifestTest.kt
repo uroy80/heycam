@@ -26,15 +26,37 @@ class AppManifestTest {
     private val pm = context.packageManager
     private val pkg = context.packageName
 
+    /** Exactly config/permissions-allowlist.txt: nothing more, and nothing it lists is stale. */
     @Test
-    fun onlyAllowlistedPermissions() {
+    fun exactlyTheAllowlistedPermissions() {
         val requested = pm.getPackageInfo(pkg, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty().toSet()
-        val allowed = setOf(
+        assertWithMessage("permissions against config/permissions-allowlist.txt").that(requested).containsExactly(
             Manifest.permission.INTERNET,
             Manifest.permission.ACCESS_NETWORK_STATE,
+            Manifest.permission.WAKE_LOCK,
+            Manifest.permission.RECEIVE_BOOT_COMPLETED,
             "$pkg.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
         )
-        assertWithMessage("permissions outside config/permissions-allowlist.txt").that(requested - allowed).isEmpty()
+    }
+
+    /**
+     * Account-sync design §3.3: Firebase never starts on its own (signed out, no Firebase at all), heycam asks for no
+     * foreground service or Google Services read access, and WorkManager waits for SyncBootstrap.
+     */
+    @Test
+    fun noFirebaseStartUpNoForegroundServiceNoEarlyWorkManager() {
+        val requested = pm.getPackageInfo(pkg, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty().toSet()
+        assertThat(requested).containsNoneOf(
+            Manifest.permission.FOREGROUND_SERVICE,
+            "com.google.android.providers.gsf.permission.READ_GSERVICES",
+            Manifest.permission.USE_BIOMETRIC, // androidx.biometric, through Credential Manager
+        )
+        assertWithMessage("FirebaseInitProvider").that(pm.resolveContentProvider("$pkg.firebaseinitprovider", 0)).isNull()
+        val providers = pm.getPackageInfo(pkg, PackageManager.GET_PROVIDERS).providers.orEmpty().map { it.name }
+        assertThat(providers).doesNotContain("com.google.firebase.provider.FirebaseInitProvider")
+        val startup = pm.resolveContentProvider("$pkg.androidx-startup", PackageManager.GET_META_DATA)
+        val initializers = startup?.metaData?.keySet().orEmpty()
+        assertThat(initializers).doesNotContain("androidx.work.WorkManagerInitializer")
     }
 
     @Test

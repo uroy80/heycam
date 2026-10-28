@@ -1,0 +1,127 @@
+package heycam.feature.account
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.dialog
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.common.truth.Truth.assertThat
+import heycam.core.designsystem.HeycamTheme
+import heycam.core.designsystem.ThemeMode
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** The account graph's contract (design §3.6): every route has its screen, and the navigator moves as documented. */
+@RunWith(AndroidJUnit4::class)
+class AccountNavigationTest {
+    @get:Rule val rule = createComposeRule()
+
+    private lateinit var nav: NavHostController
+
+    private fun showGraph() = rule.setContent {
+        nav = rememberNavController()
+        HeycamTheme(ThemeMode.DayPaper) { NavHost(nav, startDestination = AccountRoute) { accountGraph(nav) } }
+    }
+
+    /** The navigator of the screen on top, as the graph hands it to that screen. */
+    private fun top() = AccountNavigator(nav, nav.currentBackStackEntry!!)
+
+    private fun stack() = nav.currentBackStack.value.mapNotNull { entry ->
+        listOf(
+            AccountRoute::class, SignInRoute::class, CreateAccountRoute::class, VerifyEmailRoute::class,
+            ResetPasswordRoute::class, ReauthRoute::class, BackupDisclosureRoute::class, RecoveryKeyRoute::class,
+            EnterRecoveryKeyRoute::class, DevicesRoute::class, DeleteAccountRoute::class, BackupDiagnosticsRoute::class,
+        ).firstOrNull { entry.destination.hasRoute(it) }?.simpleName
+    }
+
+    @Test
+    fun everyRouteHasItsScreen() {
+        showGraph()
+        val screens = listOf(
+            SignInRoute to "Sign in", CreateAccountRoute to "Create account", VerifyEmailRoute to "Check your inbox",
+            ResetPasswordRoute to "Reset password", BackupDisclosureRoute to "Turn on backup?",
+            RecoveryKeyRoute to "Your recovery key", EnterRecoveryKeyRoute to "Enter recovery key",
+            DevicesRoute to "Devices", DeleteAccountRoute to "Delete account", BackupDiagnosticsRoute to "Backup diagnostics",
+            ReauthRoute(ReauthReason.START_OVER) to "Confirm it's you",
+        )
+        rule.onNodeWithText("Account").assertExists()
+        screens.forEach { (route, title) ->
+            rule.runOnIdle { nav.navigate(route) }
+            rule.onNodeWithText(title).assertExists()
+            rule.runOnIdle { nav.popBackStack() }
+        }
+        rule.runOnIdle { assertThat(stack()).containsExactly("AccountRoute") }
+    }
+
+    @Test
+    fun verifyingReplacesTheSignInScreensAndTheAccountEndsTheFlow() {
+        showGraph()
+        rule.runOnIdle { top().toSignIn() }
+        rule.runOnIdle { top().toCreateAccount() }
+        rule.runOnIdle { top().toVerifyEmail() }
+        rule.runOnIdle { assertThat(stack()).containsExactly("AccountRoute", "VerifyEmailRoute").inOrder() }
+        rule.runOnIdle { top().toAccount() }
+        rule.runOnIdle { assertThat(stack()).containsExactly("AccountRoute") }
+    }
+
+    @Test
+    fun theRecoveryKeyReplacesTheDisclosure() {
+        showGraph()
+        rule.runOnIdle { top().toBackupDisclosure() }
+        rule.runOnIdle { top().toRecoveryKey() }
+        rule.runOnIdle { assertThat(stack()).containsExactly("AccountRoute", "RecoveryKeyRoute").inOrder() }
+    }
+
+    @Test
+    fun onlyTheScreenOnTopMoves() {
+        showGraph()
+        lateinit var account: AccountNavigator
+        rule.runOnIdle { account = top() }
+        rule.runOnIdle { account.toDevices() }
+        rule.runOnIdle { account.toDeleteAccount() } // a second tap after the first one opened Devices
+        rule.runOnIdle { account.back() }
+        rule.runOnIdle { assertThat(stack()).containsExactly("AccountRoute", "DevicesRoute").inOrder() }
+    }
+
+    @Test
+    fun aReauthenticationReachesTheScreenThatAskedOnce() {
+        rule.setContent {
+            nav = rememberNavController()
+            HeycamTheme(ThemeMode.DayPaper) {
+                NavHost(nav, startDestination = AccountRoute) {
+                    composable<AccountRoute> { entry ->
+                        val navigator = AccountNavigator(nav, entry)
+                        val done = navigator.reauthenticated()
+                        Column {
+                            Text("confirmed: $done")
+                            Text("ask", Modifier.clickable { navigator.toReauth(ReauthReason.DELETE_BACKUP) })
+                            Text("consume", Modifier.clickable { navigator.consumeReauth() })
+                        }
+                    }
+                    dialog<ReauthRoute> { entry ->
+                        val navigator = AccountNavigator(nav, entry)
+                        val reason = entry.toRoute<ReauthRoute>().reason
+                        Text("continue", Modifier.clickable { navigator.reauthenticated(reason) })
+                    }
+                }
+            }
+        }
+        rule.onNodeWithText("confirmed: null").assertExists()
+        rule.onNodeWithText("ask").performClick()
+        rule.onNodeWithText("continue").performClick()
+        rule.onNodeWithText("confirmed: DELETE_BACKUP").assertExists()
+        rule.onNodeWithText("consume").performClick()
+        rule.onNodeWithText("confirmed: null").assertExists()
+    }
+}

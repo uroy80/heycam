@@ -24,6 +24,12 @@ class SystemDeviceLocales @Inject constructor() : DeviceLocales {
 /** Suspends until the phone has a network with internet, so a model download that failed offline can try again. */
 fun interface NetworkMonitor {
     suspend fun awaitOnline()
+
+    /**
+     * Whether the phone has a working connection now: account actions check it first and start nothing offline
+     * (account-sync design §4.6). Unknown counts as online, so the action itself reports the failure.
+     */
+    fun isOnline(): Boolean = true
 }
 
 /**
@@ -31,6 +37,18 @@ fun interface NetworkMonitor {
  * the suppression. Without the grant the callback cannot register and the caller simply tries again.
  */
 class ConnectivityNetworkMonitor @Inject constructor(@ApplicationContext private val context: Context) : NetworkMonitor {
+    @SuppressLint("MissingPermission")
+    override fun isOnline(): Boolean {
+        val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return true
+        return try {
+            val capabilities = connectivity.getNetworkCapabilities(connectivity.activeNetwork) ?: return false
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        } catch (_: SecurityException) { // no ACCESS_NETWORK_STATE: unknown
+            true
+        }
+    }
+
     @SuppressLint("MissingPermission")
     override suspend fun awaitOnline() {
         val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return

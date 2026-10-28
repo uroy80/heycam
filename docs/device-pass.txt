@@ -37,3 +37,9 @@ EMULATOR RECORD (no substitute for the passes above)
   the next start (or marked skipped when automatic reading is off).
 - Not covered here: TalkBack (adb cannot drive its gestures), Android 9 to 12 (no such system image on the build
   Mac), the Play-signed build, the real scanner camera.
+
+RELEASE SIZE (account-sync design §12, M1)
+2026-10-29, the accounts branch with :core:crypto, :core:account, :core:sync and :feature:account in the app (sign-in
+and backup off, the release default): release APK 12,704,570 bytes and AAB 12,400,255 bytes, against 12.37 MB and
+11.95 MB at the wave-1 merge (Tink, Credential Manager with Play services sign-in, WorkManager with Room 2.7).
+scripts/check_elf_16k.py on both and zipalign -c -P 16 4 on the APK: pass.

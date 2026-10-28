@@ -2,6 +2,9 @@ package heycam.buildlogic
 
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedComponentResult
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
@@ -97,6 +100,39 @@ abstract class CheckPermissionsTask : DefaultTask() {
                     "\n",
                     prefix = "The release manifest requests permissions that are not in config/permissions-allowlist.txt.\n" +
                         "Remove the dependency that adds them, or review Data safety and then extend the allowlist:\n",
+                ) { "  - $it" },
+            )
+        }
+    }
+}
+
+/**
+ * Fails when the release runtime classpath brings in an artifact [DependencyBans] forbids, declared or transitive.
+ * It reads the resolved dependency graph only, so no artifact is downloaded for it.
+ */
+abstract class CheckReleaseDependenciesTask : DefaultTask() {
+    @get:Input abstract val rootComponent: Property<ResolvedComponentResult>
+
+    @get:OutputFile abstract val report: RegularFileProperty
+
+    @TaskAction
+    fun check() {
+        val modules = sortedSetOf<String>()
+        val seen = mutableSetOf<ResolvedComponentResult>()
+        val queue = ArrayDeque(listOf(rootComponent.get()))
+        while (queue.isNotEmpty()) {
+            val component = queue.removeFirst()
+            if (!seen.add(component)) continue
+            (component.id as? ModuleComponentIdentifier)?.let { modules += "${it.group}:${it.module}:${it.version}" }
+            component.dependencies.filterIsInstance<ResolvedDependencyResult>().forEach { queue += it.selected }
+        }
+        report.get().asFile.writeText(modules.joinToString("\n", postfix = "\n"))
+        val banned = DependencyBans.violations(modules)
+        if (banned.isNotEmpty()) {
+            throw GradleException(
+                banned.joinToString(
+                    "\n",
+                    prefix = "The release build ships artifacts PLAN P2 forbids (build/reports/heycam/release-dependencies.txt lists all):\n",
                 ) { "  - $it" },
             )
         }

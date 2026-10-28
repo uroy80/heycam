@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        The Firebase project's web OAuth client ID that Credential Manager asks Google tokens for (account-sync design
+        §3.4). Empty until the Firebase configuration arrives: Google sign-in stays off.
+    -->
+    <string name="default_web_client_id" translatable="false"></string>
+</resources>

@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -428,5 +429,64 @@ fun Note(text: String, modifier: Modifier = Modifier, icon: ImageVector = Heycam
         Icon(icon, contentDescription = null, tint = c.muted, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text(text, style = Heycam.type.caption, color = if (onClick != null) c.ink else c.muted)
+    }
+}
+
+/** A label above its control: the settings mockup's stacked row, inside a page's 16 dp margins. */
+@Composable
+fun StackedRow(label: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Column(modifier.fillMaxWidth().padding(top = 14.dp, bottom = 16.dp)) {
+        Text(label, style = Heycam.type.label, color = Heycam.colors.ink, modifier = Modifier.padding(bottom = 10.dp))
+        content()
+    }
+}
+
+/**
+ * A row that opens something, inside a page's 16 dp margins: label, an optional mono value, then a chevron (or the
+ * open-in-browser mark when it leaves the app).
+ *
+ * @param opensIn what TalkBack says an [external] row opens when it is not a web page, e.g. "Opens your email app".
+ */
+@Composable
+fun LinkRow(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    value: String? = null,
+    external: Boolean = false,
+    enabled: Boolean = true,
+    opensIn: String? = null,
+) {
+    val c = Heycam.colors
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = HeycamSize.settingsRow)
+            .focusRing()
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(vertical = 12.dp),
+    ) {
+        Text(
+            text = label,
+            style = Heycam.type.label,
+            color = if (enabled) c.ink else c.muted,
+            modifier = Modifier.weight(1f).padding(end = 12.dp),
+        )
+        if (value != null) {
+            Text(
+                text = value,
+                style = Heycam.type.figureStrong,
+                color = c.muted,
+                textAlign = TextAlign.End,
+                modifier = Modifier.padding(end = 8.dp),
+            )
+        }
+        Icon(
+            imageVector = if (external) HeycamIcons.OpenExternal else HeycamIcons.ChevronEnd,
+            contentDescription = if (external) opensIn ?: stringResource(R.string.hc_opens_outside) else null,
+            tint = c.muted,
+            modifier = Modifier.size(20.dp),
+        )
     }
 }

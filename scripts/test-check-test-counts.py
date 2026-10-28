@@ -42,7 +42,7 @@ class CheckTestCountsTest(unittest.TestCase):
         return status, printed.getvalue()
 
     def full_debug_run(self):
-        self.write("app", "debug", passed=14)
+        self.write("app", "debug", passed=16)
         self.write("core/data", "debug", passed=2)
         self.write("core/ocr", "debug", passed=2)
         self.write("core/imaging", "debug", passed=1)
@@ -53,14 +53,14 @@ class CheckTestCountsTest(unittest.TestCase):
         self.full_debug_run()
         status, printed = self.run_check("debug")
         self.assertEqual(status, 0, printed)
-        self.assertIn("21 passed", printed)
+        self.assertIn("23 passed", printed)
 
     def test_an_app_that_crashed_at_startup_fails_although_gradle_passed(self):
         self.full_debug_run()
         self.write("app", "debug", passed=0)
         status, printed = self.run_check("debug")
         self.assertEqual(status, 1)
-        self.assertIn("app: 0 tests ran, at least 14 expected", printed)
+        self.assertIn("app: 0 tests ran, at least 16 expected", printed)
 
     def test_failures_and_skips_count_against_the_minimum(self):
         self.full_debug_run()
@@ -80,7 +80,7 @@ class CheckTestCountsTest(unittest.TestCase):
 
     def test_results_split_over_several_files_add_up(self):
         self.write("app", "release", passed=10, name="TEST-a.xml")
-        self.write("app", "release", passed=4, name="TEST-b.xml")
+        self.write("app", "release", passed=6, name="TEST-b.xml")
         self.assertEqual(self.run_check("release")[0], 0)
 
     def test_missing_results_fail(self):

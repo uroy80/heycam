@@ -1,10 +1,16 @@
-# Permissions the release build may request (PLAN §3.5), checked by ./gradlew :app:checkPermissions.
-# heycam's own code declares none. Adding a line here needs a Data safety review first (PLAN §7.4).
-# ${applicationId} stands for the app's id.
+# Permissions the release build may request (PLAN §3.5), checked by ./gradlew :app:checkPermissions and, on a
+# device, by AppManifestTest (which expects exactly this list). heycam's own code declares none. Adding a line here
+# needs a Data safety review first (PLAN §7.4). ${applicationId} stands for the app's id.
 
-# ML Kit and Play services: module and model downloads, ML Kit diagnostics
+# ML Kit and Play services: module and model downloads, ML Kit diagnostics; later the signed-in account's Firebase
+# calls (account-sync design §3.3)
 android.permission.INTERNET
 android.permission.ACCESS_NETWORK_STATE
+
+# WorkManager (backup, account-sync design §3.3): normal permissions to hold the CPU while a backup pass runs and to
+# reschedule its work after a restart. Its FOREGROUND_SERVICE is removed in app/src/main/AndroidManifest.xml.
+android.permission.WAKE_LOCK
+android.permission.RECEIVE_BOOT_COMPLETED
 
 # androidx.core: guards receivers registered as not exported
 ${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION

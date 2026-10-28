@@ -17,13 +17,19 @@ Needs JDK 21 and the Android SDK (platform 37).
 ./gradlew assembleDebug                 # debug app
 ./gradlew testDebugUnitTest             # JVM, Robolectric and Compose tests
 ./gradlew :build-logic:convention:test  # tests of the build's own rules (below)
-./gradlew lint checkModuleGraph checkImports :app:checkPermissions
+./gradlew lint checkModuleGraph checkImports :app:checkPermissions :app:checkReleaseDependencies
 ./gradlew :app:bundleRelease            # minified, unsigned release bundle
 ```
 
 `checkModuleGraph` and `checkImports` enforce the module rules (features never depend on each other; ML Kit,
-PDFBox and Room stay in their modules; no networking code, no `android.util.Log`). `checkPermissions` fails the
-build if the release manifest asks for a permission that is not in `config/permissions-allowlist.txt`.
+PDFBox, Room, Tink, Credential Manager and WorkManager stay in their modules; no networking code, no
+`android.util.Log`, no foreground work). `checkPermissions` fails the build if the release manifest asks for a
+permission that is not in `config/permissions-allowlist.txt`; `checkReleaseDependencies` fails it if an analytics,
+crash-reporting, messaging or ads SDK reaches the release build, even through another library.
+
+Optional sign-in and backup are build switches: `-Pheycam.accountsEnabled` and `-Pheycam.backupEnabled` (`true` or
+`false`). Unset, both are on in debug builds and off in release builds, so a release build has no account screens
+unless asked for; backup needs sign-in.
 
 Screenshot goldens live in `src/test/screenshots` of `core/designsystem` and the six feature modules. They are
 recorded on an Apple-silicon Mac, and CI compares them on one too, because Robolectric's native graphics draw
@@ -56,7 +62,8 @@ The release run keeps only what the tests call (`app/r8-test-entrypoints.pro`); 
 `scripts/check-test-apk.py`, which prints any rule that file is missing.
 
 Modules: `app` (shell and navigation), `core/*` (data, imaging, OCR, scanner, PDF, export, domain, design system,
-security, test fakes) and `feature/*` (library, scan, document, export, tools, settings).
+security, crypto, account, sync, test fakes) and `feature/*` (library, scan, document, export, tools, settings,
+account).
 
 ## Release
 

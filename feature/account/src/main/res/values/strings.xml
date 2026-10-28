@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The account screens' words (account-sync design §4.6, under the owner's copy rule of 2026-10-29: a short title,
+    at most one short line, buttons that say what they do, errors as what happened and what to do).
+-->
+<resources>
+    <string name="account_title">Account</string>
+    <string name="account_sign_in_title">Sign in</string>
+    <string name="account_create_title">Create account</string>
+    <string name="account_verify_title">Check your inbox</string>
+    <string name="account_reset_title">Reset password</string>
+    <string name="account_reauth_title">Confirm it\'s you</string>
+    <string name="account_backup_disclosure_title">Turn on backup?</string>
+    <string name="account_recovery_key_title">Your recovery key</string>
+    <string name="account_enter_key_title">Enter recovery key</string>
+    <string name="account_devices_title">Devices</string>
+    <string name="account_delete_title">Delete account</string>
+    <string name="account_diagnostics_title">Backup diagnostics</string>
+    <string name="account_cancel">Cancel</string>
+
+    <!-- Account errors (AuthError). -->
+    <string name="account_error_offline">No connection. Try again when you\'re online.</string>
+    <string name="account_error_wrong_credentials">Email or password is wrong.</string>
+    <string name="account_error_email_in_use">This email has an account. Sign in instead.</string>
+    <string name="account_error_weak_password">Use 10 or more characters.</string>
+    <string name="account_error_invalid_email">Check the email address.</string>
+    <string name="account_error_too_many">Too many tries. Try again later.</string>
+    <string name="account_error_disabled">This account is turned off. Email support@edgr.in.</string>
+    <string name="account_error_signed_out">You\'re signed out. Sign in again.</string>
+    <string name="account_error_wrong_account">Choose %1$s to continue.</string>
+    <string name="account_error_link_google">Sign in with your password to connect Google.</string>
+    <string name="account_error_no_google_account">No Google account on this phone.</string>
+    <string name="account_error_google_unavailable">Google sign-in isn\'t available. Use email.</string>
+    <string name="account_error_failed">Sign-in isn\'t available. Try again.</string>
+
+    <!-- Backup errors (BackupError). -->
+    <string name="account_error_verify_email">Verify your email to use backup.</string>
+    <string name="account_error_play_services">Backup needs Google Play services on this phone.</string>
+    <string name="account_error_not_allowed">Backup isn\'t available on this phone.</string>
+    <plurals name="account_error_too_many_phones">
+        <item quantity="one">%1$d phone is backing up. Remove it to add this phone.</item>
+        <item quantity="other">%1$d phones are backing up. Remove one to add this phone.</item>
+    </plurals>
+    <string name="account_error_backup_failed">That didn\'t work. Try again.</string>
+</resources>

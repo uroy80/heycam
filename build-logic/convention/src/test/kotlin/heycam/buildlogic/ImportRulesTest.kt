@@ -1,6 +1,7 @@
 package heycam.buildlogic
 
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
 
 class ImportRulesTest {
@@ -57,6 +58,47 @@ class ImportRulesTest {
         assertThat(messages(":core:crypto", "import com.google.crypto.tink.Aead", "import com.google.android.gms.auth.blockstore.Blockstore")).isEmpty()
         // heycam's own crypto API (TinkKeyVault, heycam.core.crypto) is what other modules use instead.
         assertThat(messages(":core:testing", "import heycam.core.crypto.TinkKeyVault", "import com.google.android.gms.tasks.Task")).isEmpty()
+    }
+
+    @Test
+    fun firebaseStaysInAccountAndSync() {
+        assertThat(messages(":core:account", "import com.google.firebase.auth.FirebaseAuth")).isEmpty()
+        assertThat(messages(":core:sync", "import com.google.firebase.firestore.FirebaseFirestore", "import com.google.firebase.storage.StorageReference"))
+            .isEmpty()
+        assertThat(messages(":feature:account", "import com.google.firebase.auth.FirebaseUser"))
+            .containsExactly("Firebase belongs only in :core:account and :core:sync (PLAN P1)")
+        assertThat(messages(":app", "val apps = com.google.firebase.FirebaseApp.getApps(context)")).hasSize(1)
+    }
+
+    @Test
+    fun analyticsCrashAndMessagingAreBannedEvenInAccountAndSync() {
+        listOf("analytics", "crashlytics", "perf", "messaging", "installations", "iid", "remoteconfig", "inappmessaging", "dynamiclinks", "functions")
+            .forEach { sdk ->
+                assertWithMessage(sdk).that(messages(":core:sync", "import com.google.firebase.$sdk.Something"))
+                    .containsExactly("only Firebase Auth, Firestore, Storage and App Check (PLAN P1, P2)")
+            }
+        assertThat(messages(":core:account", "import com.google.firebase.appcheck.FirebaseAppCheck")).isEmpty()
+    }
+
+    @Test
+    fun credentialManagerStaysInAccount() {
+        assertThat(messages(":core:account", "import androidx.credentials.CredentialManager", "import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption"))
+            .isEmpty()
+        assertThat(messages(":feature:account", "import androidx.credentials.CredentialManager"))
+            .containsExactly("Credential Manager belongs only in :core:account")
+        assertThat(messages(":core:sync", "import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential")).hasSize(1)
+    }
+
+    @Test
+    fun workManagerStaysInSyncWithoutForegroundWork() {
+        assertThat(messages(":core:sync", "import androidx.work.WorkManager", "import androidx.work.CoroutineWorker")).isEmpty()
+        assertThat(messages(":app", "import androidx.work.Configuration")).containsExactly("WorkManager belongs only in :core:sync (PLAN D8)")
+        assertThat(messages(":core:sync", "request.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)"))
+            .containsExactly("no expedited or foreground work (PLAN D8)")
+        assertThat(messages(":core:sync", "setForeground(info)", "setForegroundAsync(info)", "val info = ForegroundInfo(1, notification)"))
+            .hasSize(3)
+        // Lookalikes are fine.
+        assertThat(messages(":core:sync", "val foregroundListener = 1", "isForegrounded()")).isEmpty()
     }
 
     @Test

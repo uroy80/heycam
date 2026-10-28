@@ -67,13 +67,17 @@ Public domain.
 Apache License 2.0 libraries
 https://www.apache.org/licenses/LICENSE-2.0
 
-  AndroidX and Jetpack Compose (The Android Open Source Project)
+  AndroidX and Jetpack Compose (The Android Open Source Project), including
+    Credential Manager (androidx.credentials) and WorkManager (androidx.work)
   Accompanist Drawable Painter (The Android Open Source Project)
   Kotlin standard library, kotlinx.coroutines, kotlinx.serialization (JetBrains s.r.o.)
   Dagger and Hilt (The Dagger Authors)
   javax.inject (The JSR-330 Expert Group)
   Coil (Coil Contributors)
   Okio (Square, Inc.)
+  Tink (com.google.crypto.tink:tink-android, Google LLC)
+  Gson (com.google.code.gson:gson, Google LLC)
+  Error Prone annotations (com.google.errorprone:error_prone_annotations, The Error Prone Authors)
 
   Jakarta Dependency Injection (Eclipse Foundation). Its NOTICE reads, in part:
 
@@ -82,7 +86,8 @@ https://www.apache.org/licenses/LICENSE-2.0
 
 --------------------------------------------------------------------------------
 Protocol Buffers runtime (com.google.protobuf, bundled in
-androidx.datastore:datastore-preferences-external-protobuf)
+androidx.datastore:datastore-preferences-external-protobuf, and shaded inside
+Tink as com.google.crypto.tink.shaded.protobuf)
 https://github.com/protocolbuffers/protobuf
 BSD 3-Clause License:
 
@@ -121,3 +126,13 @@ https://developers.google.com/ml-kit/terms
 Document scanning and text recognition use Google ML Kit through Google Play
 services. They are not open source and are provided under the ML Kit Terms of
 Service and the Google APIs Terms of Service.
+
+--------------------------------------------------------------------------------
+Google Play services sign-in, Block Store and Sign in with Google
+https://developer.android.com/studio/terms
+
+play-services-auth, play-services-auth-api-phone, play-services-auth-base,
+play-services-auth-blockstore, play-services-fido,
+play-services-identity-credentials and
+com.google.android.libraries.identity.googleid:googleid are not open source and
+are provided under the Android Software Development Kit License.

@@ -7,6 +7,11 @@ import heycam.core.common.HeycamLog
 import heycam.core.data.FileStore
 import heycam.core.data.SettingsRepository
 import heycam.core.domain.TextModels
+import heycam.core.domain.account.AccountState
+import heycam.core.domain.account.AccountSummary
+import heycam.core.domain.backup.BackupState
+import heycam.core.domain.backup.BackupStatus
+import heycam.core.domain.backup.isOn
 import heycam.core.model.Margin
 import heycam.core.model.ModuleFailure
 import heycam.core.model.ModuleState
@@ -41,12 +46,22 @@ sealed interface ModelsDownload {
     data object Unsupported : ModelsDownload
 }
 
+/** The Account section (account-sync design §4.6). */
+sealed interface AccountSection {
+    data object SignedOut : AccountSection
+
+    /** [backupOn] is null when this build has no backup: no Backup row. */
+    data class SignedIn(val email: String?, val verified: Boolean, val backupOn: Boolean?) : AccountSection
+}
+
 data class SettingsUiState(
     /** Null until the stored settings have been read. */
     val settings: Settings? = null,
     /** Pages, trash and temporary files together; null until measured or when it could not be measured. */
     val spaceUsedBytes: Long? = null,
     val models: ModelsDownload = ModelsDownload.Idle,
+    /** Null hides the section: this build has no sign-in, or the account is still being read. */
+    val account: AccountSection? = null,
 )
 
 sealed interface SettingsMessage {
@@ -58,6 +73,8 @@ class SettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val fileStore: FileStore,
     private val textModels: TextModels,
+    private val accountSummary: AccountSummary,
+    private val backupStatus: BackupStatus,
     private val log: HeycamLog,
 ) : ViewModel() {
 
@@ -75,9 +92,28 @@ class SettingsViewModel @Inject constructor(
             emit(Settings())
         }
 
-    val uiState: StateFlow<SettingsUiState> = combine(stored, spaceUsed, models) { settings, bytes, download ->
-        SettingsUiState(settings = settings, spaceUsedBytes = bytes, models = download)
+    val uiState: StateFlow<SettingsUiState> = combine(
+        stored,
+        spaceUsed,
+        models,
+        accountSummary.state,
+        backupStatus.state,
+    ) { settings, bytes, download, account, backup ->
+        SettingsUiState(settings = settings, spaceUsedBytes = bytes, models = download, account = accountSection(account, backup))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SettingsUiState())
+
+    private fun accountSection(account: AccountState, backup: BackupState): AccountSection? {
+        if (!accountSummary.isAvailable) return null
+        return when (account) {
+            AccountState.Loading -> null
+            AccountState.SignedOut -> AccountSection.SignedOut
+            is AccountState.SignedIn -> AccountSection.SignedIn(
+                email = account.account.email,
+                verified = account.account.emailVerified,
+                backupOn = if (backupStatus.isAvailable) backup.isOn else null,
+            )
+        }
+    }
 
     fun setTheme(theme: ThemeSetting) = save { it.copy(theme = theme) }
     fun setOcrScript(script: OcrScript?) = save { it.copy(ocrScript = script) }

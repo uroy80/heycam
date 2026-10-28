@@ -56,11 +56,13 @@ class BackupRulesTest {
         val includes = transfer.filter { it.kind == "include" }
         assertThat(includes.map { it.domain }).containsExactly("file", "database", "sharedpref")
         assertThat(includes.map { it.path }.toSet()).containsExactly(".")
-        // The SDKs' per-installation ID and queued diagnostics stay on the old phone.
+        // The SDKs' per-installation ID and queued diagnostics, and WorkManager's own state, stay on the old phone.
         val excludes = transfer.filter { it.kind == "exclude" }.map { it.domain to it.path }
         assertThat(excludes).containsExactly(
             "sharedpref" to "com.google.mlkit.internal.xml",
             "database" to "com.google.android.datatransport.events",
+            "database" to "androidx.work.workdb",
+            "sharedpref" to "androidx.work.util.preferences.xml",
         )
     }
 

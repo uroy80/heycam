@@ -3,6 +3,10 @@ package heycam.feature.settings
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import heycam.core.data.StorageUsage
+import heycam.core.domain.account.Account
+import heycam.core.domain.account.AccountState
+import heycam.core.domain.account.SignInMethod
+import heycam.core.domain.backup.BackupState
 import heycam.core.model.ExportOptions
 import heycam.core.model.Margin
 import heycam.core.model.ModuleFailure
@@ -15,6 +19,7 @@ import heycam.core.model.SizePreset
 import heycam.core.model.ThemeSetting
 import heycam.core.model.UnsupportedReason
 import java.io.IOException
+import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -32,6 +37,8 @@ class SettingsViewModelTest {
     private val settings = FakeSettingsRepository(Settings(theme = ThemeSetting.NIGHT_INK, ocrScript = OcrScript.KOREAN))
     private val files = FakeFileStore(StorageUsage(pagesBytes = 10_000, trashBytes = 2_000, cacheBytes = 300))
     private val models = FakeTextModels()
+    private var account = FakeAccountSummary()
+    private var backup = FakeBackupStatus()
     private val log = RecordingLog()
 
     @Before
@@ -42,7 +49,7 @@ class SettingsViewModelTest {
 
     /** The view model and a collector that keeps its WhileSubscribed state alive. */
     private fun TestScope.viewModel(): SettingsViewModel {
-        val vm = SettingsViewModel(settings, files, models, log)
+        val vm = SettingsViewModel(settings, files, models, account, backup, log)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         advanceUntilIdle()
         return vm
@@ -54,6 +61,39 @@ class SettingsViewModelTest {
         assertThat(state.settings?.theme).isEqualTo(ThemeSetting.NIGHT_INK)
         assertThat(state.settings?.ocrScript).isEqualTo(OcrScript.KOREAN)
         assertThat(state.models).isEqualTo(ModelsDownload.Idle)
+    }
+
+    @Test
+    fun noAccountSectionInABuildWithoutSignIn() = runTest {
+        account = FakeAccountSummary(isAvailable = false, initial = AccountState.SignedIn(verified))
+        assertThat(viewModel().uiState.value.account).isNull()
+    }
+
+    @Test
+    fun accountSectionFollowsTheAccount() = runTest {
+        account = FakeAccountSummary(isAvailable = true, initial = AccountState.Loading)
+        val vm = viewModel()
+        assertThat(vm.uiState.value.account).isNull() // still reading: no flash of "Sign in"
+
+        account.state.value = AccountState.SignedOut
+        advanceUntilIdle()
+        assertThat(vm.uiState.value.account).isEqualTo(AccountSection.SignedOut)
+
+        account.state.value = AccountState.SignedIn(verified.copy(emailVerified = false))
+        advanceUntilIdle()
+        assertThat(vm.uiState.value.account).isEqualTo(AccountSection.SignedIn("ada@example.com", verified = false, backupOn = null))
+    }
+
+    @Test
+    fun backupRowOnlyInABuildWithBackup() = runTest {
+        account = FakeAccountSummary(isAvailable = true, initial = AccountState.SignedIn(verified))
+        backup = FakeBackupStatus(isAvailable = true, initial = BackupState.UpToDate(Instant.EPOCH))
+        val vm = viewModel()
+        assertThat(vm.uiState.value.account).isEqualTo(AccountSection.SignedIn("ada@example.com", verified = true, backupOn = true))
+
+        backup.state.value = BackupState.Removed
+        advanceUntilIdle()
+        assertThat(vm.uiState.value.account).isEqualTo(AccountSection.SignedIn("ada@example.com", verified = true, backupOn = false))
     }
 
     @Test
@@ -190,4 +230,6 @@ class SettingsViewModelTest {
         assertThat(vm.uiState.value.models).isEqualTo(ModelsDownload.Failed(offline = false))
         assertThat(log.lines).containsExactly("W/Settings model download failed: IllegalStateException")
     }
+
+    private val verified = Account("uid-123", "ada@example.com", emailVerified = true, methods = setOf(SignInMethod.PASSWORD))
 }
