@@ -59,11 +59,11 @@ import androidx.compose.ui.unit.sp
 import heycam.core.designsystem.EmptyState
 import heycam.core.designsystem.HeycamIcons
 import heycam.core.designsystem.HeycamMenu
-import heycam.core.designsystem.Note
 import heycam.core.designsystem.PrimaryButton
 import heycam.core.designsystem.ReportBottomBar
 import heycam.core.designsystem.SecondaryButton
 import heycam.core.designsystem.SectionTabs
+import heycam.core.domain.backup.BackupState
 import heycam.core.model.LibraryStats
 import heycam.core.model.SortOrder
 import heycam.feature.library.R
@@ -75,6 +75,9 @@ import heycam.feature.library.ui.Type
 
 /** Above this font scale the chrome drops what is decorative (the dateline's counts, the sort label). */
 internal const val LARGE_FONT_SCALE = 1.3f
+
+/** Where the date starts when it goes under the place (see DatelineLine). */
+private val DATE_UNDER_PLACE = 8.dp
 
 /** Below this window width the sort control is its icon alone. */
 private val SORT_LABEL_MIN_WIDTH = 360.dp
@@ -114,6 +117,7 @@ internal fun Masthead(onSearch: () -> Unit, onSettings: () -> Unit, modifier: Mo
  * "✓ On this phone · 42 docs · 318 pp · Tue 20 Oct" between a thick ink rule and a hairline. The counts show only
  * as far as they fit: "42 DOCS · 318 PP", then "42 DOCS", then nothing, never a cut-off figure. Above 1.3x font
  * scale they drop out and the place and the date take a line each. TalkBack always hears the whole line in words.
+ * With backup the place gives way to its state (account-sync design §5.11): "✓ Backed up", "Backing up · 12 left", …
  * [onTextLayout] and [onCounts] let tests see what was laid out.
  */
 @Composable
@@ -122,6 +126,7 @@ internal fun Dateline(
     date: String,
     spokenDate: String,
     modifier: Modifier = Modifier,
+    backup: BackupState? = null,
     onTextLayout: (TextLayoutResult) -> Unit = {},
     onCounts: (String?) -> Unit = {},
 ) {
@@ -131,7 +136,8 @@ internal fun Dateline(
     val counts = if (stats.pages > 0) listOf("$docs · $pages", docs) else listOf(docs)
     val spokenDocs = pluralStringResource(R.plurals.library_documents_spoken, stats.documents, stats.documents)
     val spokenPages = pluralStringResource(R.plurals.library_pages, stats.pages, stats.pages)
-    val here = stringResource(R.string.library_on_this_phone)
+    val here = backupPlace(backup)
+    val checked = backup == null || backup is BackupState.UpToDate || backup.isLocal
     val spoken = listOfNotNull(here, spokenDocs, spokenPages.takeIf { stats.pages > 0 }, spokenDate).joinToString(", ")
     val roomy = LocalDensity.current.fontScale <= LARGE_FONT_SCALE
     val rules = modifier
@@ -144,8 +150,10 @@ internal fun Dateline(
         .padding(horizontal = 16.dp, vertical = 5.dp)
         .clearAndSetSemantics { contentDescription = spoken }
     val place = @Composable { textModifier: Modifier ->
-        Icon(painterResource(R.drawable.library_ic_check), null, tint = Paper.ink, modifier = Modifier.size(12.dp))
-        Spacer(Modifier.width(4.dp))
+        if (checked) {
+            Icon(painterResource(R.drawable.library_ic_check), null, tint = Paper.ink, modifier = Modifier.size(12.dp))
+            Spacer(Modifier.width(4.dp))
+        }
         Text(
             here.toUpperCase(Locale.current),
             style = Type.dateline,
@@ -168,22 +176,86 @@ internal fun Dateline(
         )
     }
     if (roomy) {
-        Row(rules, verticalAlignment = Alignment.CenterVertically) {
-            place(Modifier)
-            FirstThatFits(
-                candidates = counts.map { it.toUpperCase(Locale.current) },
-                style = Type.figure.copy(fontSize = 10.5.sp, lineHeight = 12.sp),
-                color = Paper.muted,
-                onChosen = onCounts,
-                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-            )
-            dateText(Modifier.padding(start = 8.dp), TextAlign.End)
-        }
+        DatelineLine(
+            place = { Row(verticalAlignment = Alignment.CenterVertically) { place(Modifier.weight(1f, fill = false)) } },
+            counts = {
+                FirstThatFits(
+                    candidates = counts.map { it.toUpperCase(Locale.current) },
+                    style = Type.figure.copy(fontSize = 10.5.sp, lineHeight = 12.sp),
+                    color = Paper.muted,
+                    onChosen = onCounts,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
+            },
+            date = { dateText(Modifier.padding(start = 8.dp), TextAlign.End) },
+            modifier = rules,
+        )
     } else {
         // Large text: the place and the date each get their own line, so the two caps labels never run together.
         Column(rules) {
             Row(verticalAlignment = Alignment.CenterVertically) { place(Modifier.weight(1f, fill = false)) }
             dateText(Modifier.padding(start = 16.dp), TextAlign.Start)
+        }
+    }
+}
+
+/** The dateline's place: where the scans are, or what the backup is doing (design §5.11, the Home column). */
+@Composable
+private fun backupPlace(backup: BackupState?): String = when (backup) {
+    null, BackupState.Off, BackupState.Removed, BackupState.ResetElsewhere, is BackupState.Unavailable, BackupState.SignInAgain ->
+        stringResource(R.string.library_on_this_phone)
+    is BackupState.UpToDate -> stringResource(R.string.library_backed_up)
+    is BackupState.Working -> pluralStringResource(R.plurals.library_backing_up, backup.left, backup.left)
+    is BackupState.Restoring -> pluralStringResource(R.plurals.library_restoring, backup.pagesTotal, backup.pagesDone, backup.pagesTotal)
+    is BackupState.WaitingForWifi -> stringResource(R.string.library_waiting_wifi)
+    is BackupState.Paused, BackupState.UpdateRequired, BackupState.Frozen -> stringResource(R.string.library_backup_paused)
+    is BackupState.NeedsKey -> stringResource(R.string.library_backup_needs_you)
+    is BackupState.Full -> stringResource(R.string.library_backup_full)
+    is BackupState.Checking -> stringResource(R.string.library_checking_backup)
+    is BackupState.Deleting -> stringResource(R.string.library_deleting_backup)
+}
+
+/** States where the scans are only on this phone, as without backup. */
+private val BackupState.isLocal: Boolean
+    get() = this == BackupState.Off || this == BackupState.Removed || this == BackupState.ResetElsewhere ||
+        this is BackupState.Unavailable || this == BackupState.SignInAgain
+
+/**
+ * The dateline on one line: the place at the start, the date at the end, the counts between them in what is left.
+ * A place too long to share the line with the date (a backup state such as "Restoring · 1204 of 3318 pages" on a
+ * narrow phone) takes the line alone and the date goes under it, as at large text; nothing is cut off.
+ */
+@Composable
+private fun DatelineLine(
+    place: @Composable () -> Unit,
+    counts: @Composable () -> Unit,
+    date: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Layout(contents = listOf(place, counts, date), modifier = modifier) { (placeM, countsM, dateM), constraints ->
+        val width = constraints.maxWidth
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val datePlaced = dateM.single().measure(loose)
+        val beside = width - datePlaced.width
+        val stacked = placeM.single().maxIntrinsicWidth(constraints.maxHeight) > beside
+        val placePlaced = placeM.single().measure(loose.copy(maxWidth = if (stacked) width else beside.coerceAtLeast(0)))
+        val between = if (stacked) 0 else (beside - placePlaced.width).coerceAtLeast(0)
+        val countsPlaced = countsM.single().measure(loose.copy(minWidth = between, maxWidth = between))
+        if (stacked) {
+            val height = (placePlaced.height + datePlaced.height).coerceIn(constraints.minHeight, constraints.maxHeight)
+            layout(width, height) {
+                placePlaced.placeRelative(0, 0)
+                // Under the place's words: past the check mark (12 + 4 dp), less the date's own 8 dp start padding.
+                datePlaced.placeRelative(DATE_UNDER_PLACE.roundToPx(), placePlaced.height)
+            }
+        } else {
+            val height = maxOf(placePlaced.height, countsPlaced.height, datePlaced.height).coerceIn(constraints.minHeight, constraints.maxHeight)
+            layout(width, height) {
+                fun y(child: Int) = Alignment.CenterVertically.align(child, height)
+                placePlaced.placeRelative(0, y(placePlaced.height))
+                countsPlaced.placeRelative(placePlaced.width, y(countsPlaced.height))
+                datePlaced.placeRelative(width - datePlaced.width, y(datePlaced.height))
+            }
         }
     }
 }
@@ -337,7 +409,7 @@ internal fun ScanBar(onImport: () -> Unit, onScan: () -> Unit, modifier: Modifie
     }
 }
 
-/** First run (S2): the empty picture box, one headline, Scan and Import, and the on-device note. */
+/** First run (S2): the empty picture box, one headline, Scan and Import. */
 @Composable
 internal fun FirstRun(onScan: () -> Unit, onImport: () -> Unit, modifier: Modifier = Modifier) {
     EmptyState(
@@ -354,6 +426,5 @@ internal fun FirstRun(onScan: () -> Unit, onImport: () -> Unit, modifier: Modifi
             )
             SecondaryButton(stringResource(R.string.library_import_photos), onImport, Modifier.fillMaxWidth(), icon = HeycamIcons.Gallery)
         },
-        footer = { Note(stringResource(R.string.library_stays_on_phone)) },
     )
 }

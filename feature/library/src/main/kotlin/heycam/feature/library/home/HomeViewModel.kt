@@ -6,6 +6,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import heycam.core.data.DocumentRepository
 import heycam.core.data.FolderRepository
 import heycam.core.domain.PageProcessor
+import heycam.core.domain.backup.BackupState
+import heycam.core.domain.backup.BackupStatus
 import heycam.core.model.DocumentId
 import heycam.core.model.DocumentSummary
 import heycam.core.model.Folder
@@ -37,6 +39,10 @@ internal data class HomeUiState(
     val documents: List<DocumentSummary> = emptyList(),
     val sort: SortOrder = SortOrder.UPDATED_DESC,
     val selection: Set<DocumentId> = emptySet(),
+    /** The backup for the dateline (account-sync design §5.11); null in a build without backup: "On this phone". */
+    val backup: BackupState? = null,
+    /** Documents with pages the full backup cannot take: flagged "Not backed up" (design §5.9). */
+    val notBackedUp: Set<DocumentId> = emptySet(),
 ) {
     val isEmpty: Boolean get() = loaded && latest == null && pinned.isEmpty() && sections.isEmpty() && documents.isEmpty()
     val visible: List<DocumentSummary> get() = listOfNotNull(latest) + pinned + sections.flatMap { it.preview } + documents
@@ -49,6 +55,7 @@ internal class HomeViewModel @Inject constructor(
     documents: DocumentRepository,
     folders: FolderRepository,
     processor: PageProcessor,
+    backupStatus: BackupStatus,
     private val savedState: SavedStateHandle,
 ) : ContentsViewModel(documents, folders, processor) {
 
@@ -64,7 +71,7 @@ internal class HomeViewModel @Inject constructor(
         }
     }
 
-    val state: StateFlow<HomeUiState> = combine(
+    private val library: Flow<HomeUiState> = combine(
         contents,
         documents.observeRecent(limit = 1),
         documents.observeStats(),
@@ -87,6 +94,14 @@ internal class HomeViewModel @Inject constructor(
             sort = order,
         )
         draft.copy(selection = pruneSelection(draft.visible))
+    }
+
+    val state: StateFlow<HomeUiState> = if (backupStatus.isAvailable) {
+        combine(library, backupStatus.state, backupStatus.notBackedUp) { home, backup, flagged ->
+            home.copy(backup = backup, notBackedUp = flagged)
+        }
+    } else {
+        library
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
     fun setSort(order: SortOrder) { savedState[KEY_SORT] = order }

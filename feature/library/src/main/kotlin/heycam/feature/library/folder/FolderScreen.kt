@@ -189,7 +189,7 @@ internal fun FolderScreen(
                 LazyColumn(column, contentPadding = PaddingValues(bottom = 16.dp)) {
                     items(state.subfolders, key = { "f${it.id.value}" }) { FolderRow(it, { f -> callbacks.onOpenFolder(f.id) }) }
                     items(state.documents, key = { "d${it.id.value}" }) {
-                        DocumentRow(it, format, today, it.id in state.selection, selecting, actions)
+                        DocumentRow(it, format, today, it.id in state.selection, selecting, actions, notBackedUp = it.id in state.notBackedUp)
                     }
                 }
             }

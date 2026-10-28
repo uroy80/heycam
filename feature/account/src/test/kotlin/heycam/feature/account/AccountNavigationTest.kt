@@ -1,10 +1,12 @@
 package heycam.feature.account
 
+import android.content.ComponentName
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -14,18 +16,53 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.dialog
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import dagger.hilt.android.AndroidEntryPoint
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
+import dagger.hilt.android.testing.HiltTestApplication
 import heycam.core.designsystem.HeycamTheme
 import heycam.core.designsystem.ThemeMode
+import heycam.core.testing.sync.FakeBackupController
+import javax.inject.Inject
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 
-/** The account graph's contract (design §3.6): every route has its screen, and the navigator moves as documented. */
+/**
+ * The account graph's contract (design §3.6): every route has its screen, and the navigator moves as documented. The
+ * screens get their view models from Hilt, with :core:testing's account and backup fakes in place of the real ones.
+ */
+@HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
+@Config(application = HiltTestApplication::class)
 class AccountNavigationTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule(order = 0) val hilt = HiltAndroidRule(this)
+
+    /** Robolectric resolves only declared activities; the test's own Hilt activity is declared here instead. */
+    @get:Rule(order = 1) val declared = object : ExternalResource() {
+        override fun before() {
+            val context = ApplicationProvider.getApplicationContext<HiltTestApplication>()
+            shadowOf(context.packageManager).addActivityIfNotPresent(ComponentName(context, AccountTestActivity::class.java))
+        }
+    }
+
+    @get:Rule(order = 2) val rule = createAndroidComposeRule<AccountTestActivity>()
+
+    @Inject lateinit var backup: FakeBackupController
+
+    /** RecoveryKeyRoute shows a key only while the controller holds one; without it the screen goes back. */
+    @Before
+    fun aKeyToShow() {
+        hilt.inject()
+        backup.keyToShow.value = FakeBackupController.KEY
+    }
 
     private lateinit var nav: NavHostController
 
@@ -125,3 +162,7 @@ class AccountNavigationTest {
         rule.onNodeWithText("confirmed: null").assertExists()
     }
 }
+
+/** A Hilt activity for the account screens' view models in tests. */
+@AndroidEntryPoint
+class AccountTestActivity : ComponentActivity()

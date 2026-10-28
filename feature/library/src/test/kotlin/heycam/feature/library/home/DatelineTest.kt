@@ -7,7 +7,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import heycam.core.domain.backup.BackupState
+import heycam.core.domain.backup.PauseReason
 import heycam.core.model.LibraryStats
+import java.time.Instant
 import heycam.feature.library.AtFontScale
 import org.junit.Rule
 import org.junit.Test
@@ -28,7 +31,7 @@ class DatelineTest {
     private val layouts = mutableListOf<TextLayoutResult>()
     private var counts: String? = null
 
-    private fun show(stats: LibraryStats, fontScale: Float = 1f) {
+    private fun show(stats: LibraryStats, fontScale: Float = 1f, backup: BackupState? = null) {
         rule.setContent {
             MaterialTheme {
                 AtFontScale(fontScale) {
@@ -38,6 +41,7 @@ class DatelineTest {
                         spokenDate = "Monday, October 26",
                         onTextLayout = { layouts += it },
                         onCounts = { counts = it },
+                        backup = backup,
                     )
                 }
             }
@@ -102,5 +106,43 @@ class DatelineTest {
     fun largestFontOnTheNarrowPhone() {
         show(LibraryStats(2, 5, 1_000), fontScale = 1.3f)
         assertNothingClipped()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun withBackupThePlaceSaysWhatTheBackupDoes() {
+        show(LibraryStats(42, 318, 1_000), backup = BackupState.UpToDate(Instant.EPOCH))
+        assertNothingClipped()
+        rule.onNodeWithContentDescription("Backed up, 42 documents, 318 pages, Monday, October 26").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w308dp-h640dp")
+    fun theLongestBackupStateFitsOnTheNarrowPhone() {
+        show(LibraryStats(42, 318, 1_000), backup = BackupState.Restoring(pagesDone = 1_204, pagesTotal = 3_318))
+        assertNothingClipped()
+        rule.onNodeWithContentDescription("Restoring · 1204 of 3318 pages", substring = true).assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp")
+    fun backupStatesAtDoubleSizeText() {
+        show(LibraryStats(2, 5, 1_000), fontScale = 2f, backup = BackupState.WaitingForWifi(pagesLeft = 40))
+        assertNothingClipped()
+        rule.onNodeWithContentDescription("Waiting for Wi-Fi", substring = true).assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun aPausedOrDetachedBackupReadsPlainly() {
+        show(LibraryStats(2, 5, 1_000), backup = BackupState.Paused(PauseReason.OFFLINE))
+        rule.onNodeWithContentDescription("Backup paused", substring = true).assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun aRemovedPhoneIsBackOnThisPhone() {
+        show(LibraryStats(2, 5, 1_000), backup = BackupState.Removed)
+        rule.onNodeWithContentDescription("On this phone", substring = true).assertExists()
     }
 }

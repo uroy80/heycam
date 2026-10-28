@@ -97,6 +97,20 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun aFullBackupReadsFull() = runTest {
+        account = FakeAccountSummary(isAvailable = true, initial = AccountState.SignedIn(verified))
+        backup = FakeBackupStatus(isAvailable = true, initial = BackupState.Full(usedBytes = 1L shl 30, quotaBytes = 1L shl 30))
+        val vm = viewModel()
+        assertThat(vm.uiState.value.account)
+            .isEqualTo(AccountSection.SignedIn("ada@example.com", verified = true, backupOn = true, backupFull = true))
+
+        backup.state.value = BackupState.Working(left = 3)
+        advanceUntilIdle()
+        assertThat(vm.uiState.value.account)
+            .isEqualTo(AccountSection.SignedIn("ada@example.com", verified = true, backupOn = true, backupFull = false))
+    }
+
+    @Test
     fun everyChoiceIsSaved() = runTest {
         val vm = viewModel()
         vm.setTheme(ThemeSetting.DAY_PAPER)

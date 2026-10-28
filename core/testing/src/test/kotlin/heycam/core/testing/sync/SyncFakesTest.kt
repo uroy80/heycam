@@ -22,8 +22,8 @@ class SyncFakesTest {
     fun newBackupShowsTheKeyAndConfirmsItsLastGroup() = runTest {
         assertThat(backup.turnOn()).isEqualTo(TurnOnResult.ShowRecoveryKey)
         assertThat(backup.keyToShow.value).isEqualTo(FakeBackupController.KEY)
-        assertThat(backup.confirmRecoveryKey("QR8S")).isEqualTo(KeyConfirmResult.Mismatch)
-        assertThat(backup.confirmRecoveryKey("tv0w")).isEqualTo(KeyConfirmResult.Saved)
+        assertThat(backup.confirmRecoveryKey("FMX6")).isEqualTo(KeyConfirmResult.Mismatch)
+        assertThat(backup.confirmRecoveryKey("9dkf")).isEqualTo(KeyConfirmResult.Saved)
         assertThat(backup.keyToShow.value).isNull()
         assertThat(backup.state.value).isInstanceOf(BackupState.UpToDate::class.java)
     }
@@ -32,9 +32,10 @@ class SyncFakesTest {
     fun aKeyTypedWithTheUsualSlips() = runTest {
         backup.turnOnResult = TurnOnResult.EnterRecoveryKey
         assertThat(backup.turnOn()).isEqualTo(TurnOnResult.EnterRecoveryKey)
-        assertThat(backup.enterRecoveryKey("7K3M Q9XA")).isEqualTo(KeyEntryResult.Typo)
-        assertThat(backup.enterRecoveryKey("7K3M-Q9XA-B2CD-EF4G-HJ5K-MN6P-QR8S-TV0X")).isEqualTo(KeyEntryResult.WrongKey)
-        assertThat(backup.enterRecoveryKey("7k3m q9xa b2cd ef4g hj5k mn6p qr8s tvow")).isEqualTo(KeyEntryResult.Unlocked)
+        assertThat(backup.enterRecoveryKey("0W4F BAV7")).isEqualTo(KeyEntryResult.Typo)
+        assertThat(backup.enterRecoveryKey("0W4F-BAV7-8M6F-MFC7-CZKS-1V34-FMX6-9DKG")).isEqualTo(KeyEntryResult.Typo) // checksum
+        assertThat(backup.enterRecoveryKey(FakeBackupController.OTHER_KEY)).isEqualTo(KeyEntryResult.WrongKey)
+        assertThat(backup.enterRecoveryKey("ow4f bav7 8m6f mfc7 czks lv34 fmx6 9dkf")).isEqualTo(KeyEntryResult.Unlocked)
     }
 
     @Test

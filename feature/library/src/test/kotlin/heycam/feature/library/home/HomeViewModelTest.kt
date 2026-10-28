@@ -3,15 +3,18 @@ package heycam.feature.library.home
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import heycam.core.domain.backup.BackupState
 import heycam.core.model.DocumentId
 import heycam.core.model.FolderId
 import heycam.core.model.SortOrder
+import heycam.feature.library.FakeBackupStatus
 import heycam.feature.library.FakeLibrary
 import heycam.feature.library.FakePageProcessor
 import heycam.feature.library.MainDispatcherRule
 import heycam.feature.library.contents.LibraryMessage
 import heycam.feature.library.folder
 import heycam.feature.library.summary
+import java.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -35,9 +38,10 @@ class HomeViewModelTest {
         folders = listOf(folder(10, "Bank", count = 1)),
     )
     private val processor = FakePageProcessor()
+    private var backup = FakeBackupStatus()
 
     private fun TestScope.viewModel(handle: SavedStateHandle = SavedStateHandle()): HomeViewModel {
-        val vm = HomeViewModel(library, library, processor, handle)
+        val vm = HomeViewModel(library, library, processor, backup, handle)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
         return vm
     }
@@ -174,5 +178,32 @@ class HomeViewModelTest {
             vm.rename(DocumentId(1), "New")
             assertThat(awaitItem()).isEqualTo(LibraryMessage.Failed)
         }
+    }
+
+    @Test
+    fun withoutBackupTheDatelineStaysAsItWas() = runTest {
+        backup.notBackedUp.value = setOf(DocumentId(4))
+        val state = viewModel().state.value
+        assertThat(state.backup).isNull()
+        assertThat(state.notBackedUp).isEmpty()
+    }
+
+    @Test
+    fun theBackupReachesTheDatelineAndTheFlags() = runTest {
+        backup = FakeBackupStatus(isAvailable = true, initial = BackupState.Working(left = 12))
+        val vm = viewModel()
+        assertThat(vm.state.value.backup).isEqualTo(BackupState.Working(left = 12))
+        assertThat(vm.state.value.notBackedUp).isEmpty()
+
+        backup.state.value = BackupState.Full(usedBytes = 1L shl 30, quotaBytes = 1L shl 30)
+        backup.notBackedUp.value = setOf(DocumentId(4))
+        assertThat(vm.state.value.backup).isInstanceOf(BackupState.Full::class.java)
+        assertThat(vm.state.value.notBackedUp).containsExactly(DocumentId(4))
+        // The library itself is unchanged.
+        assertThat(vm.state.value.latest!!.title).isEqualTo("Receipt")
+
+        backup.state.value = BackupState.UpToDate(Instant.EPOCH)
+        backup.notBackedUp.value = emptySet()
+        assertThat(vm.state.value.notBackedUp).isEmpty()
     }
 }

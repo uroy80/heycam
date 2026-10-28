@@ -31,6 +31,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import heycam.core.designsystem.HeycamTheme
 import heycam.core.designsystem.ThemeMode
+import heycam.core.domain.backup.BackupState
 import heycam.core.model.DocumentId
 import heycam.core.model.LibraryStats
 import heycam.core.model.SortOrder
@@ -79,7 +80,7 @@ class HomeScreenTest {
         var imported = false
         show(HomeUiState(loaded = true), HomeCallbacks(onScan = { scanned = true }, onImport = { imported = true }))
         rule.onNodeWithText("Scan your first page.").assertIsDisplayed()
-        rule.onNodeWithText("Scans stay on this phone").assertIsDisplayed()
+        rule.onNodeWithText("Scans stay on this phone").assertDoesNotExist() // owner's copy rule, 2026-10-29
         rule.onNodeWithText("Scan a document").performClick()
         rule.onNodeWithText("Import photos").performClick()
         assertThat(scanned).isTrue()
@@ -108,6 +109,27 @@ class HomeScreenTest {
         assertThat(spoken).startsWith("On this phone, 1 document, 1 page, ")
         assertThat(spoken).doesNotContain("pp")
         assertThat(spoken).doesNotContain("docs")
+    }
+
+    @Test
+    fun datelineFollowsTheBackup() {
+        show(full.copy(stats = LibraryStats(1, 1, 1_000), backup = BackupState.Working(left = 12)))
+        rule.onNodeWithContentDescription("Backing up · 12 left, 1 document, 1 page", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun documentsTheFullBackupCannotTakeAreFlagged() {
+        show(full.copy(backup = BackupState.Full(1L shl 30, 1L shl 30), notBackedUp = setOf(DocumentId(4), DocumentId(1))))
+        // The row's own sentence comes first; its flags follow as their own descriptions.
+        val flagged = SemanticsMatcher("ends Not backed up") { node ->
+            node.config[SemanticsProperties.ContentDescription].first().endsWith(", Not backed up")
+        }
+        rule.onNodeWithContentDescription("Latest: Receipt", substring = true).assert(flagged)
+        rule.onNodeWithContentDescription("Old lease", substring = true).assert(flagged)
+        rule.onNodeWithContentDescription("Passport copy", substring = true)
+            .assert(SemanticsMatcher("not flagged") { node ->
+                node.config[SemanticsProperties.ContentDescription].none { it.contains("Not backed up") }
+            })
     }
 
     @Test

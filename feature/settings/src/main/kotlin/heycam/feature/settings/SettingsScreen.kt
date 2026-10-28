@@ -186,7 +186,9 @@ internal fun SettingsScreen(
             onDismiss = { choosingScript = false },
         )
     }
-    if (showingData) YourDataDialog(onDismiss = { showingData = false })
+    if (showingData) {
+        YourDataDialog(backupOn = (state.account as? AccountSection.SignedIn)?.backupOn == true, onDismiss = { showingData = false })
+    }
 }
 
 /** First, and only in builds with sign-in (account-sync design §4.6). Every row opens the Account screen. */
@@ -205,7 +207,13 @@ private fun AccountRows(section: AccountSection, onOpenAccount: () -> Unit) {
                 RowDivider()
                 LinkRow(
                     label = stringResource(R.string.settings_backup),
-                    value = stringResource(if (section.backupOn) R.string.settings_backup_on else R.string.settings_backup_off),
+                    value = stringResource(
+                        when {
+                            section.backupFull -> R.string.settings_backup_full
+                            section.backupOn -> R.string.settings_backup_on
+                            else -> R.string.settings_backup_off
+                        },
+                    ),
                     onClick = onOpenAccount,
                 )
             }
@@ -399,11 +407,11 @@ private fun ScriptChoice(script: OcrScript?, chosen: Boolean, onClick: () -> Uni
 
 /** PLAN F10 "How heycam handles your data": the plain statement and the policy link, nothing more. */
 @Composable
-private fun YourDataDialog(onDismiss: () -> Unit) {
+private fun YourDataDialog(backupOn: Boolean, onDismiss: () -> Unit) {
     val context = LocalContext.current
     HeycamDialog(
         title = stringResource(R.string.settings_your_data),
-        text = stringResource(R.string.settings_your_data_statement),
+        text = stringResource(if (backupOn) R.string.settings_your_data_statement_backup else R.string.settings_your_data_statement),
         confirmLabel = stringResource(R.string.settings_ok),
         onConfirm = onDismiss,
         onDismissRequest = onDismiss,

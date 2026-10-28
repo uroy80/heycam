@@ -1,7 +1,10 @@
 package heycam.core.domain.backup
 
+import heycam.core.model.DocumentId
 import java.time.Instant
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * The backup as Settings, Library and the Home dateline show it (account-sync design §5.11), read-only.
@@ -12,7 +15,15 @@ interface BackupStatus {
     val isAvailable: Boolean
 
     val state: StateFlow<BackupState>
+
+    /**
+     * Documents with pages the backup cannot take while it is full (design §5.9): the Library flags them "Not backed
+     * up". Empty otherwise, also while pages are still on their way. None by default.
+     */
+    val notBackedUp: StateFlow<Set<DocumentId>> get() = NothingFlagged
 }
+
+private val NothingFlagged: StateFlow<Set<DocumentId>> = MutableStateFlow(emptySet<DocumentId>()).asStateFlow()
 
 /** One row of the design §5.11 table each; the screens own the words. */
 sealed interface BackupState {

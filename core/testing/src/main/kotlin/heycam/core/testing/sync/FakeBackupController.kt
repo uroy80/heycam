@@ -3,8 +3,11 @@ package heycam.core.testing.sync
 import heycam.core.account.AccountRepository
 import heycam.core.account.AuthResult
 import heycam.core.common.Clock
+import heycam.core.crypto.ParsedRecoveryKey
+import heycam.core.crypto.RecoveryKey
 import heycam.core.domain.backup.BackupState
 import heycam.core.domain.backup.BackupStatus
+import heycam.core.model.DocumentId
 import heycam.core.sync.BackupController
 import heycam.core.sync.BackupDevice
 import heycam.core.sync.BackupError
@@ -37,6 +40,7 @@ class FakeBackupController(
     override val question = MutableStateFlow<BackupQuestion?>(null)
     override val keyToShow = MutableStateFlow<ShownRecoveryKey?>(null)
     override val keyChangedNote = MutableStateFlow(false)
+    override val notBackedUp = MutableStateFlow<Set<DocumentId>>(emptySet())
 
     /** What [turnOn] answers; [TurnOnResult.ShowRecoveryKey] also puts [KEY] in [keyToShow]. */
     @Volatile var turnOnResult: TurnOnResult = TurnOnResult.ShowRecoveryKey
@@ -86,11 +90,13 @@ class FakeBackupController(
 
     override suspend fun enterRecoveryKey(typed: String): KeyEntryResult {
         failure("enterRecoveryKey")?.let { return KeyEntryResult.Failed(it) }
-        val entered = normalize(typed)
-        return when {
-            entered == normalize(acceptedKey) -> KeyEntryResult.Unlocked.also { state.value = BackupState.UpToDate(clock.now()) }
-            entered.length != KEY_LENGTH -> KeyEntryResult.Typo
-            else -> KeyEntryResult.WrongKey
+        // The real parser, so a typo is caught by its checksum as on a phone.
+        val entered = (RecoveryKey.parse(typed) as? ParsedRecoveryKey.Valid)?.key ?: return KeyEntryResult.Typo
+        return if (entered == (RecoveryKey.parse(acceptedKey) as? ParsedRecoveryKey.Valid)?.key) {
+            state.value = BackupState.UpToDate(clock.now())
+            KeyEntryResult.Unlocked
+        } else {
+            KeyEntryResult.WrongKey
         }
     }
 
@@ -172,8 +178,11 @@ class FakeBackupController(
     }
 
     companion object {
-        /** The key the fake shows: 8 groups of 4 Crockford Base32 characters. */
-        val KEY = ShownRecoveryKey(listOf("7K3M", "Q9XA", "B2CD", "EF4G", "HJ5K", "MN6P", "QR8S", "TV0W"))
+        /** The key the fake shows: a valid recovery key (its checksum matches), 8 groups of 4 Crockford Base32 characters. */
+        val KEY = ShownRecoveryKey(listOf("0W4F", "BAV7", "8M6F", "MFC7", "CZKS", "1V34", "FMX6", "9DKF"))
+
+        /** A valid key of another backup: [enterRecoveryKey] answers [KeyEntryResult.WrongKey]. */
+        const val OTHER_KEY = "3KMW R1YW 1S4C JR63 H308 NKJF B434 8TVY"
         const val KEY_LENGTH = 32
         const val MAX_DEVICES = 10
 
@@ -186,6 +195,7 @@ class FakeBackupController(
 /** [BackupStatus] for Settings and Library tests, which see only the status. */
 class FakeBackupStatus(override val isAvailable: Boolean = true, initial: BackupState = BackupState.Off) : BackupStatus {
     override val state = MutableStateFlow(initial)
+    override val notBackedUp = MutableStateFlow<Set<DocumentId>>(emptySet())
 }
 
 /** [SyncScheduler] that counts what it was asked. */

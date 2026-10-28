@@ -3,6 +3,41 @@ heycam contract changes (PLAN §4)
 Additive changes need the lead's approval; breaking changes also need an entry here. Newest first.
 Format: date · owner · kind · change · why · status.
 
+2026-10-29 · M8 · additive · :core:domain `BackupStatus.notBackedUp: StateFlow<Set<DocumentId>>`, with a default of
+  "none" in the interface, so UnavailableBackupController and every existing fake compile unchanged. The documents
+  whose pages the full backup cannot take (design §5.9); Home and folders flag them "Not backed up". The wave 3
+  controller fills it while the state is Full and leaves it empty otherwise. FakeBackupController and
+  FakeBackupStatus (:core:testing) expose it as a MutableStateFlow.
+  Why: design §5.9 needs a per-document answer that BackupState (one value for the whole backup) cannot carry.
+  Status: awaiting lead approval.
+
+2026-10-29 · M6/M8 · additive · :core:sync `TypedRecoveryKey.read(typed): Complete(groups) | Partial(characters) | Typo`
+  (and `TypedRecoveryKey.LENGTH`), a reader over :core:crypto's RecoveryKey.parse for EnterRecoveryKeyRoute: the
+  screen counts "12/32", shows "That key has a typo." from the checksum, and enables Unlock only for a whole key.
+  Unlocking still goes through BackupController.enterRecoveryKey.
+  Why: design §4.6; ModuleGraphRules keep :core:crypto away from features, so :core:sync hands them the parser.
+  Status: awaiting lead approval.
+
+2026-10-29 · M8 · behaviour · :core:testing FakeBackupController.KEY is now a valid recovery key (its checksum
+  matches; it was 32 arbitrary characters), `OTHER_KEY` is a valid key of another backup, and enterRecoveryKey reads
+  what is typed with the real RecoveryKey.parse: a checksum typo answers Typo, a valid other key WrongKey, as on a
+  phone. SyncFakesTest follows the new key.
+  Why: the Enter-key screen reads keys with the real parser, so the fake must hand out keys it accepts.
+  Status: awaiting lead approval.
+
+2026-10-29 · M8 · behaviour · :core:designsystem `StatusBanner` with an action: when the action would leave the line
+  less than half the banner, or more than two lines, the action moves under the line (end-aligned) instead of
+  squeezing it into a column of broken words (200 % text, long labels). Everything that fits looks as before: the
+  design-system, settings, document, scan, export and tools goldens verify unchanged.
+  Why: the backup banners ("This phone was removed." [Turn on backup]) broke words at 200 % text.
+  Status: awaiting lead approval.
+
+2026-10-29 · M8 · additive · :feature:library Home and folder rows take `notBackedUp` and Home's dateline a `backup`
+  state (internal); HomeViewModel and FolderViewModel inject :core:domain's BackupStatus. The dateline measures its
+  date first, and a place too long to share the line with it goes on a line of its own above the date.
+  Why: design §5.9, §5.11. Builds without backup (isAvailable false) show the dateline as in v0.1.
+  Status: awaiting lead approval.
+
 2026-10-29 · M1 · additive · account-sync contracts for the sign-in and backup teams (design §3.6, §4, §5.11, §6, §8):
   - :core:domain `account.AccountSummary` (isAvailable, state: StateFlow<AccountState>; AccountState Loading |
     SignedOut | SignedIn(Account); Account(uid, email, emailVerified, methods)) and `backup.BackupStatus`

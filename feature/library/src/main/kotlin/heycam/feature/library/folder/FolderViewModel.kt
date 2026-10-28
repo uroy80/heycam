@@ -7,6 +7,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import heycam.core.data.DocumentRepository
 import heycam.core.data.FolderRepository
 import heycam.core.domain.PageProcessor
+import heycam.core.domain.backup.BackupStatus
 import heycam.core.model.DocumentId
 import heycam.core.model.DocumentSummary
 import heycam.core.model.Folder
@@ -32,6 +33,8 @@ internal data class FolderUiState(
     val documents: List<DocumentSummary> = emptyList(),
     val sort: SortOrder = SortOrder.UPDATED_DESC,
     val selection: Set<DocumentId> = emptySet(),
+    /** Documents with pages the full backup cannot take: flagged "Not backed up" (account-sync design §5.9). */
+    val notBackedUp: Set<DocumentId> = emptySet(),
 ) {
     /** Top-level folders are depth 1. */
     val depth: Int get() = path.size + 1
@@ -45,6 +48,7 @@ internal class FolderViewModel @Inject constructor(
     documents: DocumentRepository,
     folders: FolderRepository,
     processor: PageProcessor,
+    backupStatus: BackupStatus,
     private val savedState: SavedStateHandle,
 ) : ContentsViewModel(documents, folders, processor) {
 
@@ -56,7 +60,8 @@ internal class FolderViewModel @Inject constructor(
         sort.flatMapLatest { documents.observeLibrary(folderId, it) },
         sort,
         selection,
-    ) { snapshot, order, _ ->
+        backupStatus.notBackedUp,
+    ) { snapshot, order, _, flagged ->
         val folder = snapshot.folder
         if (folder == null) {
             FolderUiState(loaded = true, missing = true, sort = order)
@@ -70,6 +75,7 @@ internal class FolderViewModel @Inject constructor(
                 documents = docs,
                 sort = order,
                 selection = pruneSelection(docs),
+                notBackedUp = if (backupStatus.isAvailable) flagged else emptySet(),
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FolderUiState())

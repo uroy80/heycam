@@ -78,11 +78,15 @@ class AccountCopyTest {
 
     @Test
     fun everyStringIsShortAndPlain() {
-        // Unit tests run in the module directory.
-        val xml = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File("src/main/res/values/strings.xml"))
-        val texts = listOf("string", "item").flatMap { tag ->
-            val nodes = xml.getElementsByTagName(tag)
-            (0 until nodes.length).map { (nodes.item(it) as Element).textContent }
+        // Unit tests run in the module directory. Every file of strings: the account and the backup screens.
+        val files = File("src/main/res/values").listFiles { file -> file.name.startsWith("strings") }.orEmpty()
+        assertThat(files.map { it.name }).containsAtLeast("strings.xml", "strings_backup.xml")
+        val texts = files.flatMap { file ->
+            val xml = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
+            listOf("string", "item").flatMap { tag ->
+                val nodes = xml.getElementsByTagName(tag)
+                (0 until nodes.length).map { (nodes.item(it) as Element).textContent }
+            }
         }
         assertThat(texts).isNotEmpty()
         val filler = Regex(

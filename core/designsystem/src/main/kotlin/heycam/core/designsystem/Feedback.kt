@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -51,6 +52,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -61,6 +63,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -358,6 +361,8 @@ fun LoadBar(modifier: Modifier = Modifier, progress: Float? = null, contentDescr
  * One short status line on sheet stock: the scanner or text models downloading, text being read, or an error with
  * a way out. [busy] adds the sliding [LoadBar]; a [progress] (0..1) fills it and prints the percentage in mono. An
  * error gets the accent wash, an error icon and a 3 dp accent bar at the start edge. Changes are announced politely.
+ * When the action would leave the line less than half the banner, or more than two lines (large text, a long label),
+ * the action moves under the line instead of squeezing it into a narrow column.
  */
 @Composable
 fun StatusBanner(
@@ -386,43 +391,76 @@ fun StatusBanner(
                 }
             },
     ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = HeycamSize.touch)
-                .padding(start = 14.dp, end = if (actionLabel != null) 8.dp else 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (glyph != null) {
-                Icon(glyph, contentDescription = null, tint = if (isError) c.accent else c.ink, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(10.dp))
-            }
-            Text(
-                text = text,
-                style = Heycam.type.label,
-                color = c.ink,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(vertical = 10.dp)
-                    .semantics { liveRegion = LiveRegionMode.Polite },
-            )
-            if (progress != null && actionLabel == null) {
-                val percent = (progress.coerceIn(0f, 1f) * 100).roundToInt()
+        val line = @Composable { withAction: Boolean ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = HeycamSize.touch)
+                    .padding(start = 14.dp, end = if (actionLabel != null) 8.dp else 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (glyph != null) {
+                    Icon(glyph, contentDescription = null, tint = if (isError) c.accent else c.ink, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(10.dp))
+                }
                 Text(
-                    text = "$percent%",
-                    style = Heycam.type.figureStrong,
-                    color = c.muted,
-                    modifier = Modifier.padding(start = 8.dp).clearAndSetSemantics {},
+                    text = text,
+                    style = Heycam.type.label,
+                    color = c.ink,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(vertical = 10.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
                 )
+                if (progress != null && actionLabel == null) {
+                    val percent = (progress.coerceIn(0f, 1f) * 100).roundToInt()
+                    Text(
+                        text = "$percent%",
+                        style = Heycam.type.figureStrong,
+                        color = c.muted,
+                        modifier = Modifier.padding(start = 8.dp).clearAndSetSemantics {},
+                    )
+                }
+                if (withAction && actionLabel != null && onAction != null) {
+                    Spacer(Modifier.width(8.dp))
+                    TextButton(actionLabel, onAction, color = if (isError) c.accent else c.ink)
+                }
             }
-            if (actionLabel != null && onAction != null) {
-                Spacer(Modifier.width(8.dp))
-                TextButton(actionLabel, onAction, color = if (isError) c.accent else c.ink)
+        }
+        if (actionLabel != null && onAction != null) {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                // What the line keeps beside the action: the start and end padding, the glyph and the action itself.
+                val measurer = rememberTextMeasurer()
+                val density = LocalDensity.current
+                val action = with(density) {
+                    measurer.measure(actionLabel, Heycam.type.button.copy(fontSize = 14.sp), maxLines = 1).size.width.toDp()
+                } + ACTION_CHROME
+                val words = with(density) { measurer.measure(text, Heycam.type.label, maxLines = 1).size.width.toDp() }
+                val room = maxWidth - 22.dp - (if (glyph != null) 30.dp else 0.dp)
+                // Beside the action the line keeps at least half the banner and needs two lines at most.
+                if (room - action >= room / 2 && words <= (room - action) * 2) {
+                    line(true)
+                } else {
+                    Column(Modifier.fillMaxWidth()) {
+                        line(false)
+                        TextButton(
+                            actionLabel,
+                            onAction,
+                            modifier = Modifier.align(Alignment.End).padding(end = 8.dp),
+                            color = if (isError) c.accent else c.ink,
+                        )
+                    }
+                }
             }
+        } else {
+            line(false)
         }
         if (busy || progress != null) LoadBar(progress = progress, contentDescription = text)
     }
 }
+
+/** A banner action beside its line: the 8 dp gap before it and the TextButton's 4 dp on each side. */
+private val ACTION_CHROME = 16.dp
 
 /** An empty "picture box": a page with ink lines inside red printer's crop marks. Decorative. */
 @Composable
