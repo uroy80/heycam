@@ -1,21 +1,22 @@
 #!/usr/bin/env bash
-# Go-live check for what the app, the listing and the privacy policy link to (docs/RELEASE-CHECKLIST.txt §3).
+# Go-live check for what the app, the listing and the Play forms link to (docs/RELEASE-CHECKLIST.txt §3).
 # Read-only: it fetches, compares and reports. Run it from a checkout of main after pushing and deploying.
 #
 #   scripts/check-go-live.sh
 #
-# - github.com/uroy80/heycam has main at this checkout's main. The policy's history link, the site's Source links,
-#   About -> Source code and the listing all point there, so main goes up before the policy does.
-# - https://heycam.edgr.in serves docs/ exactly as it is here (the home page, the privacy policy and every file in
-#   docs/assets/), each with 200, and the pages with the site's Content-Security-Policy.
-# - The policy's "Last updated" date says the same in its datetime and its text, is not in the future, and is not
-#   older than the last commit that changed the policy.
+# - github.com/uroy80/heycam has main at this checkout's main. The pages' history links, the site's Source link,
+#   About -> Source code and the listing all point there, so main goes up before the pages do.
+# - https://heycam.edgr.in serves docs/ exactly as it is here (every page: the home page, the privacy policy, the
+#   terms and the account deletion page, and every file in docs/assets/), each with 200 and no Cloudflare challenge
+#   (Google fetches the policy, the terms and the deletion page), and the pages with the site's
+#   Content-Security-Policy.
+# - The policy's and the terms' "Last updated" dates say the same in their datetime and their text, are not in the
+#   future, and are not older than the last commit that changed that page.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 repo=https://github.com/uroy80/heycam
 site=https://heycam.edgr.in
-policy=docs/privacy/index.html
 failed=0
 ok() { echo "ok    $*"; }
 fail() {
@@ -41,6 +42,8 @@ serves() { # path on the site, file in docs/
   local url="$site$1" status
   if ! status="$(curl -sS --max-time 20 -o "$tmp/body" -D "$tmp/headers" -w '%{http_code}' "$url")"; then
     fail "$url: no answer"
+  elif grep -qi '^cf-mitigated: *challenge' "$tmp/headers"; then
+    fail "$url: Cloudflare answers with a challenge, which Google's fetch cannot pass"
   elif [[ "$status" != 200 ]]; then
     fail "$url: HTTP $status"
   elif [[ "$2" == *.html ]] && ! grep -qi "^content-security-policy: default-src 'none';" "$tmp/headers"; then
@@ -51,39 +54,47 @@ serves() { # path on the site, file in docs/
     ok "$url"
   fi
 }
-serves / docs/index.html
-serves /privacy/ "$policy"
+# Every page: docs/index.html is /, docs/terms/index.html is /terms/.
+while IFS= read -r page; do
+  path="${page#docs}"
+  serves "${path%index.html}" "$page"
+done < <(find docs -name index.html ! -path 'docs/assets/*' | sort)
 while IFS= read -r file; do
   serves "/${file#docs/}" "$file"
 done < <(find docs/assets -type f ! -name '.*' | sort)
 
-# The policy's date
-stamp="$(grep -oE '<time datetime="[0-9]{4}-[0-9]{2}-[0-9]{2}">[0-9]{1,2} [A-Z][a-z]+ [0-9]{4}</time>' "$policy" | head -n 1 || true)"
-if [[ -z "$stamp" ]]; then
-  fail "$policy has no <time datetime=\"YYYY-MM-DD\">D Month YYYY</time>"
-else
+# The dates
+months=(January February March April May June July August September October November December)
+dated() { # a page with "Last updated <time datetime="YYYY-MM-DD">D Month YYYY</time>"
+  local page="$1" stamp iso day month year number="" changed i
+  stamp="$(grep -oE '<time datetime="[0-9]{4}-[0-9]{2}-[0-9]{2}">[0-9]{1,2} [A-Z][a-z]+ [0-9]{4}</time>' "$page" |
+    head -n 1 || true)"
+  if [[ -z "$stamp" ]]; then
+    fail "$page has no <time datetime=\"YYYY-MM-DD\">D Month YYYY</time>"
+    return
+  fi
   iso="$(sed -E 's/.*datetime="([^"]+)".*/\1/' <<<"$stamp")"
   read -r day month year <<<"$(sed -E 's/.*>([^<]+)<\/time>/\1/' <<<"$stamp")"
-  months=(January February March April May June July August September October November December)
-  number=""
   for i in "${!months[@]}"; do
     if [[ "${months[$i]}" == "$month" ]]; then number="$(printf '%02d' $((i + 1)))"; fi
   done
-  changed="$(git log -1 --format=%cs -- "$policy")"
+  changed="$(git log -1 --format=%cs -- "$page")"
   if [[ "$iso" != "$year-$number-$(printf '%02d' $((10#$day)))" ]]; then
-    fail "$policy: datetime $iso and text \"$day $month $year\" differ"
+    fail "$page: datetime $iso and text \"$day $month $year\" differ"
   elif [[ "$iso" > "$(date +%F)" ]]; then
-    fail "$policy: Last updated $iso is in the future"
+    fail "$page: Last updated $iso is in the future"
   elif [[ "$iso" < "$changed" ]]; then
-    fail "$policy: Last updated $iso, but the policy changed on $changed"
+    fail "$page: Last updated $iso, but the page changed on $changed"
   else
-    ok "$policy: Last updated $iso"
+    ok "$page: Last updated $iso"
   fi
-fi
+}
+dated docs/privacy/index.html
+dated docs/terms/index.html
 
 if ((failed)); then
   echo "Not live yet: fix the lines marked FAIL, then run this again."
 else
-  echo "Live: the source, the site and the policy match this checkout."
+  echo "Live: the source, the site and the dates match this checkout."
 fi
 exit "$failed"

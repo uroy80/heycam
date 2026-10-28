@@ -50,4 +50,32 @@ none.
 
 Copy rules: say what the app does today, in short plain sentences. No "best", "#1", "free", rankings,
 testimonials or other apps' names. Keep the honest limits (Play services and RAM, the five scripts, ML Kit
-diagnostics).
+diagnostics). No reassurance filler ("stays on your phone", "never leaves", "private", "no tracking") and no
+retention periods: those facts are in the privacy policy and Data safety. `StoreListingTest` checks both.
+
+## When backup ships
+
+The listing above is for the sign-in release, where backup is off. Once a phone has shown backup working
+(docs/RELEASE-CHECKLIST.txt §7), add these to `full-description.txt`, then run `StoreListingTest`.
+
+Before `YOURS`:
+
+```
+BACKUP (OPTIONAL)
+• Sign in with Google or email
+• Back up your scans and open them on your other phones
+• End-to-end encrypted, with your own recovery key
+• Turn backup off or delete it in Settings
+```
+
+The last `GOOD TO KNOW` line becomes:
+
+```
+• Scans are not in your phone's Google backup. Turn on heycam backup or export anything you want to keep elsewhere.
+```
+
+Release notes for that release (`whatsnew/whatsnew-en-US`):
+
+```
+Optional backup: sign in with Google or email to back up your scans, end-to-end encrypted, and open them on your other phones.
+```

@@ -45,6 +45,17 @@ class StoreListingTest {
         }
     }
 
+    /** The owner's copy rule ([CopyRule]): no reassurance filler and no retention periods. */
+    @Test
+    fun copyHasNoReassuranceFillerOrRetentionPeriods() {
+        val copy = listOf("title.txt", "short-description.txt", "full-description.txt").associateWith { text(it) } +
+            ("whatsnew-en-US" to store.resolve("whatsnew/whatsnew-en-US").readText())
+        copy.forEach { (name, words) ->
+            assertWithMessage("$name says").that(CopyRule.fillerIn(words)).isEmpty()
+            assertWithMessage("$name gives a retention period").that(CopyRule.retentionIn(words)).isNull()
+        }
+    }
+
     /**
      * Features ML Kit's scanner does not document and no device run has shown. Its full mode erases stains and
      * fingers; shadow removal is not on Google's list. Take a word off only with a device check recorded.
