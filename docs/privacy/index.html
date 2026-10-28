@@ -39,10 +39,16 @@
 
   <h2>What Google ML Kit sends to Google</h2>
   <p>Google ML Kit and Google Play services send Google diagnostics and usage information about how ML Kit is
-    working: device information (such as manufacturer, model and Android version), app information (such as package
-    name and app version), device or per-installation identifiers, performance metrics, API settings, input and
-    output sizes, feature versions, event types and error codes. Google says this is sent over HTTPS and used for
-    diagnostics and usage analytics. Images and recognised text are not on Google's list. Details:
+    working:</p>
+  <ul>
+    <li>device information, such as manufacturer, model and Android version;</li>
+    <li>app information, such as package name and app version;</li>
+    <li>device or per-installation identifiers;</li>
+    <li>performance metrics, API settings, input and output sizes, feature versions, event types and error
+      codes.</li>
+  </ul>
+  <p>Google says this is sent over HTTPS and used for diagnostics and usage analytics. Images and recognised text
+    are not on Google's list. Details:
     <a href="https://developers.google.com/ml-kit/android-data-disclosure">Google ML Kit data disclosure</a> and
     <a href="https://policies.google.com/privacy">Google's privacy policy</a>.</p>
   <p>The scanner and some text-recognition models download once from Google Play services, which needs an internet
@@ -76,7 +82,7 @@
   <p>All of it is encrypted on your phone before upload (end-to-end encryption), and only your phones and your
     recovery key hold the keys. To run sync, our systems see your account ID, how many items, files and phones you
     have, their sizes, and when they changed.</p>
-  <p>Your recovery key is shown to you once and is not sent to us. Without it and every phone that has your backup,
+  <p>Your recovery key is shown to you once; we never receive it. Without it and every phone that has your backup,
     nobody can open the backup. If your phone supports it, heycam also stores the key in Google's Block Store,
     which Google backs up end-to-end encrypted with your screen lock, so a phone restored from your Google backup
     can open your backup without typing the key.</p>
@@ -100,10 +106,9 @@
     to heypdf are processed on heypdf's server, under heypdf's own privacy policy.</p>
 
   <h2>Permissions</h2>
-  <p>heycam asks you for no permissions. Its install includes internet and network-state access, which heycam uses
-    for your account, and Google Play services and ML Kit use for the downloads and diagnostics above. It also
-    includes permission to keep the phone awake briefly and to start after a restart, which come with Android's
-    WorkManager library.</p>
+  <p>heycam asks you for no permissions. Its install includes internet and network-state access, for your account
+    and for the Google Play services and ML Kit downloads and diagnostics above. Android's WorkManager library adds
+    permission to keep the phone awake briefly and to start after a restart.</p>
   <!-- backup-on
   <p>heycam uses WorkManager to finish backups in the background.</p>
   backup-on -->
@@ -124,7 +129,8 @@
       minutes and always within 7 days. Deleted backup files can remain in Google's storage recovery copies for up
       to 7 days, and backup records in our daily database backups for up to 7 days.</li>
     backup-on -->
-    <li>Uninstalling heycam removes all of its data from the phone. It doesn't delete your account.</li>
+    <li>Uninstalling heycam removes all of its data from the phone. It doesn't delete your account or anything
+      stored in it.</li>
   </ul>
 
   <h2>Backups and new phones</h2>
@@ -151,7 +157,8 @@
   <p>In Settings → Account you can sign out or delete your account. Without the app, see
     <a href="/delete-account/">heycam.edgr.in/delete-account</a>.</p>
   <!-- backup-on
-  <p>In Settings → Account you can also turn off backup, or delete your backup and keep your account.</p>
+  <p>In Settings → Account you can also turn off backup, which withdraws your consent to it, or delete your backup
+    and keep your account.</p>
   backup-on -->
   <p>You can ask us for a copy of your account data, ask us to correct or delete it, withdraw your consent by
     deleting your account, or name someone to act for you, by writing to

@@ -65,12 +65,11 @@ Run for every release candidate (vX.Y.Z tag). Attach the results to the release 
        changed, forcing restart" in logcat; seen on the emulator right after an install); if heycam closes, record
        it in docs/device-pass.txt, and check the page is read after reopening.
    [ ] Settings → Licences opens every licence.
-   [ ] Signed out, flight mode after install: everything works except first-time module downloads, and there is
-       no Firebase traffic (adb logcat | grep -i firebase shows no network lines).
+   [ ] Flight mode after install: everything works except first-time module downloads.
    [ ] Sign-in (from the sign-in release on): Continue with Google; email create, verify, sign in, reset password;
        re-auth with another Google account shows "Choose {email} to continue."; Settings → Account → Delete
-       account, after which the user is gone from Firebase console → Authentication. The paths the site and the
-       Play forms name (Settings → Account → Delete account) still match the app.
+       account, after which the user is gone from Firebase console → Authentication. The labels and paths the
+       site and the Play forms name (docs/CONTRACT-CHANGES.txt, 2026-10-29 · M4) still match the app.
    [ ] Quick Settings tile "Scan" (also from the lock screen: asks to unlock first); shortcuts Scan, Import, Search.
    [ ] TalkBack pass over Home, Review, Document, Text, Export, Tools, Settings; record it in
        docs/accessibility.txt (date, phone, Android and TalkBack versions, what failed).
@@ -145,13 +144,30 @@ Run for every release candidate (vX.Y.Z tag). Attach the results to the release 
    [ ] Hand back the values of design §2.4 (project IDs and numbers, app IDs, API keys, web client IDs, the action
        domain); the fingerprints go in docs/signing-fingerprints.txt. App Check debug tokens and the reviewer
        password never go in the repo, a chat or a CI log.
-   [ ] The build: CI green; release.yml builds the bundle with -Pheycam.backupEnabled=false (design §3.4; check
-       the build step's command line).
+   [ ] The build: CI green; release.yml's bundle step passes
+         -Pheycam.accountsEnabled=true -Pheycam.backupEnabled=false
+       (check the :app:bundleRelease command line in the run's log). Unset, both flags are off in a release build
+       (build-logic AccountFlags), which then has no sign-in while the Play forms below declare it, and review
+       fails. release.yml passes neither today: wave 3 (M1, which owns the flags) adds them before the v0.2.0 tag.
+   [ ] Signed out and online, Firebase never starts: NoFirebaseWhenSignedOutTest (wave 3) green in the R8 device
+       run, built with the release's flags:
+         ./gradlew -Pheycam.testBuildType=release -Pheycam.accountsEnabled=true -Pheycam.backupEnabled=false \
+           :app:connectedReleaseAndroidTest
+       Optional: a per-app capture of a signed-out session on the phone (PCAPdroid) shows no request to
+       identitytoolkit, securetoken, firebaseappcheck or firestore.googleapis.com (ML Kit's own diagnostics are
+       expected).
    [ ] Review docs/terms/index.html yourself or with a lawyer: it is a plain-language draft, not legal advice.
        Set the <time> of the terms and of the policy to the deploy day and commit.
-   [ ] Deploy the site from that commit (§0) and run scripts/check-go-live.sh. Cloudflare must never challenge
-       /privacy/, /terms/ or /delete-account/, because Google fetches them (the script fails on a challenge it
-       gets).
+   [ ] Cloudflare, zone edgr.in, before the deploy. Google fetches /privacy/, /terms/ and /delete-account/ for
+       Play and for branding verification, so nothing may challenge them:
+       - Security → Bots: Bot Fight Mode off. It covers the whole zone (heyp and heypdf too), and no WAF rule or
+         Page Rule can skip it.
+       - Security → WAF: no custom rule, rate limit or Security Level ("I'm Under Attack") that challenges
+         heycam.edgr.in. If one must stay, put first a custom rule for hostname heycam.edgr.in and those three
+         paths with action Skip: all remaining custom rules, all rate limiting rules, all managed rules, all
+         Super Bot Fight Mode rules, and the products Security Level and Browser Integrity Check.
+   [ ] Deploy the site from that commit (§0) and run scripts/check-go-live.sh. Its challenge check only shows
+       that your Mac is not challenged; the Cloudflare settings above are what let Google's fetchers through.
    [ ] Google Auth Platform, prod (step 9), once the pages are live: Branding (app name heycam, the support email,
        home page https://heycam.edgr.in/, privacy policy https://heycam.edgr.in/privacy/, terms of service
        https://heycam.edgr.in/terms/, authorised domain edgr.in, developer contact support@edgr.in); Audience:
@@ -188,7 +204,7 @@ Run for every release candidate (vX.Y.Z tag). Attach the results to the release 
        READ_GSERVICES breaks nothing on API 28 and 37; App Check metrics show verified requests. Record it in
        docs/device-pass.txt.
    [ ] Reviewer account, before the closed-test submission: create the mailbox play-review@edgr.in; in the
-       internal build, Settings → Sign in → Create an account with that address and the password from your
+       internal build, Settings → Sign in → Create account with that address and the password from your
        password manager; open the verification link in that mailbox. Do it again if a reviewer deletes it.
        (firebase/admin/reset-reviewer.mjs also empties a backup in Storage, which needs Blaze: from §7 on.)
    [ ] Then the closed test with this build (§5).
@@ -203,6 +219,8 @@ Run for every release candidate (vX.Y.Z tag). Attach the results to the release 
    [ ] A dev user deleted in the Firebase console fires onAuthUserDeleted (its log line; heycam_users/{uid} is
        empty), and so does an in-app deletion; record both in the design (§1.2, §8.3). From now on run
        delete-by-email.mjs without --no-wait.
+   [ ] The build: release.yml's bundle step passes -Pheycam.accountsEnabled=true -Pheycam.backupEnabled=true
+       (check the :app:bundleRelease command line); otherwise backup stays hidden. Also in the R8 device run (§6).
    [ ] Publish the backup paragraphs of the site: from the repository root,
          perl -ni -e 'print unless /^\s*(<!-- backup-on|backup-on -->)\s*$/' docs/*/index.html
        then run :core:designsystem:testDebugUnitTest (SitePagesTest), set the dates of the policy and the terms,

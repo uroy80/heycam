@@ -3,6 +3,24 @@ heycam contract changes (PLAN §4)
 Additive changes need the lead's approval; breaking changes also need an entry here. Newest first.
 Format: date · owner · kind · change · why · status.
 
+2026-10-29 · M4 · additive · what the site (docs/) and the Play forms (RELEASE-CHECKLIST §6, §7) name, which the app
+  and the build must keep matching (account-sync design §8.2, §10):
+  - URLs: https://heycam.edgr.in/privacy/; /terms/ (the Terms links on AccountRoute signed out, CreateAccountRoute
+    and About); /delete-account/ (Play's delete account URL) and, from Gate B, /delete-account/#backup.
+  - In-app labels and paths: the Settings row reads "Sign in" signed out and "Account" signed in. Settings → Sign in →
+    Sign in with email / Create account / Continue with Google; Settings → Account → Delete account (the deletion
+    page says "Sign in, then Settings → Account → Delete account"). From Gate B: Settings → Account → Delete backup,
+    and Account → Backup → Turn on backup.
+  - What the policy states about the sign-in build: Google sign-in asks only openid, email and profile; App Check
+    with Play Integrity sends a token with Firebase requests from the first sign-in; the release manifest has
+    WAKE_LOCK and RECEIVE_BOOT_COMPLETED (WorkManager); Firebase never starts while signed out.
+  - Build flags: release.yml's bundle step passes -Pheycam.accountsEnabled=true -Pheycam.backupEnabled=false for the
+    sign-in release (Gate A) and both true from Gate B; unset, a release build has no sign-in. M1 (wave 3) edits
+    .github/workflows/release.yml before the v0.2.0 tag.
+  Why: wave 2 (M4). A path, label or URL that drifts from the site and the Play forms fails Play's account
+  deletion and sign-in review; a build without the flags ships no sign-in while the forms declare it.
+  Status: awaiting lead approval.
+
 2026-10-28 · M5 · behaviour · :core:data sync store corrections to the account-sync design (§5.3, §5.4):
   - SyncStore.apply keeps a received tombstone as a pushed sync_tombstone row (the design deleted it), so a page
     order or a folder move that arrives a pull after a delete never waits for what is gone, and no order this

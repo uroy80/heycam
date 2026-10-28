@@ -81,6 +81,18 @@ class SitePagesTest {
         }
     }
 
+    /**
+     * Google's branding verification for the sign-in screen (support.google.com/cloud/answer/15549049) wants the
+     * home page to describe the app and link its privacy policy, so the link sits in the page, not only the footer.
+     */
+    @Test
+    fun homePageLinksThePolicyInItsBody() {
+        val main = files.getValue("/").readText().substringAfter("<main class=\"article\">").substringBefore("</main>")
+        assertThat(main).contains("<p class=\"lede\">")
+        assertThat(main.substringAfter("<ul class=\"links\">").substringBefore("</ul>"))
+            .contains("<li><a href=\"/privacy/\">Privacy policy</a></li>")
+    }
+
     @Test
     fun linksAndAnchorsResolve() = forEachPage { stage, path, html ->
         val visible = withoutComments(html)
@@ -186,7 +198,8 @@ class SitePagesTest {
     fun deletionPageHasWhatPlayAsksFor() {
         val served = withoutComments(stages.getValue("served").getValue("/delete-account/"))
         assertThat(served).contains("heycam: Document Scanner · Usham Roy")
-        assertThat(served).contains("Settings → Account → Delete account")
+        // Signed out, the Settings row reads "Sign in", not "Account".
+        assertThat(served).contains("Sign in, then Settings → Account → Delete account")
         assertThat(served).contains("href=\"mailto:support@edgr.in?subject=Delete%20my%20heycam%20account\"")
         assertThat(served).contains("<h2>What is deleted</h2>")
         assertThat(served).contains("<h2>What is kept</h2>")
