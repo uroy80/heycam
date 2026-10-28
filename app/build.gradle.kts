@@ -69,8 +69,10 @@ if (testOnMinifiedBuild) {
 dependencies {
     listOf(
         ":core:model", ":core:common", ":core:designsystem", ":core:data", ":core:imaging", ":core:ocr",
-        ":core:scanner", ":core:pdf", ":core:export", ":core:domain", ":core:security",
+        ":core:scanner", ":core:pdf", ":core:export", ":core:domain", ":core:security", ":core:crypto", ":core:account",
+        ":core:sync",
         ":feature:library", ":feature:scan", ":feature:document", ":feature:export", ":feature:tools", ":feature:settings",
+        ":feature:account",
     ).forEach { implementation(project(it)) }
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

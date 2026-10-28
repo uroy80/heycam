@@ -32,7 +32,7 @@ private val noInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp)
 
 private val settingsActions = SettingsActions(
     onBack = {}, onTheme = {}, onOcrScript = {}, onAutoText = {}, onDefaultFilter = {}, onDownloadModels = {},
-    onExportSize = {}, onExportPageSize = {}, onExportMargin = {}, onExportSearchable = {}, onOpenStorage = {}, onOpenAbout = {},
+    onExportSize = {}, onExportPageSize = {}, onExportMargin = {}, onExportSearchable = {}, onOpenAccount = {}, onOpenStorage = {}, onOpenAbout = {},
 )
 
 @Composable

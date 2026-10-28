@@ -89,6 +89,7 @@ class SettingsScreenTest {
                         onExportPageSize = { calls += "page $it" },
                         onExportMargin = { calls += "margin $it" },
                         onExportSearchable = { calls += "searchable $it"; save { s -> s.copy(exportDefaults = s.exportDefaults.copy(searchable = it)) } },
+                        onOpenAccount = { calls += "account" },
                         onOpenStorage = { calls += "storage" },
                         onOpenAbout = { calls += "about" },
                     ),
@@ -110,6 +111,42 @@ class SettingsScreenTest {
             rule.onNode(isHeading() and hasContentDescription(group)).performScrollTo().assertIsDisplayed()
         }
         rule.onNode(isHeading() and hasText("Settings")).assertIsDisplayed()
+    }
+
+
+    @Test
+    fun noAccountSectionWithoutSignIn() {
+        show(loaded)
+        rule.onNode(isHeading() and hasContentDescription("Account")).assertDoesNotExist()
+        rule.onNodeWithText("Sign in").assertDoesNotExist()
+    }
+
+    @Test
+    fun accountSectionComesFirstAndOpensTheAccount() {
+        show(loaded.copy(account = AccountSection.SignedOut))
+        val head = rule.onNode(isHeading() and hasContentDescription("Account")).getUnclippedBoundsInRoot().top
+        val appearance = rule.onNode(isHeading() and hasContentDescription("Appearance")).getUnclippedBoundsInRoot().top
+        assertThat(head).isLessThan(appearance)
+        rule.onNodeWithText("Sign in").assert(hasClickAction()).performClick()
+        assertThat(calls).containsExactly("account")
+    }
+
+    @Test
+    fun signedInShowsTheEmailOrWhatIsMissing() {
+        show(loaded.copy(account = AccountSection.SignedIn("ada@example.com", verified = true, backupOn = false)))
+        rule.onNodeWithText("ada@example.com").assertIsDisplayed()
+        rule.onNodeWithText("Backup").assertIsDisplayed()
+        rule.onNodeWithText("Off").assertIsDisplayed()
+        rule.onNodeWithText("Backup").performClick()
+        assertThat(calls).containsExactly("account")
+    }
+
+    @Test
+    fun unverifiedAccountAsksForTheLinkAndHasNoBackupRow() {
+        show(loaded.copy(account = AccountSection.SignedIn("ada@example.com", verified = false, backupOn = false)))
+        rule.onNodeWithText("Verify your email").assertIsDisplayed()
+        rule.onNodeWithText("ada@example.com").assertDoesNotExist()
+        rule.onNodeWithText("Backup").assertDoesNotExist()
     }
 
     @Test

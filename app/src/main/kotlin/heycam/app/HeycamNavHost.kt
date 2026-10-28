@@ -16,6 +16,8 @@ import heycam.core.model.DocumentId
 import heycam.core.model.ImportTarget
 import heycam.core.model.PageId
 import heycam.core.scanner.ScanRequest
+import heycam.feature.account.accountGraph
+import heycam.feature.account.navigateToAccount
 import heycam.feature.document.DocumentRoute
 import heycam.feature.document.PageViewerRoute
 import heycam.feature.document.documentGraph
@@ -70,7 +72,12 @@ internal fun NavGraphBuilder.heycamGraph(navController: NavController, scan: Sca
     )
     exportGraph(navController)
     toolsGraph()
-    settingsGraph(navController, onOpenTrash = { navController.navigate(TrashRoute) })
+    settingsGraph(
+        navController,
+        onOpenTrash = { navController.navigate(TrashRoute) },
+        onOpenAccount = { navController.navigateToAccount() },
+    )
+    accountGraph(navController)
     documentPicker(
         onPicked = { tool, documentId -> navController.openPicked(tool, documentId) },
         onDismiss = { navController.popBackStack() },

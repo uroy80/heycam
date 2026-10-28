@@ -24,7 +24,12 @@ updates:
       day: monday
     cooldown:
       default-days: 14
+    # A dependency joins the first group it matches, so the narrower groups come first.
     groups:
+      identity:
+        patterns: ["androidx.credentials*", "com.google.android.libraries.identity*"]
+      firebase:
+        patterns: ["com.google.firebase*"]
       androidx:
         patterns: ["androidx.*"]
       kotlin:

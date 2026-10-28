@@ -55,6 +55,9 @@ class OpenSourceLicencesTest {
         assertThat(names).containsAtLeast(
             "Coil", "Okio", "Protocol Buffers", "Liberation Sans", "SQLite",
             "Accompanist Drawable Painter", "javax.inject", "Jakarta Dependency Injection",
+            // Sign-in and backup (account-sync design §3.2).
+            "Credential Manager and WorkManager", "Tink", "Gson", "Error Prone annotations",
+            "Google Play services sign-in, Block Store and Sign in with Google",
         )
         assertThat(asset(OpenSourceLicences.PROTOBUF_ASSET)).startsWith("Copyright 2008 Google Inc.")
         assertThat(asset(OpenSourceLicences.LIBERATION_SANS_ASSET)).contains("SIL OPEN FONT LICENSE Version 1.1")

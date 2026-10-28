@@ -21,7 +21,7 @@ Run for every release candidate (vX.Y.Z tag). Attach the results to the release 
 
 1. Before tagging
    [ ] CI green on main ("CI OK"): lint, testDebugUnitTest, build-logic's tests, checkModuleGraph, checkImports,
-       :app:checkPermissions, the release APK and bundle with the 16 KB checks, the PDF fixtures
+       :app:checkPermissions, :app:checkReleaseDependencies, the release APK and bundle with the 16 KB checks, the PDF fixtures
        (scripts/check-pdf-fixtures.sh: qpdf --check and pdftotext) and the screenshots (verifyRoborazziDebug for
        the design system and the six feature modules, macOS).
    [ ] Device tests on the API 37 16 KB emulator (system image android-37.0 google_apis_playstore_ps16k, AVD
@@ -29,10 +29,10 @@ Run for every release candidate (vX.Y.Z tag). Attach the results to the release 
        so each connected run ends with its module's count check (check<Debug|Release>DeviceTestCount, which fails
        the build). The script prints the whole run:
          ./gradlew connectedDebugAndroidTest
-         python3 -I scripts/check-test-counts.py debug      expect 21: app 14, core/data 2, core/ocr 2, core/imaging 1,
+         python3 -I scripts/check-test-counts.py debug      expect 23: app 16, core/data 2, core/ocr 2, core/imaging 1,
                                                             core/crypto 2
          ./gradlew -Pheycam.testBuildType=release :app:connectedReleaseAndroidTest
-         python3 -I scripts/check-test-counts.py release    expect app 14, on the R8 build
+         python3 -I scripts/check-test-counts.py release    expect app 16, on the R8 build
        The release run first runs scripts/check-test-apk.py, which prints any rule app/r8-test-entrypoints.pro needs.
        A run that stops early with "Module config changed, forcing restart" in its logcat lost its process to
        Play services updating a text model the tests had loaded, which it does just after an install: run it again.

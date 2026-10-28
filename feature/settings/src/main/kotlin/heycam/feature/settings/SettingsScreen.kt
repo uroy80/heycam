@@ -51,9 +51,11 @@ import heycam.core.designsystem.HeycamDialog
 import heycam.core.designsystem.HeycamIcons
 import heycam.core.designsystem.HeycamSize
 import heycam.core.designsystem.HeycamSnackbarHost
+import heycam.core.designsystem.LinkRow
 import heycam.core.designsystem.LoadBar
 import heycam.core.designsystem.PrintedSwitchRow
 import heycam.core.designsystem.SegmentedRow
+import heycam.core.designsystem.StackedRow
 import heycam.core.designsystem.TextButton
 import heycam.core.designsystem.focusRing
 import heycam.core.designsystem.showHeycamSnackbar
@@ -69,6 +71,7 @@ import heycam.core.model.ThemeSetting
 @Composable
 internal fun SettingsRouteScreen(
     onBack: () -> Unit,
+    onOpenAccount: () -> Unit,
     onOpenStorage: () -> Unit,
     onOpenAbout: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
@@ -103,6 +106,7 @@ internal fun SettingsRouteScreen(
             onExportPageSize = viewModel::setExportPageSize,
             onExportMargin = viewModel::setExportMargin,
             onExportSearchable = viewModel::setExportSearchable,
+            onOpenAccount = onOpenAccount,
             onOpenStorage = onOpenStorage,
             onOpenAbout = onOpenAbout,
         ),
@@ -121,6 +125,7 @@ internal class SettingsActions(
     val onExportPageSize: (PageSize) -> Unit,
     val onExportMargin: (Margin) -> Unit,
     val onExportSearchable: (Boolean) -> Unit,
+    val onOpenAccount: () -> Unit,
     val onOpenStorage: () -> Unit,
     val onOpenAbout: () -> Unit,
 )
@@ -153,6 +158,7 @@ internal fun SettingsScreen(
             if (settings == null) {
                 LoadBar(Modifier.padding(vertical = 24.dp))
             } else {
+                state.account?.let { AccountRows(it, actions.onOpenAccount) }
                 Appearance(settings, actions)
                 Scanning(settings, state.models, actions, onChooseScript = { choosingScript = true })
                 ExportDefaults(settings.exportDefaults, actions)
@@ -181,6 +187,30 @@ internal fun SettingsScreen(
         )
     }
     if (showingData) YourDataDialog(onDismiss = { showingData = false })
+}
+
+/** First, and only in builds with sign-in (account-sync design §4.6). Every row opens the Account screen. */
+@Composable
+private fun AccountRows(section: AccountSection, onOpenAccount: () -> Unit) {
+    SectionHead(stringResource(R.string.settings_account))
+    when (section) {
+        AccountSection.SignedOut -> LinkRow(label = stringResource(R.string.settings_sign_in), onClick = onOpenAccount)
+        is AccountSection.SignedIn -> {
+            LinkRow(
+                label = stringResource(R.string.settings_account),
+                value = if (section.verified) section.email else stringResource(R.string.settings_verify_email),
+                onClick = onOpenAccount,
+            )
+            if (section.verified && section.backupOn != null) {
+                RowDivider()
+                LinkRow(
+                    label = stringResource(R.string.settings_backup),
+                    value = stringResource(if (section.backupOn) R.string.settings_backup_on else R.string.settings_backup_off),
+                    onClick = onOpenAccount,
+                )
+            }
+        }
+    }
 }
 
 @Composable
