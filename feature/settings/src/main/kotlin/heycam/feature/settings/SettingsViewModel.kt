@@ -62,6 +62,8 @@ data class SettingsUiState(
     val models: ModelsDownload = ModelsDownload.Idle,
     /** Null hides the section: this build has no sign-in, or the account is still being read. */
     val account: AccountSection? = null,
+    /** This build has sign-in: "Your data" says where sign-in sends data instead of "No account". */
+    val signInAvailable: Boolean = false,
 )
 
 sealed interface SettingsMessage {
@@ -99,7 +101,13 @@ class SettingsViewModel @Inject constructor(
         accountSummary.state,
         backupStatus.state,
     ) { settings, bytes, download, account, backup ->
-        SettingsUiState(settings = settings, spaceUsedBytes = bytes, models = download, account = accountSection(account, backup))
+        SettingsUiState(
+            settings = settings,
+            spaceUsedBytes = bytes,
+            models = download,
+            account = accountSection(account, backup),
+            signInAvailable = accountSummary.isAvailable,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SettingsUiState())
 
     private fun accountSection(account: AccountState, backup: BackupState): AccountSection? {

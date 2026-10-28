@@ -102,6 +102,43 @@ class SettingsPagesScreenshotTest(private val screen: String, private val mode: 
     }
 }
 
+/** The Account section (account-sync design §4.6) at the top of Settings, in builds with sign-in. */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w390dp-h844dp-xhdpi")
+class SettingsAccountScreenshotTest(private val case: String, private val mode: ThemeMode) {
+    @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun accountSection() {
+        compose.setContent {
+            HeycamTheme(mode) {
+                Box(Modifier.testTag("screen")) {
+                    SettingsScreen(
+                        state = SettingsUiState(settings = Settings(), spaceUsedBytes = 182_000_000, account = sections.getValue(case), signInAvailable = true),
+                        actions = settingsActions,
+                        snackbar = SnackbarHostState(),
+                        windowInsets = noInsets,
+                    )
+                }
+            }
+        }
+        compose.onNodeWithTag("screen").captureRoboImage("$GOLDENS/settings_account_${case}_${mode.name.lowercase()}.png")
+    }
+
+    companion object {
+        val sections = mapOf(
+            "signed_out" to AccountSection.SignedOut,
+            "signed_in" to AccountSection.SignedIn("ada.lovelace@example.com", verified = true, backupOn = null),
+            "unverified" to AccountSection.SignedIn("ada.lovelace@example.com", verified = false, backupOn = null),
+        )
+
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0} {1}")
+        fun cases() = sections.keys.flatMap { s -> modes.map { arrayOf<Any>(s, it) } }
+    }
+}
+
 /**
  * Text at 200 % under a 24 dp status bar and a 48 dp 3-button bar: the title stays below the clock's band and the
  * rows scroll between the two.
@@ -121,5 +158,28 @@ class SettingsLargeTextScreenshotTest {
             }
         }
         compose.onNodeWithTag("screen").captureRoboImage("$GOLDENS/settings_font200.png")
+    }
+
+    @Test
+    fun signedInAccountAtTwiceTheTextSize() {
+        RuntimeEnvironment.setFontScale(2f)
+        compose.setContent {
+            HeycamTheme(ThemeMode.DayPaper) {
+                Box(Modifier.testTag("screen")) {
+                    SettingsScreen(
+                        state = SettingsUiState(
+                            settings = Settings(),
+                            spaceUsedBytes = 182_000_000,
+                            account = SettingsAccountScreenshotTest.sections.getValue("signed_in"),
+                            signInAvailable = true,
+                        ),
+                        actions = settingsActions,
+                        snackbar = SnackbarHostState(),
+                        windowInsets = WindowInsets(0.dp, 24.dp, 0.dp, 48.dp),
+                    )
+                }
+            }
+        }
+        compose.onNodeWithTag("screen").captureRoboImage("$GOLDENS/settings_account_signed_in_font200.png")
     }
 }

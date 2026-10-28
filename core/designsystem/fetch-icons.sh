@@ -21,7 +21,7 @@ for name in add arrow_back arrow_downward arrow_upward check chevron_right close
     create_new_folder delete description document_scanner download drag_indicator drive_file_move edit error \
     folder grid_view help image info keep language more_vert open_in_new photo_camera picture_as_pdf print \
     refresh restore_from_trash rotate_right search settings share sort text_snippet title tune undo \
-    verified_user warning wifi_off; do
+    verified_user visibility visibility_off warning wifi_off; do
   tmp="$OUT/ic_sym_$name.xml.part"
   curl -fsSL --retry 3 -o "$tmp" "$RAW/$name/materialsymbolsrounded/${name}_wght300_24px.xml"
   grep -q 'android:pathData=' "$tmp" || { echo "no path data in $name" >&2; rm -f "$tmp"; exit 1; }

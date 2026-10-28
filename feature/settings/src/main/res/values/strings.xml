@@ -68,6 +68,8 @@
     <string name="settings_your_data">Your data</string>
     <!-- PLAN §2 honest limits: never "no data collected" or "100% offline". -->
     <string name="settings_your_data_statement">Scans stay on this phone. No account, no ads.\n\nGoogle ML Kit sends usage diagnostics to Google.</string>
+    <!-- Builds with sign-in (heycam.accountsEnabled): facts only; the privacy policy has the details. -->
+    <string name="settings_your_data_statement_sign_in">Google ML Kit sends usage diagnostics to Google.\n\nSign-in uses Google Firebase.</string>
     <string name="settings_privacy_policy">Privacy policy</string>
 
     <string name="settings_storage">Storage</string>

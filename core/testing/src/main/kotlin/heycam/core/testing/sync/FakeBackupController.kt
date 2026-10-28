@@ -112,7 +112,8 @@ class FakeBackupController(
     }
 
     override suspend fun deleteAccount(): BackupResult {
-        failure("deleteAccount")?.let { return BackupResult.Failed(it) }
+        // Account deletion works in a build without backup too (BackupController.isAvailable).
+        failure("deleteAccount", backupCall = false)?.let { return BackupResult.Failed(it) }
         val result = account?.deleteAccount() ?: AuthResult.Done(Unit)
         if (result is AuthResult.Failed) return BackupResult.Failed(BackupError.Auth(result.error))
         state.value = BackupState.Off
@@ -154,10 +155,13 @@ class FakeBackupController(
         return diagnosticsText
     }
 
-    /** Records [name] and returns the error the call must fail with, if any. */
-    private fun failure(name: String): BackupError? {
+    /**
+     * Records [name] and returns the error the call must fail with, if any. Only a [backupCall] fails with
+     * [BackupError.Unavailable] in a build without backup.
+     */
+    private fun failure(name: String, backupCall: Boolean = true): BackupError? {
         _calls += name
-        if (!isAvailable) return BackupError.Unavailable
+        if (backupCall && !isAvailable) return BackupError.Unavailable
         failNext?.let {
             failNext = null
             return it

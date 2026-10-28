@@ -34,9 +34,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -47,12 +51,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -229,7 +237,9 @@ private fun segmentInk(on: Boolean, enabled: Boolean): Color = when {
 /**
  * A text field on sheet stock. Focused: 2 dp ink border and an accent cursor. The placeholder is italic serif so a
  * hint never reads as a value. [error] prints the field in accent with a message (and is announced by TalkBack).
- * [label] sits above the box and is part of the field, so TalkBack reads it with the value.
+ * [label] sits above the box and is part of the field, so TalkBack reads it with the value. [hint] is a muted line
+ * under the box ("10 or more characters"), replaced by [error] while there is one. [contentType] tells autofill
+ * what the field holds (email, password, new password).
  */
 @Composable
 fun HeycamTextField(
@@ -249,6 +259,41 @@ fun HeycamTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     interactionSource: MutableInteractionSource? = null,
+    hint: String? = null,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    contentType: ContentType? = null,
+) = TextFieldBox(
+    value, onValueChange, modifier, label, placeholder, leadingIcon, trailing, suffix, error, mono, singleLine, enabled,
+    textStyle, keyboardOptions, keyboardActions, interactionSource, hint, visualTransformation, contentType,
+    compactTrailing = false,
+)
+
+/**
+ * [HeycamTextField]'s body. [compactTrailing] centres the trailing control in the box without the box's vertical
+ * padding, so a 48 dp icon button (PasswordField's eye) keeps the field as tall as a plain one.
+ */
+@Composable
+private fun TextFieldBox(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier,
+    label: String?,
+    placeholder: String?,
+    leadingIcon: ImageVector?,
+    trailing: (@Composable () -> Unit)?,
+    suffix: String?,
+    error: String?,
+    mono: Boolean,
+    singleLine: Boolean,
+    enabled: Boolean,
+    textStyle: TextStyle?,
+    keyboardOptions: KeyboardOptions,
+    keyboardActions: KeyboardActions,
+    interactionSource: MutableInteractionSource?,
+    hint: String?,
+    visualTransformation: VisualTransformation,
+    contentType: ContentType?,
+    compactTrailing: Boolean,
 ) {
     val c = Heycam.colors
     val source = interactionSource ?: remember { MutableInteractionSource() }
@@ -264,7 +309,11 @@ fun HeycamTextField(
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
         interactionSource = source,
-        modifier = modifier.semantics { if (error != null) error(error) },
+        visualTransformation = visualTransformation,
+        modifier = modifier.semantics {
+            if (error != null) error(error)
+            if (contentType != null) this.contentType = contentType
+        },
         decorationBox = { inner ->
             Column(Modifier.fillMaxWidth()) {
                 if (label != null) {
@@ -289,14 +338,14 @@ fun HeycamTextField(
                                 drawLine(c.accent, Offset(x, 0f), Offset(x, size.height), w)
                             }
                         }
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        .padding(horizontal = 14.dp, vertical = if (compactTrailing) 0.dp else 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (leadingIcon != null) {
                         Icon(leadingIcon, contentDescription = null, tint = c.muted, modifier = Modifier.size(22.dp))
                         Spacer(Modifier.width(10.dp))
                     }
-                    Box(Modifier.weight(1f)) {
+                    Box(Modifier.weight(1f).padding(vertical = if (compactTrailing) 12.dp else 0.dp)) {
                         if (value.isEmpty() && placeholder != null) {
                             Text(placeholder, style = Heycam.type.caption, color = c.muted, maxLines = 1)
                         }
@@ -316,10 +365,101 @@ fun HeycamTextField(
                         Spacer(Modifier.width(6.dp))
                         Text(error, style = Heycam.type.hint, color = c.accent)
                     }
+                } else if (hint != null) {
+                    Text(hint, style = Heycam.type.hint, color = c.muted, modifier = Modifier.padding(top = 6.dp))
                 }
             }
         },
     )
+}
+
+/**
+ * A password field: [HeycamTextField] with the characters masked, an eye button that shows or hides them, and the
+ * autofill type the phone's password manager needs ([newPassword] for "Create account", which also lets it suggest
+ * a strong password). TalkBack reads the button as "Show password" or "Hide password".
+ */
+@Composable
+fun PasswordField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    newPassword: Boolean = false,
+    hint: String? = null,
+    error: String? = null,
+    enabled: Boolean = true,
+    imeAction: ImeAction = ImeAction.Done,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+) {
+    var shown by rememberSaveable { mutableStateOf(false) }
+    TextFieldBox(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        label = label,
+        placeholder = null,
+        leadingIcon = null,
+        suffix = null,
+        mono = false,
+        singleLine = true,
+        textStyle = null,
+        interactionSource = null,
+        hint = hint,
+        error = error,
+        enabled = enabled,
+        visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
+        contentType = if (newPassword) ContentType.NewPassword else ContentType.Password,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false, imeAction = imeAction),
+        keyboardActions = keyboardActions,
+        compactTrailing = true,
+        trailing = {
+            // Nudged towards the edge: the 24 dp eye sits where a suffix would, the 48 dp target stays whole.
+            IconButton(
+                icon = if (shown) HeycamIcons.Hide else HeycamIcons.Show,
+                contentDescription = stringResource(if (shown) R.string.hc_hide_password else R.string.hc_show_password),
+                onClick = { shown = !shown },
+                enabled = enabled,
+                tint = Heycam.colors.muted,
+                modifier = Modifier.offset(x = 10.dp),
+            )
+        },
+    )
+}
+
+/**
+ * A printed checkbox: a square ink box, filled with a paper tick when [checked], then [label]. The whole row is the
+ * touch target (at least 48 dp) and carries Role.Checkbox.
+ */
+@Composable
+fun PrintedCheckboxRow(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val c = Heycam.colors
+    Row(
+        modifier = modifier
+            .focusRing()
+            .fillMaxWidth()
+            .heightIn(min = HeycamSize.touch)
+            .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onCheckedChange)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(20.dp)
+                .background(if (checked) c.ink else c.sheet)
+                .border(1.5.dp, if (enabled) c.ink else c.line),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (checked) Icon(HeycamIcons.Check, contentDescription = null, tint = c.onInk, modifier = Modifier.size(16.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(label, style = Heycam.type.label, color = if (enabled) c.ink else c.muted, modifier = Modifier.weight(1f))
+    }
 }
 
 /**

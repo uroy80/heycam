@@ -3,6 +3,26 @@ heycam contract changes (PLAN §4)
 Additive changes need the lead's approval; breaking changes also need an entry here. Newest first.
 Format: date · owner · kind · change · why · status.
 
+2026-10-29 · M2 · additive · sign-in screens (design §4.1–§4.7, §8.1):
+  - :feature:account `AccountNavigator.toAccount(notice: AccountNotice)`, `notice()` and `consumeNotice()`, with
+    `enum class AccountNotice { ACCOUNT_DELETED }`: the account screen shows "Account deleted." once, after
+    DeleteAccountRoute sends the user back to it. Same mechanism as reauthenticated() / consumeReauth().
+  - :feature:account `AccountScreen(…, backupSection: @Composable ColumnScope.() -> Unit = {})`: the slot where the
+    backup rows of the signed-in account page go (M8). Empty until then, and in builds without backup.
+  - :core:designsystem `HeycamTextField(…, hint, visualTransformation, contentType)` (trailing defaults, existing
+    callers and goldens unchanged), `PasswordField` (masked, show/hide eye, autofill Password / NewPassword),
+    `PrintedCheckboxRow`, and `HeycamIcons.Show` / `Hide` (Material Symbols visibility / visibility_off, added to
+    fetch-icons.sh).
+  Why: M2. The forms need masking, autofill and a show/hide control (design §4.2); sign-out needs its two choices.
+  Status: awaiting lead approval.
+
+2026-10-29 · M2 · behaviour · :core:testing `FakeBackupController.deleteAccount()` no longer fails with
+  BackupError.Unavailable when the fake is built with isAvailable = false. BackupController documents that
+  sign-out and account deletion work in a build without backup, and UnavailableBackupController does so; the fake
+  disagreed, so the Gate A build's deletion could not be tested.
+  Why: Gate A ships deletion with backup off (DECISIONS 2026-10-28).
+  Status: awaiting lead approval.
+
 2026-10-29 · M1 · additive · account-sync contracts for the sign-in and backup teams (design §3.6, §4, §5.11, §6, §8):
   - :core:domain `account.AccountSummary` (isAvailable, state: StateFlow<AccountState>; AccountState Loading |
     SignedOut | SignedIn(Account); Account(uid, email, emailVerified, methods)) and `backup.BackupStatus`
