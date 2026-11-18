@@ -1,14 +1,19 @@
 package heycam.feature.account
 
+import android.view.WindowManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -21,8 +26,13 @@ import com.google.common.truth.Truth.assertThat
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
+import heycam.core.account.AuthError
 import heycam.core.designsystem.HeycamTheme
 import heycam.core.designsystem.ThemeMode
+import heycam.core.sync.BackupError
+import heycam.core.testing.sync.FakeBackupController
+import javax.inject.Inject
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,7 +40,7 @@ import org.robolectric.annotation.Config
 
 /**
  * The account graph's contract (design §3.6): every route has its screen, and the navigator moves as documented. The
- * screens get their view models from Hilt, as in the app, over the fakes of :core:testing.
+ * screens get their view models from Hilt, with :core:testing's account and backup fakes in place of the real ones.
  */
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
@@ -39,6 +49,15 @@ class AccountNavigationTest {
     @get:Rule(order = 0) val hilt = HiltAndroidRule(this)
     @get:Rule(order = 1) val host = RegisterActivity(HiltTestActivity::class.java)
     @get:Rule(order = 2) val rule = createAndroidComposeRule<HiltTestActivity>()
+
+    @Inject lateinit var backup: FakeBackupController
+
+    /** RecoveryKeyRoute shows a key only while the controller holds one; without it the screen goes back. */
+    @Before
+    fun aKeyToShow() {
+        hilt.inject()
+        backup.keyToShow.value = FakeBackupController.KEY
+    }
 
     private lateinit var nav: NavHostController
 
@@ -94,6 +113,31 @@ class AccountNavigationTest {
         rule.runOnIdle { top().toBackupDisclosure() }
         rule.runOnIdle { top().toRecoveryKey() }
         rule.runOnIdle { assertThat(stack()).containsExactly("AccountRoute", "RecoveryKeyRoute").inOrder() }
+    }
+
+    @Test
+    fun aStaleSignInOnTheKeyAsksOverItThenSavesTheKey() {
+        showGraph()
+        rule.runOnIdle { top().toRecoveryKey() }
+        backup.failNext = BackupError.Auth(AuthError.RecentLoginRequired)
+        rule.onNode(hasSetTextAction()).performTextInput("9DKF")
+        rule.onNode(hasText("Done") and hasClickAction()).performScrollTo().performClick()
+        rule.runOnIdle { assertThat(stack()).containsExactly("AccountRoute", "RecoveryKeyRoute", "ReauthRoute").inOrder() }
+        rule.runOnIdle { top().reauthenticated(ReauthReason.NEW_KEY) } // "Confirm it's you" succeeded
+        rule.runOnIdle { assertThat(stack()).containsExactly("AccountRoute") }
+        assertThat(backup.calls.filter { it == "confirmRecoveryKey" }).hasSize(2)
+        assertThat(backup.keyToShow.value).isNull()
+    }
+
+    @Test
+    fun theTypedKeyIsKeptOutOfScreenshots() {
+        showGraph()
+        val secure = { rule.activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0 }
+        rule.runOnIdle { assertThat(secure()).isFalse() }
+        rule.runOnIdle { top().toEnterRecoveryKey() }
+        rule.runOnIdle { assertThat(secure()).isTrue() }
+        rule.runOnIdle { top().back() }
+        rule.runOnIdle { assertThat(secure()).isFalse() }
     }
 
     @Test

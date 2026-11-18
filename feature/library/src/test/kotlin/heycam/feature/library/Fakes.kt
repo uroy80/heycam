@@ -4,6 +4,8 @@ import heycam.core.data.DocumentRepository
 import heycam.core.data.FolderRepository
 import heycam.core.data.NewPage
 import heycam.core.domain.PageProcessor
+import heycam.core.domain.backup.BackupState
+import heycam.core.domain.backup.BackupStatus
 import heycam.core.domain.ProcessorState
 import heycam.core.model.Document
 import heycam.core.model.DocumentId
@@ -159,4 +161,10 @@ class FakePageProcessor : PageProcessor {
     override fun kick() { kicks++ }
     override suspend fun awaitIdle(documentIds: Collection<DocumentId>?) = Unit
     override suspend fun reread(documentId: DocumentId, script: OcrScript?) = Unit
+}
+
+/** The backup as Home and folders read it; this build has none unless [isAvailable]. */
+class FakeBackupStatus(override val isAvailable: Boolean = false, initial: BackupState = BackupState.Off) : BackupStatus {
+    override val state = MutableStateFlow(initial)
+    override val notBackedUp = MutableStateFlow<Set<DocumentId>>(emptySet())
 }

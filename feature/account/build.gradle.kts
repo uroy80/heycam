@@ -21,6 +21,9 @@ dependencies {
     implementation(project(":core:domain"))
     implementation(project(":core:account"))
     implementation(project(":core:sync"))
+    // FileStore.exportDir and the exports FileProvider: "Backup diagnostics" shares a text file like an export.
+    implementation(project(":core:data"))
+    implementation(project(":core:export"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)
 

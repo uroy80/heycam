@@ -11,6 +11,9 @@ import kotlinx.coroutines.flow.StateFlow
  * screens ask of backup, and the backup half of sign-out and account deletion, which then call AccountRepository.
  * Failures come back as results, never as exceptions. Calls marked "after re-authentication" expect ReauthRoute to
  * have succeeded within the last 5 minutes (the server checks it too).
+ *
+ * The screens run every call the user asked for to its end, even when the screen goes away meanwhile
+ * (NonCancellable): a confirmed delete or a new key is never stopped half way by Back.
  */
 interface BackupController : BackupStatus {
     /**
@@ -58,7 +61,10 @@ interface BackupController : BackupStatus {
     /** EnterRecoveryKeyRoute's "Unlock": lower case, spaces and the usual look-alikes are fine (design §4.6). */
     suspend fun enterRecoveryKey(typed: String): KeyEntryResult
 
-    /** Answers [question]; [yes] is "Delete from backup" or "Add scans". */
+    /**
+     * Answers [question]; [yes] is "Delete from backup" or "Add scans". After "Add scans" the Account screen calls
+     * [turnOn] again to go on with the turn-on (design §5.10), which must not ask the same question twice.
+     */
     suspend fun answer(question: BackupQuestion, yes: Boolean): BackupResult
 
     /** "Turn off backup" (design §4.5): this phone stops; the backup stays in the account. */

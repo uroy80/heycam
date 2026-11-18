@@ -142,6 +142,21 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun aFullBackupSaysSo() {
+        show(loaded.copy(account = AccountSection.SignedIn("ada@example.com", verified = true, backupOn = true, backupFull = true)))
+        rule.onNodeWithText("Full").assertIsDisplayed()
+        rule.onNodeWithText("On").assertDoesNotExist()
+    }
+
+    @Test
+    fun withBackupOnYourDataSaysWhereScansGo() {
+        show(loaded.copy(account = AccountSection.SignedIn("ada@example.com", verified = true, backupOn = true)))
+        rule.onNodeWithText("Your data").performScrollTo().performClick()
+        rule.onNodeWithText("Scans back up to your account, end-to-end encrypted.", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Google ML Kit sends usage diagnostics to Google.", substring = true).assertIsDisplayed()
+    }
+
+    @Test
     fun unverifiedAccountAsksForTheLinkAndHasNoBackupRow() {
         show(loaded.copy(account = AccountSection.SignedIn("ada@example.com", verified = false, backupOn = false)))
         rule.onNodeWithText("Verify your email").assertIsDisplayed()
@@ -213,8 +228,8 @@ class SettingsScreenTest {
     fun yourDataIsPlainAndLinksThePolicy() {
         show(loaded)
         rule.onNodeWithText("Your data").performScrollTo().performClick()
-        rule.onNodeWithText("Scans stay on this phone. No account, no ads.", substring = true).assertIsDisplayed()
-        rule.onNodeWithText("Google ML Kit sends usage diagnostics to Google.", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Google ML Kit sends usage diagnostics to Google.").assertIsDisplayed()
+        rule.onNodeWithText("stays on this phone", substring = true, ignoreCase = true).assertDoesNotExist() // owner's copy rule
         rule.onNodeWithText("Privacy policy").performClick()
         val intent = shadowOf(ApplicationProvider.getApplicationContext<Application>()).nextStartedActivity
         assertThat(intent.action).isEqualTo(Intent.ACTION_VIEW)

@@ -276,6 +276,42 @@ class ComponentSemanticsTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // real text widths; the legacy shadows measure a character as 1 px
+    fun aBannerActionThatWouldCrowdTheLineMovesUnderIt() {
+        var scale by mutableStateOf(1f)
+        show {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, scale)) {
+                Box(Modifier.width(358.dp)) {
+                    StatusBanner("This phone was removed.", icon = HeycamIcons.Info, actionLabel = "Turn on backup", onAction = {})
+                }
+            }
+        }
+        fun textBounds() = compose.onNodeWithText("This phone was removed.").getUnclippedBoundsInRoot()
+        fun actionBounds() = compose.onNodeWithText("Turn on backup").getUnclippedBoundsInRoot()
+        assertThat(actionBounds().left).isGreaterThan(textBounds().right) // beside the line while it fits
+        scale = 2f
+        compose.waitForIdle()
+        assertThat(actionBounds().top).isAtLeast(textBounds().bottom) // under it at 200 % text
+        assertThat(textBounds().let { it.right - it.left }).isGreaterThan(200.dp) // the line keeps the banner's width
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun aLineThatWouldTakeMoreThanTwoLinesBesideItsActionGetsTheWidth() {
+        show {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
+                Box(Modifier.width(358.dp)) {
+                    StatusBanner("Your recovery key changed. Enter the new one.", isError = true, actionLabel = "Enter key", onAction = {})
+                }
+            }
+        }
+        val text = compose.onNodeWithText("Your recovery key changed. Enter the new one.").getUnclippedBoundsInRoot()
+        assertThat(compose.onNodeWithText("Enter key").getUnclippedBoundsInRoot().top).isAtLeast(text.bottom)
+    }
+
+    @Test
     fun snackbarShowsTheMessageAndReportsUndo() {
         val host = SnackbarHostState()
         var result: SnackbarResult? = null

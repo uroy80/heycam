@@ -4,7 +4,9 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import heycam.core.model.DocumentId
 import heycam.core.model.FolderId
+import heycam.feature.library.FakeBackupStatus
 import heycam.feature.library.FakeLibrary
 import heycam.feature.library.FakePageProcessor
 import heycam.feature.library.MainDispatcherRule
@@ -36,8 +38,10 @@ class FolderViewModelTest {
         folders = listOf(folder(1, "Money"), folder(2, "Bank", parent = 1), folder(3, "Statements", parent = 2), folder(4, "2025", parent = 3)),
     )
 
+    private var backup = FakeBackupStatus()
+
     private fun TestScope.viewModel(id: Long): FolderViewModel {
-        val vm = FolderViewModel(library, library, FakePageProcessor(), SavedStateHandle(mapOf("folderId" to id)))
+        val vm = FolderViewModel(library, library, FakePageProcessor(), backup, SavedStateHandle(mapOf("folderId" to id)))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
         return vm
     }
@@ -117,5 +121,16 @@ class FolderViewModelTest {
         val shallow = viewModel(1)
         shallow.createSubfolder("Cards")
         assertThat(library.folders.value.single { it.name == "Cards" }.parentId).isEqualTo(FolderId(1))
+    }
+
+    @Test
+    fun flagsTheDocumentsTheFullBackupCannotTake() = runTest {
+        backup.notBackedUp.value = setOf(DocumentId(1))
+        assertThat(viewModel(3).state.value.notBackedUp).isEmpty() // no backup in this build
+
+        backup = FakeBackupStatus(isAvailable = true)
+        val vm = viewModel(3)
+        backup.notBackedUp.value = setOf(DocumentId(1))
+        assertThat(vm.state.value.notBackedUp).containsExactly(DocumentId(1))
     }
 }

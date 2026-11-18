@@ -40,14 +40,15 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import heycam.core.common.SiteLinks
 import heycam.core.designsystem.Heycam
 import heycam.core.designsystem.HeycamIcons
 import heycam.core.designsystem.HeycamSize
 import heycam.core.designsystem.focusRing
 
 /** The site pages the account screens link to (design §10.3, §10.4); they open in the browser. */
-internal const val TERMS_URL = "https://heycam.edgr.in/terms/"
-internal const val PRIVACY_URL = "https://heycam.edgr.in/privacy/"
+internal const val TERMS_URL = SiteLinks.TERMS
+internal const val PRIVACY_URL = SiteLinks.PRIVACY_POLICY
 
 /**
  * "Continue with Google" as Google's branding guidelines draw it: the standard colour G on white with a grey outline

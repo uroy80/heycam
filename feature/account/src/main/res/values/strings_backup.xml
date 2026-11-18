@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The backup screens' words (account-sync design §4.6, §5.11, §6), under the owner's copy rule of 2026-10-29: a short
+    title, at most one short line, buttons that say what they do, errors as what happened and what to do. What is sent
+    where lives in the privacy policy; these screens link to it.
+-->
+<resources>
+    <!-- The Backup part of the Account screen. -->
+    <string name="backup_switch">Backup</string>
+    <string name="backup_line_off">Off</string>
+    <!-- %1$s: when, from backup_just_now and the rest below, e.g. "Backed up · 5 min ago". -->
+    <string name="backup_line_backed_up">Backed up · %1$s</string>
+    <plurals name="backup_line_working">
+        <item quantity="one">Backing up · %d left</item>
+        <item quantity="other">Backing up · %d left</item>
+    </plurals>
+    <plurals name="backup_line_restoring">
+        <item quantity="one">Restoring · %1$d of %2$d page</item>
+        <item quantity="other">Restoring · %1$d of %2$d pages</item>
+    </plurals>
+    <plurals name="backup_line_waiting_wifi">
+        <item quantity="one">Waiting for Wi-Fi · %d page left</item>
+        <item quantity="other">Waiting for Wi-Fi · %d pages left</item>
+    </plurals>
+    <string name="backup_line_offline">Waiting for a connection</string>
+    <string name="backup_line_daily_limit">Paused for today</string>
+    <string name="backup_line_paused">Paused</string>
+    <!-- Under the Backup switch. %1$s and %2$s: sizes, e.g. "Full · 1.0 of 1.0 GB" (the unit once, after the quota). -->
+    <string name="backup_line_full">Full · %1$s of %2$s</string>
+    <string name="backup_line_checking">Checking backup</string>
+    <string name="backup_line_incomplete">Incomplete. Checking…</string>
+    <string name="backup_line_update">Update heycam to keep backing up</string>
+    <string name="backup_line_sign_in_again">Sign in again to keep backing up</string>
+    <string name="backup_just_now">just now</string>
+    <plurals name="backup_minutes_ago">
+        <item quantity="one">%d min ago</item>
+        <item quantity="other">%d min ago</item>
+    </plurals>
+    <plurals name="backup_hours_ago">
+        <item quantity="one">%d h ago</item>
+        <item quantity="other">%d h ago</item>
+    </plurals>
+    <string name="backup_yesterday">yesterday</string>
+
+    <!-- Banners above the Backup switch, one at a time. -->
+    <string name="backup_removed">This phone was removed.</string>
+    <string name="backup_reset_elsewhere">Backup was reset on another phone.</string>
+    <string name="backup_turn_on">Turn on backup</string>
+    <string name="backup_deleting">Deleting backup…</string>
+    <string name="backup_still_deleting">Still deleting. Email support@edgr.in.</string>
+    <string name="backup_frozen">Backup paused. Email support@edgr.in.</string>
+    <string name="backup_needs_key">Enter your recovery key to keep backing up.</string>
+    <string name="backup_key_changed_unverified">Your recovery key changed. Enter the new one.</string>
+    <string name="backup_enter_key">Enter key</string>
+    <string name="backup_key_changed_note">Your recovery key was changed on another phone.</string>
+    <string name="backup_key_not_saved">Save your new recovery key.</string>
+    <string name="backup_show_key">Show key</string>
+
+    <!-- Rows while backup is on. -->
+    <string name="backup_recovery_key">Recovery key</string>
+    <string name="backup_check">Check backup</string>
+    <string name="backup_mobile_data">Use mobile data</string>
+    <string name="backup_only_charging">Only while charging</string>
+    <string name="backup_delete">Delete backup</string>
+
+    <!-- Questions. -->
+    <string name="backup_turn_off_title">Turn off backup?</string>
+    <string name="backup_turn_off">Turn off</string>
+    <string name="backup_delete_title">Delete your backup?</string>
+    <string name="backup_new_key_title">Make a new key?</string>
+    <string name="backup_new_key_text">Your old key will stop working.</string>
+    <string name="backup_new_key">Make new key</string>
+    <string name="backup_start_over_title">Start over?</string>
+    <string name="backup_start_over_text">Deletes your backup and makes a new key.</string>
+    <string name="backup_start_over">Start over</string>
+    <plurals name="backup_reattach_title">
+        <item quantity="one">Also delete %d document from your backup?</item>
+        <item quantity="other">Also delete %d documents from your backup?</item>
+    </plurals>
+    <string name="backup_reattach_text">Deleted here while backup was off.</string>
+    <string name="backup_delete_from_backup">Delete from backup</string>
+    <string name="backup_keep_in_backup">Keep in backup</string>
+    <!-- The account's email follows on a line of its own. -->
+    <plurals name="backup_add_scans_title">
+        <item quantity="one">Add this phone\'s %d scan?</item>
+        <item quantity="other">Add this phone\'s %d scans?</item>
+    </plurals>
+    <string name="backup_add_scans">Add scans</string>
+    <string name="backup_not_now">Not now</string>
+
+    <!-- BackupDisclosureRoute: the prominent disclosure. Play wants the data and its use in it; the rest is in the policy. -->
+    <string name="backup_disclosure_line">Uploads scans and text, end-to-end encrypted, for backup and sync.</string>
+    <string name="backup_privacy_policy">Privacy policy</string>
+    <string name="backup_no_browser">No app can open the page.</string>
+
+    <!-- RecoveryKeyRoute. -->
+    <string name="backup_key_line">Without this key, a new phone can\'t open your backup.</string>
+    <string name="backup_copy">Copy</string>
+    <string name="backup_copied">Copied</string>
+    <!-- Saves the key as a text file through the system picker; short, so Copy, Save and Print share a line. -->
+    <string name="backup_save_file">Save</string>
+    <string name="backup_key_saved">Saved</string>
+    <string name="backup_save_failed">Couldn\'t save the file. Try again.</string>
+    <string name="backup_print">Print</string>
+    <!-- The printed page's heading and the print job's name. -->
+    <string name="backup_key_print_heading">heycam recovery key</string>
+    <string name="backup_print_failed">This phone can\'t print.</string>
+    <string name="backup_last_group">Type the last group</string>
+    <string name="backup_done">Done</string>
+    <string name="backup_last_group_mismatch">That doesn\'t match the last group.</string>
+    <!-- TalkBack: the key is read group by group, e.g. "Group 3 of 8, 8 M 6 F". -->
+    <string name="backup_key_group_spoken">Group %1$d of %2$d, %3$s</string>
+
+    <!-- EnterRecoveryKeyRoute. -->
+    <string name="backup_key_field">Recovery key</string>
+    <string name="backup_unlock">Unlock</string>
+    <string name="backup_lost_key">Lost it? Start over</string>
+    <string name="backup_key_typo">That key has a typo.</string>
+    <string name="backup_key_wrong">That key doesn\'t open this backup.</string>
+
+    <!-- DevicesRoute. -->
+    <string name="backup_this_phone">This phone</string>
+    <string name="backup_seen_today">Today</string>
+    <string name="backup_seen_yesterday">Yesterday</string>
+    <plurals name="backup_seen_days_ago">
+        <item quantity="one">%d day ago</item>
+        <item quantity="other">%d days ago</item>
+    </plurals>
+    <string name="backup_remove">Remove</string>
+    <string name="backup_remove_title">Remove %1$s?</string>
+    <!-- TalkBack: the Remove button on a phone's row, e.g. "Remove Pixel 7a". -->
+    <string name="backup_remove_spoken">Remove %1$s</string>
+    <string name="backup_try_again">Try again</string>
+
+    <!-- BackupDiagnosticsRoute. -->
+    <string name="backup_share">Share</string>
+    <string name="backup_share_failed">Couldn\'t share. Try again.</string>
+</resources>

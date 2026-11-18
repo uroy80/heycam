@@ -46,6 +46,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import heycam.core.common.SiteLinks
 import heycam.core.designsystem.Heycam
 import heycam.core.designsystem.HeycamDialog
 import heycam.core.designsystem.HeycamIcons
@@ -186,7 +187,13 @@ internal fun SettingsScreen(
             onDismiss = { choosingScript = false },
         )
     }
-    if (showingData) YourDataDialog(signInAvailable = state.signInAvailable, onDismiss = { showingData = false })
+    if (showingData) {
+        YourDataDialog(
+            signInAvailable = state.signInAvailable,
+            backupOn = (state.account as? AccountSection.SignedIn)?.backupOn == true,
+            onDismiss = { showingData = false },
+        )
+    }
 }
 
 /** First, and only in builds with sign-in (account-sync design §4.6). Every row opens the Account screen. */
@@ -210,7 +217,13 @@ private fun AccountRows(section: AccountSection, onOpenAccount: () -> Unit) {
                 RowDivider()
                 LinkRow(
                     label = stringResource(R.string.settings_backup),
-                    value = stringResource(if (section.backupOn) R.string.settings_backup_on else R.string.settings_backup_off),
+                    value = stringResource(
+                        when {
+                            section.backupFull -> R.string.settings_backup_full
+                            section.backupOn -> R.string.settings_backup_on
+                            else -> R.string.settings_backup_off
+                        },
+                    ),
                     onClick = onOpenAccount,
                 )
             }
@@ -429,20 +442,25 @@ private fun ScriptChoice(script: OcrScript?, chosen: Boolean, onClick: () -> Uni
 
 /**
  * PLAN F10 "How heycam handles your data": the plain statement and the policy link, nothing more. A build with
- * sign-in says where sign-in goes instead of "No account".
+ * sign-in adds where sign-in goes; with backup on, where the scans go.
  */
 @Composable
-private fun YourDataDialog(signInAvailable: Boolean, onDismiss: () -> Unit) {
+private fun YourDataDialog(signInAvailable: Boolean, backupOn: Boolean, onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val statement = when {
+        backupOn -> R.string.settings_your_data_statement_backup
+        signInAvailable -> R.string.settings_your_data_statement_sign_in
+        else -> R.string.settings_your_data_statement
+    }
     HeycamDialog(
         title = stringResource(R.string.settings_your_data),
-        text = stringResource(if (signInAvailable) R.string.settings_your_data_statement_sign_in else R.string.settings_your_data_statement),
+        text = stringResource(statement),
         confirmLabel = stringResource(R.string.settings_ok),
         onConfirm = onDismiss,
         onDismissRequest = onDismiss,
         dismissLabel = null,
     ) {
-        TextButton(stringResource(R.string.settings_privacy_policy), onClick = { openWebPage(context, PRIVACY_POLICY_URL) })
+        TextButton(stringResource(R.string.settings_privacy_policy), onClick = { openWebPage(context, SiteLinks.PRIVACY_POLICY) })
     }
 }
 

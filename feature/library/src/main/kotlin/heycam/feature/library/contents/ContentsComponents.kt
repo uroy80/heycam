@@ -86,6 +86,7 @@ internal fun DocumentRow(
     selecting: Boolean,
     actions: RowActions,
     modifier: Modifier = Modifier,
+    notBackedUp: Boolean = false,
 ) {
     val accent = Paper.accent
     val selectLabel = stringResource(if (selected) R.string.library_deselect else R.string.library_select)
@@ -95,6 +96,7 @@ internal fun DocumentRow(
     val deleteLabel = stringResource(R.string.library_delete)
     val pinnedLabel = stringResource(R.string.library_pinned)
     val selectedLabel = stringResource(R.string.library_selected)
+    val notBackedUpLabel = stringResource(R.string.library_flag_not_backed_up)
     Column(modifier.fillMaxWidth()) {
         Row(
             Modifier
@@ -111,7 +113,8 @@ internal fun DocumentRow(
                     onLongClick = { actions.onToggleSelect(doc) },
                 )
                 .semantics(mergeDescendants = true) {
-                    contentDescription = format.rowDescription(doc, today) + if (doc.pinned) ", $pinnedLabel" else ""
+                    contentDescription = format.rowDescription(doc, today) + (if (doc.pinned) ", $pinnedLabel" else "") +
+                        if (notBackedUp) ", $notBackedUpLabel" else ""
                     this.selected = selected
                     if (selected) stateDescription = selectedLabel
                     customActions = listOf(
@@ -153,6 +156,7 @@ internal fun DocumentRow(
                         modifier = Modifier.align(Alignment.CenterVertically),
                     )
                     if (doc.textState == TextState.DONE) Flag(stringResource(R.string.library_flag_text), Modifier.align(Alignment.CenterVertically))
+                    if (notBackedUp) Flag(notBackedUpLabel, Modifier.align(Alignment.CenterVertically), outlined = true)
                 }
             }
             Spacer(Modifier.width(12.dp))

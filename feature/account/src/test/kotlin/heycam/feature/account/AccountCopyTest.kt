@@ -91,21 +91,26 @@ class AccountCopyTest {
         val rendered = lines(lines.keys.toList()) { backupErrorText(it) }
         lines.values.zip(rendered).zip(lines.keys).forEach { (pair, error) ->
             assertWithMessage(error.toString()).that(pair.second).isEqualTo(pair.first)
+            assertWithMessage("$error hasLine").that(error.hasLine).isEqualTo(pair.first != null)
         }
     }
 
     @Test
     fun everyStringIsShortAndPlain() {
-        // Unit tests run in the module directory.
-        val xml = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File("src/main/res/values/strings.xml"))
-        val texts = listOf("string", "item").flatMap { tag ->
-            val nodes = xml.getElementsByTagName(tag)
-            (0 until nodes.length).map { (nodes.item(it) as Element).textContent }
+        // Unit tests run in the module directory. Every file of strings: the account and the backup screens.
+        val files = File("src/main/res/values").listFiles { file -> file.name.startsWith("strings") }.orEmpty()
+        assertThat(files.map { it.name }).containsAtLeast("strings.xml", "strings_backup.xml")
+        val texts = files.flatMap { file ->
+            val xml = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
+            listOf("string", "item").flatMap { tag ->
+                val nodes = xml.getElementsByTagName(tag)
+                (0 until nodes.length).map { (nodes.item(it) as Element).textContent }
+            }
         }
         assertThat(texts).isNotEmpty()
         val filler = Regex(
-            """stays? on (your|this) (phone|device)|never leaves|we never see|private|nothing is uploaded|no tracking|""" +
-                """deleted after|\b\d+ (days?|hours?|weeks?|months?)\b""",
+            """stays? (on|in) (your|this) (phone|device|account)|never leaves|we never see|private|nothing is uploaded|""" +
+                """no tracking|deleted after|\b\d+ (days?|hours?|weeks?|months?)\b""",
             RegexOption.IGNORE_CASE,
         )
         texts.forEach { text ->

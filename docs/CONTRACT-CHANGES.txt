@@ -35,6 +35,62 @@ Format: date · owner · kind · change · why · status.
   Why: Gate A ships deletion with backup off (DECISIONS 2026-10-28).
   Status: awaiting lead approval.
 
+2026-10-29 · M8 · behaviour · :core:sync BackupController (docs only, no signature change): the account screens run
+  every call the user asked for to its end even when the screen goes away (withContext(NonCancellable)), so Back
+  never stops a confirmed delete, start over, new key, turn-on or device removal half way; and after
+  answer(AddScans, yes = true) the Account screen calls turnOn() again to finish the turn-on, which must not ask the
+  same question twice. Wave 3's controller needs both.
+  Why: review of M8 (a Back during the 20 s delete cancelled it silently; "Add scans" left backup off).
+  Status: awaiting lead approval.
+
+2026-10-29 · M8 · additive · :core:common `SiteLinks.PRIVACY_POLICY`, the one privacy-policy URL. :feature:settings
+  (its internal PRIVACY_POLICY_URL is gone) and :feature:account's backup screens use it. For the sign-in merge:
+  :feature:account AccountComponents.PRIVACY_URL should use it too.
+  Why: the URL was copied in each feature, and features may not depend on each other.
+  Status: awaiting lead approval.
+
+2026-10-29 · M8 · behaviour · :feature:library Home dateline: without backup (and in the states that leave scans only
+  on the phone: removed, reset elsewhere, unavailable, signed out by the server) nothing leads the line: the counts
+  start it and the date ends it ("5 DOCS · 12 PP ... TUE, OCT 20"); at large text the date stands alone. "On this
+  phone" and library_on_this_phone are gone. Release-visible copy change, like the first-run note's.
+  Why: owner's copy rule 2 (2026-10-29), newer than account-sync design §4.7.
+  Status: awaiting lead approval.
+
+2026-10-29 · M8 · additive · :core:domain `BackupStatus.notBackedUp: StateFlow<Set<DocumentId>>`, with a default of
+  "none" in the interface, so UnavailableBackupController and every existing fake compile unchanged. The documents
+  whose pages the full backup cannot take (design §5.9); Home and folders flag them "Not backed up". The wave 3
+  controller fills it while the state is Full and leaves it empty otherwise. FakeBackupController and
+  FakeBackupStatus (:core:testing) expose it as a MutableStateFlow.
+  Why: design §5.9 needs a per-document answer that BackupState (one value for the whole backup) cannot carry.
+  Status: awaiting lead approval.
+
+2026-10-29 · M6/M8 · additive · :core:sync `TypedRecoveryKey.read(typed): Complete(groups) | Partial(characters) | Typo`
+  (and `TypedRecoveryKey.LENGTH`), a reader over :core:crypto's RecoveryKey.parse for EnterRecoveryKeyRoute: the
+  screen counts "12/32", shows "That key has a typo." from the checksum, and enables Unlock only for a whole key.
+  Unlocking still goes through BackupController.enterRecoveryKey.
+  Why: design §4.6; ModuleGraphRules keep :core:crypto away from features, so :core:sync hands them the parser.
+  Status: awaiting lead approval.
+
+2026-10-29 · M8 · behaviour · :core:testing FakeBackupController.KEY is now a valid recovery key (its checksum
+  matches; it was 32 arbitrary characters), `OTHER_KEY` is a valid key of another backup, and enterRecoveryKey reads
+  what is typed with the real RecoveryKey.parse: a checksum typo answers Typo, a valid other key WrongKey, as on a
+  phone. SyncFakesTest follows the new key.
+  Why: the Enter-key screen reads keys with the real parser, so the fake must hand out keys it accepts.
+  Status: awaiting lead approval.
+
+2026-10-29 · M8 · behaviour · :core:designsystem `StatusBanner` with an action: when the action would leave the line
+  less than half the banner, or more than two lines, the action moves under the line (end-aligned) instead of
+  squeezing it into a column of broken words (200 % text, long labels). Everything that fits looks as before: the
+  design-system, settings, document, scan, export and tools goldens verify unchanged.
+  Why: the backup banners ("This phone was removed." [Turn on backup]) broke words at 200 % text.
+  Status: awaiting lead approval.
+
+2026-10-29 · M8 · additive · :feature:library Home and folder rows take `notBackedUp` and Home's dateline a `backup`
+  state (internal); HomeViewModel and FolderViewModel inject :core:domain's BackupStatus. The dateline measures its
+  date first, and a place too long to share the line with it goes on a line of its own above the date.
+  Why: design §5.9, §5.11. Builds without backup (isAvailable false) show the dateline as in v0.1.
+  Status: awaiting lead approval.
+
 2026-10-29 · M1 · additive · account-sync contracts for the sign-in and backup teams (design §3.6, §4, §5.11, §6, §8):
   - :core:domain `account.AccountSummary` (isAvailable, state: StateFlow<AccountState>; AccountState Loading |
     SignedOut | SignedIn(Account); Account(uid, email, emailVerified, methods)) and `backup.BackupStatus`

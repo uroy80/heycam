@@ -64,12 +64,15 @@
     <string name="settings_backup">Backup</string>
     <string name="settings_backup_on">On</string>
     <string name="settings_backup_off">Off</string>
+    <string name="settings_backup_full">Full</string>
     <string name="settings_privacy">Privacy</string>
     <string name="settings_your_data">Your data</string>
-    <!-- PLAN §2 honest limits: never "no data collected" or "100% offline". -->
-    <string name="settings_your_data_statement">Scans stay on this phone. No account, no ads.\n\nGoogle ML Kit sends usage diagnostics to Google.</string>
-    <!-- Builds with sign-in (heycam.accountsEnabled): facts only; the privacy policy has the details. -->
+    <!-- PLAN §2 honest limits: never "no data collected" or "100% offline". Owner's copy rule (2026-10-29): facts only,
+         no reassurance; the privacy policy has the rest. -->
+    <string name="settings_your_data_statement">Google ML Kit sends usage diagnostics to Google.</string>
+    <!-- Builds with sign-in (heycam.accountsEnabled). -->
     <string name="settings_your_data_statement_sign_in">Google ML Kit sends usage diagnostics to Google.\n\nSign-in uses Google Firebase.</string>
+    <string name="settings_your_data_statement_backup">Scans back up to your account, end-to-end encrypted.\n\nGoogle ML Kit sends usage diagnostics to Google.</string>
     <string name="settings_privacy_policy">Privacy policy</string>
 
     <string name="settings_storage">Storage</string>

@@ -53,7 +53,7 @@ import heycam.core.designsystem.TextButton
 import heycam.core.designsystem.showHeycamSnackbar
 import heycam.core.domain.account.AccountState
 
-/** AccountRoute: signed out, unverified and signed in (design §4.6). */
+/** AccountRoute: signed out, unverified and signed in, with the backup rows and banners when signed in (design §4.6). */
 @Composable
 internal fun AccountRouteScreen(navigator: AccountNavigator, viewModel: AccountViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -92,6 +92,7 @@ internal fun AccountRouteScreen(navigator: AccountNavigator, viewModel: AccountV
             onDismissSignOut = viewModel::dismissSignOut,
             onDeleteAccount = navigator::toDeleteAccount,
         ),
+        backupSection = { BackupSection(navigator) },
     )
 }
 

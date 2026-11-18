@@ -181,7 +181,7 @@ internal fun HomeScreen(
         val chrome: @Composable () -> Unit = {
             if (compact && !selecting) {
                 Masthead(callbacks.onSearch, callbacks.onSettings, column, padForBars = false)
-                Dateline(state.stats, format.dateline(today), format.datelineSpoken(today), column)
+                Dateline(state.stats, format.dateline(today), format.datelineSpoken(today), column, backup = state.backup)
             }
             if (!selecting) {
                 HomeTabs(tab, { tab = it }, column) {
@@ -211,7 +211,7 @@ internal fun HomeScreen(
                 } else if (!compact) {
                     Column(Modifier.background(Paper.paper)) {
                         Masthead(callbacks.onSearch, callbacks.onSettings, column)
-                        Dateline(state.stats, format.dateline(today), format.datelineSpoken(today), column)
+                        Dateline(state.stats, format.dateline(today), format.datelineSpoken(today), column, backup = state.backup)
                     }
                 }
             },
@@ -266,7 +266,7 @@ private fun ContentsList(
         if (header != null) item(key = "chrome") { Column { header() } }
         state.latest?.let { latest ->
             item(key = "lead") {
-                LeadStory(latest, state.latestFolder, format, today, latest.id in state.selection, selecting, actions)
+                LeadStory(latest, state.latestFolder, format, today, latest.id in state.selection, selecting, actions, latest.id in state.notBackedUp)
             }
         }
         if (state.pinned.isNotEmpty()) {
@@ -274,7 +274,7 @@ private fun ContentsList(
                 SectionHeader(stringResource(R.string.library_pinned), sectionPadding, count = state.pinned.size)
             }
             items(state.pinned, key = { "d${it.id.value}" }) {
-                DocumentRow(it, format, today, it.id in state.selection, selecting, actions)
+                DocumentRow(it, format, today, it.id in state.selection, selecting, actions, notBackedUp = it.id in state.notBackedUp)
             }
         }
         state.sections.forEach { section ->
@@ -289,7 +289,7 @@ private fun ContentsList(
                 )
             }
             items(section.preview, key = { "d${it.id.value}" }) {
-                DocumentRow(it, format, today, it.id in state.selection, selecting, actions)
+                DocumentRow(it, format, today, it.id in state.selection, selecting, actions, notBackedUp = it.id in state.notBackedUp)
             }
         }
         if (state.documents.isNotEmpty()) {
@@ -299,7 +299,7 @@ private fun ContentsList(
                 }
             }
             items(state.documents, key = { "d${it.id.value}" }) {
-                DocumentRow(it, format, today, it.id in state.selection, selecting, actions)
+                DocumentRow(it, format, today, it.id in state.selection, selecting, actions, notBackedUp = it.id in state.notBackedUp)
             }
         }
     }
@@ -319,8 +319,10 @@ private fun LeadStory(
     selected: Boolean,
     selecting: Boolean,
     actions: RowActions,
+    notBackedUp: Boolean,
 ) {
     val latest = stringResource(R.string.library_latest)
+    val notBackedUpLabel = stringResource(R.string.library_flag_not_backed_up)
     val selectLabel = stringResource(if (selected) R.string.library_deselect else R.string.library_select)
     val renameLabel = stringResource(R.string.library_rename)
     val moveLabel = stringResource(R.string.library_move)
@@ -336,7 +338,7 @@ private fun LeadStory(
                 onLongClick = { actions.onToggleSelect(doc) },
             )
             .semantics(mergeDescendants = true) {
-                contentDescription = "$latest: " + format.rowDescription(doc, today)
+                contentDescription = "$latest: " + format.rowDescription(doc, today) + if (notBackedUp) ", $notBackedUpLabel" else ""
                 this.selected = selected
                 customActions = listOf(
                     CustomAccessibilityAction(selectLabel) { actions.onToggleSelect(doc); true },
@@ -370,6 +372,7 @@ private fun LeadStory(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (doc.textState == TextState.DONE) Flag(stringResource(R.string.library_flag_text))
                         if (folderName != null) Flag(folderName, outlined = true)
+                        if (notBackedUp) Flag(notBackedUpLabel, outlined = true)
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {

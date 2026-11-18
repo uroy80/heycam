@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import heycam.core.common.SiteLinks
 import heycam.core.designsystem.Heycam
 import heycam.core.designsystem.HeycamIcons
 import heycam.core.designsystem.HeycamSize
@@ -63,7 +64,7 @@ internal fun AboutScreen(onBack: () -> Unit, onOpenLicences: () -> Unit) {
         LinkRow(
             label = stringResource(R.string.settings_privacy_policy),
             external = true,
-            onClick = { openWebPage(context, PRIVACY_POLICY_URL) },
+            onClick = { openWebPage(context, SiteLinks.PRIVACY_POLICY) },
         )
         RowDivider()
         LinkRow(label = stringResource(R.string.about_source), external = true, onClick = { openWebPage(context, SOURCE_URL) })
