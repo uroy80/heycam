@@ -44,9 +44,11 @@ adb shell wm size reset && adb shell wm density reset
 ```
 
 `screencap` writes RGBA; the `magick` step drops the alpha channel Play rejects. Retake them when a pictured
-screen changes. The current six came from an AVD whose status bar kept a gear and a shield icon in demo mode; those
-two icons were painted over with the bar's own colour (nothing else in the pictures was changed). A fresh AVD shows
-none.
+screen changes. `2-pages` to `5-search` came from an AVD whose status bar kept a gear and a shield icon in demo
+mode; those two icons were painted over with the bar's own colour (nothing else in the pictures was changed). A fresh
+AVD shows none. `1-home` and `6-home-night` were retaken on 2026-11-18, when Home's dateline lost "On this phone",
+from the default release build (no sign-in) on `heycam_integrate_api37`, with four plain sample pages imported from
+the Photo Picker; that AVD's demo-mode shield icon was painted over the same way.
 
 Copy rules: say what the app does today, in short plain sentences. No "best", "#1", "free", rankings,
 testimonials or other apps' names. Keep the honest limits (Play services and RAM, the five scripts, ML Kit
