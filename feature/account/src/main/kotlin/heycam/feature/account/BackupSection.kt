@@ -270,25 +270,25 @@ private fun Banner(state: BackupUiState, actions: BackupActions) {
 
 /** The banner of a state the switch's line leaves to it. */
 @Composable
-private fun StateBanner(state: BackupUiState, actions: BackupActions, top: Modifier) {
+private fun StateBanner(state: BackupUiState, actions: BackupActions, modifier: Modifier = Modifier) {
     when (val backup = state.backup) {
         is BackupState.Deleting -> StatusBanner(
             text = stringResource(if (state.stillDeleting) R.string.backup_still_deleting else R.string.backup_deleting),
             busy = !state.stillDeleting,
-            modifier = top,
+            modifier = modifier,
         )
-        BackupState.Frozen -> StatusBanner(stringResource(R.string.backup_frozen), top, isError = true)
-        is BackupState.Unavailable -> StatusBanner(unavailableText(backup.reason), top, icon = HeycamIcons.Info)
+        BackupState.Frozen -> StatusBanner(stringResource(R.string.backup_frozen), modifier, isError = true)
+        is BackupState.Unavailable -> StatusBanner(unavailableText(backup.reason), modifier, icon = HeycamIcons.Info)
         BackupState.Removed, BackupState.ResetElsewhere -> StatusBanner(
             text = stringResource(if (backup == BackupState.Removed) R.string.backup_removed else R.string.backup_reset_elsewhere),
-            modifier = top,
+            modifier = modifier,
             icon = HeycamIcons.Info,
             actionLabel = stringResource(R.string.backup_turn_on),
             onAction = actions.onTurnOn,
         )
         is BackupState.NeedsKey -> StatusBanner(
             text = stringResource(if (backup.changedElsewhere) R.string.backup_key_changed_unverified else R.string.backup_needs_key),
-            modifier = top,
+            modifier = modifier,
             isError = true,
             actionLabel = stringResource(R.string.backup_enter_key),
             onAction = actions.onEnterKey,
