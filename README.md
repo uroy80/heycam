@@ -1,13 +1,13 @@
 # heycam :)
 
-A document scanner for Android. Scan pages, clean them up, read their text and export searchable PDFs, all on
-your phone. No account, no ads.
+A document scanner for Android. Scan pages, clean them up, read their text and export searchable PDFs. No account
+needed, no ads.
 
 - Scanning and text recognition use Google ML Kit through Google Play services. Scanning needs Play services and
   about 2 GB of RAM; text recognition covers Latin, Devanagari, Chinese, Japanese and Korean.
-- Your scans stay on your phone. heycam's own code makes no network requests; Play services downloads the scanner
-  and text models and sends ML Kit diagnostics to Google ([details](https://developers.google.com/ml-kit/android-data-disclosure)).
-- Privacy policy: https://heycam.edgr.in/privacy/
+- Play services downloads the scanner and text models and sends ML Kit diagnostics to Google
+  ([details](https://developers.google.com/ml-kit/android-data-disclosure)).
+- Privacy policy, with what heycam sends where: https://heycam.edgr.in/privacy/
 
 ## Build
 

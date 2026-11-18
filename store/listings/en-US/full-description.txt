@@ -1,4 +1,4 @@
-Point, scan, done. heycam turns paper into clean PDFs and reads the text in them, right on your phone.
+Point, scan, done. heycam turns paper into clean PDFs and reads the text in them.
 
 SCAN
 • Finds the edges of the page and straightens it
@@ -27,8 +27,7 @@ SHARE
 • Share, print, or save a copy to any folder, including cloud storage apps on your phone
 
 YOURS
-• Your scans stay on your phone. heycam never uploads them.
-• No account, no sign-in, no ads, no watermark
+• No account needed. No ads, no watermark
 • Scan from Quick Settings or a long press on the app icon
 • Dark mode, large text and TalkBack
 • Open source under Apache-2.0: github.com/uroy80/heycam
@@ -38,4 +37,4 @@ GOOD TO KNOW
 • Scanning and text recognition use Google ML Kit, which sends Google diagnostic data such as device details and performance.
 • Recognised text can have mistakes. Check names and numbers.
 • Imported photos are not cropped automatically. To straighten one, tap Scan and pick it from the gallery.
-• Scans are not part of Google's cloud backup, so export anything you want to keep elsewhere.
+• Scans are not in your phone's Google backup. Export anything you want to keep elsewhere.

@@ -15,9 +15,11 @@ Run for every release candidate (vX.Y.Z tag). Attach the results to the release 
          owner's Mac with 3 workers on 2026-10-27. The Screenshots job's command, with its flags (-Xmx3g, Kotlin
          in-process, --no-daemon, 3 workers), ran cold in 1 min 4 s there; all its Java processes together peaked
          at 4.2 GB resident (8 processes), against the macos-15 runner's 7 GB.
-   [ ] Deploy docs/ to /srv/heycam/site: index.html, privacy/index.html and assets/. If the policy goes up on a
-       later day than its "Last updated", set its <time> to that day and commit first.
-   [ ] scripts/check-go-live.sh passes: main is on GitHub, the site serves docs/ exactly, the policy's date holds.
+   [ ] Deploy docs/ to /srv/heycam/site: every page (index.html, privacy/, terms/, delete-account/) and assets/.
+       If the policy or the terms go up on a later day than their "Last updated", set that <time> to the day and
+       commit first.
+   [ ] scripts/check-go-live.sh passes: main is on GitHub, the site serves docs/ exactly and unchallenged, the
+       policy's and the terms' dates hold.
 
 1. Before tagging
    [ ] CI green on main ("CI OK"): lint, testDebugUnitTest, build-logic's tests, checkModuleGraph, checkImports,
@@ -64,6 +66,10 @@ Run for every release candidate (vX.Y.Z tag). Attach the results to the release 
        it in docs/device-pass.txt, and check the page is read after reopening.
    [ ] Settings → Licences opens every licence.
    [ ] Flight mode after install: everything works except first-time module downloads.
+   [ ] Sign-in (from the sign-in release on): Continue with Google; email create, verify, sign in, reset password;
+       re-auth with another Google account shows "Choose {email} to continue."; Settings → Account → Delete
+       account, after which the user is gone from Firebase console → Authentication. The labels and paths the
+       site and the Play forms name (docs/CONTRACT-CHANGES.txt, 2026-10-29 · M4) still match the app.
    [ ] Quick Settings tile "Scan" (also from the lock screen: asks to unlock first); shortcuts Scan, Import, Search.
    [ ] TalkBack pass over Home, Review, Document, Text, Export, Tools, Settings; record it in
        docs/accessibility.txt (date, phone, Android and TalkBack versions, what failed).
@@ -83,13 +89,19 @@ Run for every release candidate (vX.Y.Z tag). Attach the results to the release 
    [ ] github.com/uroy80/heycam has main (LICENSE, NOTICE, docs/privacy/index.html) and the vX.Y.Z tag;
        github.com/uroy80/heycam/commits/main/docs/privacy/index.html shows the policy's history.
    [ ] https://heycam.edgr.in/privacy/ matches the app (date updated if anything changed) and is live:
-       scripts/check-go-live.sh passes (main pushed; the home page, the policy and every file in docs/assets/ served
-       as committed, with the site's Content-Security-Policy; the policy's date), and the page is styled on a phone.
-   [ ] Settings → Your data → Privacy policy and About → Privacy policy open that page.
+       scripts/check-go-live.sh passes (main pushed; every page and every file in docs/assets/ served as committed,
+       unchallenged by Cloudflare, with the site's Content-Security-Policy; the policy's and the terms' dates), and
+       the pages are styled on a phone. The backup paragraphs stay in their comments until backup ships (§7).
+   [ ] Settings → Your data → Privacy policy and About → Privacy policy open that page; from the sign-in release
+       on, the Terms links on the Account screens and in About open https://heycam.edgr.in/terms/.
    [ ] Play Console → App content → Privacy policy has that URL.
-   [ ] Data safety unchanged: collects data, encrypted in transit, no deletion request; Diagnostics and Device or
-       other IDs collected (not shared, required, Analytics) because of Google ML Kit; nothing else declared; no
-       ads, no advertising ID.
+   [ ] Data safety and Sign-in details match this build's stage:
+       - no sign-in (v0.1): Sign-in details "All functionality is available without special access". Data
+         safety: collects data, encrypted in transit, no deletion request; Diagnostics and Device or other IDs
+         collected (not shared, required, Analytics) because of Google ML Kit; nothing else declared; no ads, no
+         advertising ID.
+       - sign-in, backup off (Gate A): the answers in §6.
+       - backup on (Gate B): §6 with the additions in §7.
    [ ] Phone screenshots present (2 to 8) in store/listings/en-US/graphics/phone-screenshots/ and match the
        current build (store/README.md has the capture steps; StoreListingTest checks size and alpha).
    [ ] Listing copy states the limits: Google Play services and about 2 GB RAM for scanning; Latin, Devanagari,
@@ -113,3 +125,111 @@ Run for every release candidate (vX.Y.Z tag). Attach the results to the release 
        Closed testing (alpha) with the internal build; keep a log of the feedback.
    [ ] From day 15, with 12 or more testers still opted in: Dashboard → Apply for production, answering from the log.
    [ ] Production: create the release from the closed-test build, choose countries, roll out.
+
+6. The sign-in release (Gate A: sign-in and account deletion, backup off), once, in this order
+   Only the owner can do these. The clicks are in the account-sync design §2 (step numbers below) and §10.
+   Projects: edgr-accounts (prod) and edgr-dev (dev), both on Spark, which is enough for sign-in and deletion.
+   [ ] v0.1.0 is on internal testing (§5, first upload), so Play shows the app-signing keys: Protected with Play →
+       Play Store protection → Manage Play app signing → App signing key.
+   [ ] Firebase, both projects (steps 3 to 5): register the Android app in.edgr.heycam (google-services.json stays
+       out of the repo); add SHA-1 and SHA-256 fingerprints (dev: each machine's debug keystore; prod: the upload
+       key and all three Play app-signing keys). Authentication: Email/Password on with email link off; Google on
+       (public name heycam); "Link accounts that use the same email"; email enumeration protection on; password
+       policy Require, minimum 10; localhost removed from prod's authorised domains; email templates from heycam
+       with reply-to support@edgr.in. Note the Hosting action domain in firebase/README.md.
+   [ ] Restrict the API key to the six APIs of step 8.
+   [ ] App Check (step 10): link the Play Integrity API to edgr-accounts; register heycam with Play Integrity
+       (app-signing SHA-256, token TTL 24 hours, advanced settings at their defaults). Do not enforce in prod. In
+       edgr-dev, add each debug token, then enforce.
+   [ ] Hand back the values of design §2.4 (project IDs and numbers, app IDs, API keys, web client IDs, the action
+       domain); the fingerprints go in docs/signing-fingerprints.txt. App Check debug tokens and the reviewer
+       password never go in the repo, a chat or a CI log.
+   [ ] The build: CI green; release.yml's bundle step passes
+         -Pheycam.accountsEnabled=true -Pheycam.backupEnabled=false
+       (check the :app:bundleRelease command line in the run's log). Unset, both flags are off in a release build
+       (build-logic AccountFlags), which then has no sign-in while the Play forms below declare it, and review
+       fails. release.yml passes neither today: wave 3 (M1, which owns the flags) adds them before the v0.2.0 tag.
+   [ ] Signed out and online, Firebase never starts: NoFirebaseWhenSignedOutTest (wave 3) green in the R8 device
+       run, built with the release's flags:
+         ./gradlew -Pheycam.testBuildType=release -Pheycam.accountsEnabled=true -Pheycam.backupEnabled=false \
+           :app:connectedReleaseAndroidTest
+       Optional: a per-app capture of a signed-out session on the phone (PCAPdroid) shows no request to
+       identitytoolkit, securetoken, firebaseappcheck or firestore.googleapis.com (ML Kit's own diagnostics are
+       expected).
+   [ ] Review docs/terms/index.html yourself or with a lawyer: it is a plain-language draft, not legal advice.
+       Set the <time> of the terms and of the policy to the deploy day and commit.
+   [ ] Cloudflare, zone edgr.in, before the deploy. Google fetches /privacy/, /terms/ and /delete-account/ for
+       Play and for branding verification, so nothing may challenge them:
+       - Security → Bots: Bot Fight Mode off. It covers the whole zone (heyp and heypdf too), and no WAF rule or
+         Page Rule can skip it.
+       - Security → WAF: no custom rule, rate limit or Security Level ("I'm Under Attack") that challenges
+         heycam.edgr.in. If one must stay, put first a custom rule for hostname heycam.edgr.in and those three
+         paths with action Skip: all remaining custom rules, all rate limiting rules, all managed rules, all
+         Super Bot Fight Mode rules, and the products Security Level and Browser Integrity Check.
+   [ ] Deploy the site from that commit (§0) and run scripts/check-go-live.sh. Its challenge check only shows
+       that your Mac is not challenged; the Cloudflare settings above are what let Google's fetchers through.
+   [ ] Google Auth Platform, prod (step 9), once the pages are live: Branding (app name heycam, the support email,
+       home page https://heycam.edgr.in/, privacy policy https://heycam.edgr.in/privacy/, terms of service
+       https://heycam.edgr.in/terms/, authorised domain edgr.in, developer contact support@edgr.in); Audience:
+       External, then Publish app; Data Access: only openid, email and profile; Clients: an Android client for
+       every SHA-1; Search Console: verify edgr.in with a DNS TXT record, then Verify Branding.
+   [ ] Play Console → App content, before the upload:
+       - Sign-in details → Manage → + Add new instructions, choosing the option for an app where some
+         functionality needs sign-in (the exact label is unverified).
+         Set 1 "Email account": username play-review@edgr.in; the password from your password manager (never the
+         repo). Any other instructions: "Sign-in is optional; scanning and export work without it. Settings →
+         Sign in → Sign in with email. Settings → Account → Delete account shows the deletion flow (you can
+         cancel it)."
+         Set 2 "Google sign-in": no username or password. Any other instructions: "Any Google account on the
+         device: Settings → Sign in → Continue with Google."
+       - Data safety → Edit. "Collected" means sent off the phone; Google as our service provider is not
+         "sharing"; nothing below is processed ephemerally (it is all stored).
+           Collects or shares user data: Yes. Encrypted in transit: Yes.
+           Account creation methods: "Username and password" and "OAuth" (labels unverified: pick the closest).
+           Delete account URL: https://heycam.edgr.in/delete-account/
+           Delete some data without deleting the account: No (with backup off, the account holds nothing else).
+           Personal info → Email address: collected, not shared, optional; App functionality, Account management.
+           Personal info → Name: collected (Google's display name), not shared, optional; Account management.
+           Personal info → User IDs: collected (the account ID), not shared, optional; App functionality,
+             Account management.
+           Diagnostics: unchanged (collected, not shared, required; Analytics; Google ML Kit).
+           Device or other IDs: unchanged (required; Analytics; Google ML Kit), plus Fraud prevention, security,
+             and compliance (Play Integrity through App Check).
+           Not declared: Photos and videos, Files and docs, App activity, Location (Firebase keeps sign-in IP
+             addresses for security only; whether Play expects a declaration is unverified). No ads, no
+             advertising ID.
+       - Privacy policy URL: unchanged.
+   [ ] Upload the sign-in build to internal testing (§4). On the Play-installed build: Google sign-in on an
+       Android 17 device or emulator and on an Android 16 or older phone; the §2 sign-in items; removing
+       READ_GSERVICES breaks nothing on API 28 and 37; App Check metrics show verified requests. Record it in
+       docs/device-pass.txt.
+   [ ] Reviewer account, before the closed-test submission: create the mailbox play-review@edgr.in; in the
+       internal build, Settings → Sign in → Create account with that address and the password from your
+       password manager; open the verification link in that mailbox. Do it again if a reviewer deletes it.
+       (firebase/admin/reset-reviewer.mjs also empties a backup in Storage, which needs Blaze: from §7 on.)
+   [ ] Then the closed test with this build (§5).
+   Deletion requests by email (target 7 days): reply from support@edgr.in to confirm; from firebase/, run
+   node admin/delete-by-email.mjs --project prod --email <address> --no-wait (with backup off there is no backup
+   to purge and no function to wait for); check the user is gone in Authentication; reply "Done".
+
+7. When backup ships (Gate B), once, in this order
+   [ ] Blaze on both projects with the budgets of design step 2; Firestore and Storage (steps 6 and 7); the
+       heycam-functions service account (step 11); deploy and the dev smoke check (firebase/README.md); daily
+       Firestore backups (step 13); config/heycam (step 14); the usage alerts (step 16).
+   [ ] A dev user deleted in the Firebase console fires onAuthUserDeleted (its log line; heycam_users/{uid} is
+       empty), and so does an in-app deletion; record both in the design (§1.2, §8.3). From now on run
+       delete-by-email.mjs without --no-wait.
+   [ ] The build: release.yml's bundle step passes -Pheycam.accountsEnabled=true -Pheycam.backupEnabled=true
+       (check the :app:bundleRelease command line); otherwise backup stays hidden. Also in the R8 device run (§6).
+   [ ] Publish the backup paragraphs of the site: from the repository root,
+         perl -ni -e 'print unless /^\s*(<!-- backup-on|backup-on -->)\s*$/' docs/*/index.html
+       then run :core:designsystem:testDebugUnitTest (SitePagesTest), set the dates of the policy and the terms,
+       commit, deploy and run scripts/check-go-live.sh.
+   [ ] Listing: the backup lines and release notes in store/README.md ("When backup ships"); StoreListingTest.
+   [ ] Data safety additions: Photos and videos → Photos, and Files and docs (collected, not shared, optional; App
+       functionality; end-to-end encrypted); Device or other IDs gains App functionality (the per-install device
+       ID); "Delete some data without deleting the account": Yes, https://heycam.edgr.in/delete-account/#backup
+   [ ] Sign-in details, Set 1, add: "To test backup: Account → Backup → Turn on backup; a recovery key is shown
+       (type its last group to finish). If the app asks for a recovery key, tap "Lost it? Start over" and enter
+       the password above when asked." Run node admin/reset-reviewer.mjs --project prod before every submission.
+   [ ] The backup checks of design §11.5 join §1 and §2 of this checklist.

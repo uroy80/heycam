@@ -24,8 +24,18 @@ class StoreListingDir(
     override fun asArguments() = listOf("-Dheycam.storeDir=${dir.absolutePath}")
 }
 
+/** Hands the web pages and their stylesheet (docs/, styled by this module) to SitePagesTest as tracked inputs. */
+class SitePages(
+    @get:Internal val dir: File,
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) val files: FileTree,
+) : CommandLineArgumentProvider {
+    override fun asArguments() = listOf("-Dheycam.docsDir=${dir.absolutePath}")
+}
+
 tasks.withType<Test>().configureEach {
     jvmArgumentProviders.add(StoreListingDir(rootDir.resolve("store")))
+    val docs = rootDir.resolve("docs")
+    jvmArgumentProviders.add(SitePages(docs, fileTree(docs) { include("**/*.html", "assets/*.css") }))
 }
 
 dependencies {
