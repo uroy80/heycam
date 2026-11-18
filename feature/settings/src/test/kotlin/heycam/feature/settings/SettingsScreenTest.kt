@@ -152,7 +152,7 @@ class SettingsScreenTest {
     fun withBackupOnYourDataSaysWhereScansGo() {
         show(loaded.copy(account = AccountSection.SignedIn("ada@example.com", verified = true, backupOn = true)))
         rule.onNodeWithText("Your data").performScrollTo().performClick()
-        rule.onNodeWithText("Scans back up to your account, end-to-end encrypted.", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Sign-in and end-to-end encrypted backup use Google Firebase.", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Google ML Kit sends usage diagnostics to Google.", substring = true).assertIsDisplayed()
     }
 

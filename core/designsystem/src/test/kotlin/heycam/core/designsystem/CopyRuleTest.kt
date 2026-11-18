@@ -9,6 +9,7 @@ class CopyRuleTest {
     fun catchesReassuranceFiller() {
         listOf(
             "Your scans stay on your phone.",
+            "Recognised on this phone. Check names and numbers.",
             "Everything stays on this device.",
             "Scans are kept on your phone.",
             "Your documents remain on the phone.",

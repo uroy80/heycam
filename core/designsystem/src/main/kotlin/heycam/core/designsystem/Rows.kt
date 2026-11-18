@@ -410,9 +410,9 @@ fun ToolsList(sections: List<ToolSection>, modifier: Modifier = Modifier, footer
     }
 }
 
-/** A quiet italic line with a leading icon: honest notes ("Scans stay on this phone") and link footers. */
+/** A quiet italic line with a leading icon: short hints ("Check names and numbers.") and link footers. */
 @Composable
-fun Note(text: String, modifier: Modifier = Modifier, icon: ImageVector = HeycamIcons.Shield, onClick: (() -> Unit)? = null) {
+fun Note(text: String, modifier: Modifier = Modifier, icon: ImageVector = HeycamIcons.Info, onClick: (() -> Unit)? = null) {
     val c = Heycam.colors
     Row(
         modifier = modifier

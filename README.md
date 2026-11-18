@@ -22,8 +22,8 @@ Needs JDK 21 and the Android SDK (platform 37).
 ```
 
 `checkModuleGraph` and `checkImports` enforce the module rules (features never depend on each other; ML Kit,
-PDFBox, Room, Tink, Credential Manager and WorkManager stay in their modules; no networking code, no
-`android.util.Log`, no foreground work). `checkPermissions` fails the build if the release manifest asks for a
+PDFBox, Room, Tink, Credential Manager and WorkManager stay in their modules; Firebase only in `core/account` and
+`core/sync`; no HTTP client, no WebView, no `android.util.Log`, no foreground work). `checkPermissions` fails the build if the release manifest asks for a
 permission that is not in `config/permissions-allowlist.txt`; `checkReleaseDependencies` fails it if an analytics,
 crash-reporting, messaging or ads SDK reaches the release build, even through another library.
 

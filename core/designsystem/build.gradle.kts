@@ -32,10 +32,28 @@ class SitePages(
     override fun asArguments() = listOf("-Dheycam.docsDir=${dir.absolutePath}")
 }
 
+/** Hands the string resources of app and every core and feature module to AppCopyTest as tracked inputs. */
+class AppStrings(
+    @get:Internal val dir: File,
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) val files: FileCollection,
+) : CommandLineArgumentProvider {
+    override fun asArguments() = listOf("-Dheycam.rootDir=${dir.absolutePath}")
+}
+
+val moduleDirs: List<File> = listOf("core", "feature")
+    .flatMap { group -> rootDir.resolve(group).listFiles().orEmpty().filter { it.isDirectory } }
+    .plus(rootDir.resolve("app"))
+val stringResources: FileCollection = files(
+    moduleDirs.map { it.resolve("src/main/res") }
+        .filter { it.isDirectory }
+        .map { res -> fileTree(res) { include("values*/*.xml") } },
+)
+
 tasks.withType<Test>().configureEach {
     jvmArgumentProviders.add(StoreListingDir(rootDir.resolve("store")))
     val docs = rootDir.resolve("docs")
     jvmArgumentProviders.add(SitePages(docs, fileTree(docs) { include("**/*.html", "assets/*.css") }))
+    jvmArgumentProviders.add(AppStrings(rootDir, stringResources))
 }
 
 dependencies {

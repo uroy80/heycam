@@ -33,8 +33,8 @@ YOURS
 • Open source under Apache-2.0: github.com/uroy80/heycam
 
 GOOD TO KNOW
-• Scanning needs Google Play services and about 2 GB of RAM. The scanner downloads once from Google Play services, so your first scan needs internet. Chinese, Japanese and Korean text recognition downloads the first time you use it.
-• Scanning and text recognition use Google ML Kit, which sends Google diagnostic data such as device details and performance.
+• Scanning needs Google Play services and about 2 GB of RAM. The first scan needs internet to download the scanner; Chinese, Japanese and Korean text models download on first use.
+• Scanning and text recognition use Google ML Kit, which sends diagnostics to Google.
 • Recognised text can have mistakes. Check names and numbers.
 • Imported photos are not cropped automatically. To straighten one, tap Scan and pick it from the gallery.
 • Scans are not in your phone's Google backup. Export anything you want to keep elsewhere.

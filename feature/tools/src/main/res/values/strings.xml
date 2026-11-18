@@ -8,8 +8,8 @@
 
     <string name="tools_heypdf">More PDF tools on heypdf.edgr.in</string>
     <string name="tools_heypdf_title" translatable="false">heypdf.edgr.in</string>
-    <!-- PLAN P9: binding disclosure for the heypdf link. -->
-    <string name="tools_heypdf_disclosure" tools:ignore="Typos">Opens heypdf.edgr.in in your browser. Files you upload there leave your phone and are processed on heypdf\'s server.</string>
+    <!-- PLAN P9: the disclosure before the heypdf link opens an outside website (its title is the address). -->
+    <string name="tools_heypdf_disclosure" tools:ignore="Typos">Opens in your browser. Uploads go to heypdf\'s server.</string>
     <string name="tools_open">Open</string>
     <string name="tools_cancel">Cancel</string>
     <string name="tools_no_browser">No browser found</string>

@@ -63,14 +63,15 @@ fun Masthead(
 }
 
 /**
- * The line under the masthead, between a 3 dp ink rule and an ink hairline: where the scans live, the counts in mono
- * and the date. Above 1.3x font scale the counts drop out and the two ends may wrap onto a second line.
+ * The line under the masthead, between a 3 dp ink rule and an ink hairline: an optional [start] state with a check,
+ * the counts in mono and the date. Without [start] the counts lead. Above 1.3x font scale the counts drop out and the
+ * two ends may wrap onto a second line.
  */
 @Composable
 fun Dateline(
     end: String,
     modifier: Modifier = Modifier,
-    start: String = stringResource(R.string.hc_on_this_phone),
+    start: String? = null,
     middle: String? = null,
     middleDescription: String? = null,
 ) {
@@ -91,10 +92,12 @@ fun Dateline(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(Modifier.weight(1f, fill = false), verticalAlignment = Alignment.CenterVertically) {
-            Icon(HeycamIcons.Check, contentDescription = null, tint = c.ink, modifier = Modifier.size(13.dp))
-            Spacer(Modifier.width(3.dp))
-            CapsText(start, Heycam.type.dateline, c.ink, maxLines = if (roomy) 1 else 2)
+        if (start != null) {
+            Row(Modifier.weight(1f, fill = false), verticalAlignment = Alignment.CenterVertically) {
+                Icon(HeycamIcons.Check, contentDescription = null, tint = c.ink, modifier = Modifier.size(13.dp))
+                Spacer(Modifier.width(3.dp))
+                CapsText(start, Heycam.type.dateline, c.ink, maxLines = if (roomy) 1 else 2)
+            }
         }
         if (middle != null && roomy) {
             CapsText(
@@ -103,7 +106,7 @@ fun Dateline(
                 color = c.muted,
                 maxLines = 1,
                 modifier = Modifier
-                    .padding(horizontal = 8.dp)
+                    .padding(start = if (start != null) 8.dp else 0.dp, end = 8.dp)
                     .then(if (middleDescription != null) Modifier.semantics { contentDescription = middleDescription } else Modifier),
             )
         }

@@ -53,9 +53,8 @@ class ToolsTabTest {
     fun heypdfShowsTheDisclosureBeforeOpeningTheBrowser() {
         show()
         rule.onNodeWithText("More PDF tools on heypdf.edgr.in").performScrollTo().performClick()
-        rule.onNodeWithText(
-            "Opens heypdf.edgr.in in your browser. Files you upload there leave your phone and are processed on heypdf's server.",
-        ).assertExists()
+        rule.onNodeWithText("heypdf.edgr.in").assertExists()
+        rule.onNodeWithText("Opens in your browser. Uploads go to heypdf's server.").assertExists()
         val app = ApplicationProvider.getApplicationContext<Application>()
         assertThat(shadowOf(app).nextStartedActivity).isNull()
 

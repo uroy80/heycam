@@ -33,7 +33,7 @@ private val ReadingMeasure = 560.dp
 /**
  * Recognised text in serif on paper, selectable. [matches] (character ranges) are marked in the selection colour and
  * the [currentMatch] (an index into [matches]) is printed in reverse and scrolled into view. The header shows an
- * optional [kicker] ("Recognised text · page 1 of 8") and [figure] ("412 words"); the honest [note] closes it.
+ * optional [kicker] ("Recognised text · page 1 of 8") and [figure] ("412 words"); the [note], a short hint, closes it.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable

@@ -3,6 +3,22 @@ heycam contract changes (PLAN §4)
 Additive changes need the lead's approval; breaking changes also need an entry here. Newest first.
 Format: date · owner · kind · change · why · status.
 
+2026-11-18 · lead · behaviour · copy pass under the owner's copy rule (COPY RULE 2, 2026-10-29), release-visible:
+  - :core:designsystem `Dateline(…, start: String? = null)`: no "On this phone" default (hc_on_this_phone is gone);
+    without a start the counts lead, as on Home. `Note`'s default icon is Info, not the shield. hc_ocr_note and
+    :feature:document's document_note read "Check names and numbers." (was "Recognised on this phone. …").
+  - :feature:settings: Storage's section head reads "Space used" (storage_on_this_phone is gone); About links Terms
+    (SiteLinks.TERMS, as the M4 entry and RELEASE-CHECKLIST §1 expect); with backup on, Your data says "Sign-in and
+    end-to-end encrypted backup use Google Firebase." after the ML Kit line.
+  - :feature:tools: the heypdf notice is one line, "Opens in your browser. Uploads go to heypdf's server.", under
+    the heypdf.edgr.in title.
+  - :core:common `SiteLinks.TERMS`; :feature:account's TERMS_URL and PRIVACY_URL use SiteLinks (asked for by the M8
+    entry at the sign-in merge).
+  - AppCopyTest (:core:designsystem) checks every module's string resources with CopyRule, which now also catches
+    "recognised / processed / scanned on this phone", and keeps each line to 70 characters and two sentences.
+  Why: owner's request for a copy pass over the whole app and site (2026-11-18).
+  Status: done in the wave 2 integration.
+
 2026-10-29 · M2 · behaviour · :core:account `AccountRepository` now states what the screens already relied on: a
   call that succeeds with an Account (createAccount, signIn, signInWithGoogle, reload, linkGoogle) has put it in
   `state` before it returns, and signOut / deleteAccount leave `state` signed out. Firebase's AuthStateListener does

@@ -172,7 +172,7 @@ class DocumentScreenTest {
         rule.onNodeWithText("1 / 2").assertIsDisplayed().assertContentDescriptionEquals("Match 1 of 2")
         rule.onNodeWithContentDescription("Next match").performClick()
         assertThat(next).isEqualTo(1)
-        rule.onNodeWithText("Recognised on this phone. Check names and numbers.").assertIsDisplayed()
+        rule.onNodeWithText("Check names and numbers.").assertIsDisplayed()
         rule.onNodeWithText("Copy all").assertIsEnabled()
         rule.onNodeWithContentDescription("Recognised text · page 1 of 3").assertIsDisplayed()
     }
@@ -227,7 +227,7 @@ class DocumentScreenTest {
         show(DocumentTab.TEXT)
         rule.onNodeWithContentDescription("Edit page 1").performClick()
         rule.onNodeWithText("Save").assertIsDisplayed()
-        rule.onNodeWithText("Recognised on this phone. Check names and numbers.").assertDoesNotExist()
+        rule.onNodeWithText("Check names and numbers.").assertDoesNotExist()
         rule.onNodeWithText("Copy all").assertDoesNotExist()
         rule.onNodeWithText("Pages").assertDoesNotExist()
         rule.onNodeWithContentDescription("Edit page 3").assertDoesNotExist()

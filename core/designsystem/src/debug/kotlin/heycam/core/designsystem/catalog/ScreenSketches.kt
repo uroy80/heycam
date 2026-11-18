@@ -166,7 +166,6 @@ fun ScannerDownloadSketch(failed: Boolean = false) = Screen {
                 PrimaryButton("Scan", noop, icon = HeycamIcons.Camera, large = true, enabled = !failed, modifier = Modifier.fillMaxWidth())
                 SecondaryButton("Import photos", noop, icon = HeycamIcons.Gallery, large = true, modifier = Modifier.fillMaxWidth())
             },
-            footer = { Note("Scans stay on this phone") },
         )
     }
 }

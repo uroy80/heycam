@@ -67,6 +67,8 @@ internal fun AboutScreen(onBack: () -> Unit, onOpenLicences: () -> Unit) {
             onClick = { openWebPage(context, SiteLinks.PRIVACY_POLICY) },
         )
         RowDivider()
+        LinkRow(label = stringResource(R.string.about_terms), external = true, onClick = { openWebPage(context, SiteLinks.TERMS) })
+        RowDivider()
         LinkRow(label = stringResource(R.string.about_source), external = true, onClick = { openWebPage(context, SOURCE_URL) })
         RowDivider()
         LinkRow(

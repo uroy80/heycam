@@ -1,10 +1,10 @@
 package heycam.core.designsystem
 
 /**
- * The owner's copy rule (2026-10-29) for the Play listing and the web pages: no reassurance filler. What is sent
- * where, deletion and retention are facts for the privacy policy and Data safety, stated plainly; the listing and
- * the other pages link there instead of repeating them. [CopyRuleTest] lists what the patterns catch, and the
- * policy's plain statements they let through.
+ * The owner's copy rule (2026-10-29) for the app's strings, the Play listing and the web pages: no reassurance
+ * filler. What is sent where, deletion and retention are facts for the privacy policy and Data safety, stated plainly;
+ * the app, the listing and the other pages link there instead of repeating them. [CopyRuleTest] lists what the
+ * patterns catch, and the policy's plain statements they let through.
  */
 internal object CopyRule {
     private const val PHONE = """(your|this|the) (phones?|devices?)\b"""
@@ -12,6 +12,7 @@ internal object CopyRule {
     /** Lower-case copy matches none of these. */
     private val filler = listOf(
         Regex("""\b(stays?|kept|remains?|lives?|only) on $PHONE"""),
+        Regex("""\b(recogni[sz]ed|processed|scanned) on $PHONE"""),
         Regex("""\b(doesn't|does not|don't|do not|won't|will not|never) leave $PHONE"""),
         Regex("""\bnever (leaves?|uploads?|sees?|shares?)\b"""),
         Regex("""\b(on[- ]device|offline) only\b|\bonly on[- ]device\b"""),

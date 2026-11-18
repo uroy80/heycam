@@ -103,7 +103,7 @@ internal fun StorageScreen(
     Box(Modifier.fillMaxSize()) {
         SettingsPage(title = stringResource(R.string.storage_title), onBack = onBack, windowInsets = windowInsets) {
             val usage = state.usage
-            SectionHead(stringResource(R.string.storage_on_this_phone))
+            SectionHead(stringResource(R.string.storage_space_used))
             if (state.busy) LoadBar()
             FigureRow(stringResource(R.string.storage_documents), size(usage?.pagesBytes))
             RowDivider()

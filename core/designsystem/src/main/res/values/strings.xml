@@ -3,7 +3,6 @@
 <resources>
     <!-- The wordmark "heycam :)" as TalkBack reads it; the smile is decorative. -->
     <string name="hc_nameplate" translatable="false">heycam</string>
-    <string name="hc_on_this_phone">On this phone</string>
     <string name="hc_latest">Latest</string>
     <string name="hc_back">Back</string>
     <string name="hc_search">Search</string>
@@ -54,6 +53,6 @@
     <!-- PasswordField's eye button. -->
     <string name="hc_show_password">Show password</string>
     <string name="hc_hide_password">Hide password</string>
-    <!-- The honest line under recognised text. -->
-    <string name="hc_ocr_note">Recognised on this phone. Check names and numbers.</string>
+    <!-- The hint under recognised text: recognition can misread names and figures. -->
+    <string name="hc_ocr_note">Check names and numbers.</string>
 </resources>

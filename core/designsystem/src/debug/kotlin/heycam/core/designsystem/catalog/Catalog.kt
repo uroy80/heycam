@@ -117,7 +117,7 @@ fun TypeSheet() = Sheet {
     Specimen("Row title · lede · reading") {
         Column(Inset) {
             Text("Electricity bill, September", style = t.rowTitle, color = c.ink)
-            Text("Straight, clean and on your phone.", style = t.lede, color = c.ink2)
+            Text("Straight, clean and searchable.", style = t.lede, color = c.ink2)
             Text("The tenant will pay a deposit of four weeks' rent before moving in.", style = t.reading, color = c.ink)
         }
     }
@@ -204,6 +204,7 @@ fun RowsSheet() = Sheet {
         Masthead(onSearch = noop, onSettings = noop)
         Column(Inset) {
             Dateline(end = "Tue 20 Oct", middle = "42 docs · 318 pp")
+            Dateline(end = "Tue 20 Oct", start = "Backed up", middle = "42 docs · 318 pp")
             SectionTabs(tabs = listOf("Contents", "Tools"), selected = 0, onSelect = {})
         }
     }

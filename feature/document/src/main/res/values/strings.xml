@@ -92,7 +92,7 @@
     <string name="document_read_failed">Couldn\'t read this page</string>
     <string name="document_not_read">Not read yet</string>
     <string name="document_read_text">Read text</string>
-    <string name="document_note">Recognised on this phone. Check names and numbers.</string>
+    <string name="document_note">Check names and numbers.</string>
     <string name="document_share_txt">Share text</string>
     <string name="document_edit">Edit</string>
     <string name="document_edit_page">Edit page %1$d</string>

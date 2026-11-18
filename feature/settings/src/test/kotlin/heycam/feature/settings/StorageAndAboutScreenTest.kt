@@ -113,6 +113,9 @@ class StorageAndAboutScreenTest {
         rule.onNodeWithText("Privacy policy").performScrollTo().performClick()
         assertThat(shadowOf(app).nextStartedActivity.data).isEqualTo(Uri.parse("https://heycam.edgr.in/privacy/"))
 
+        rule.onNodeWithText("Terms").performScrollTo().performClick()
+        assertThat(shadowOf(app).nextStartedActivity.data).isEqualTo(Uri.parse("https://heycam.edgr.in/terms/"))
+
         rule.onNodeWithText("Source code").performScrollTo().performClick()
         assertThat(shadowOf(app).nextStartedActivity.data).isEqualTo(Uri.parse("https://github.com/uroy80/heycam"))
 
