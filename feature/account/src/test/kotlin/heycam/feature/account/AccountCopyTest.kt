@@ -34,7 +34,7 @@ class AccountCopyTest {
     fun everyAuthErrorHasItsLine() {
         val lines = mapOf(
             AuthError.Offline to "No connection. Try again when you're online.",
-            AuthError.WrongCredentials to "Email or password is wrong.",
+            AuthError.WrongCredentials to "Email or password is wrong. Try again.",
             AuthError.EmailInUse to "This email has an account. Sign in instead.",
             AuthError.WeakPassword to "Use 10 or more characters.",
             AuthError.InvalidEmail to "Check the email address.",
@@ -44,7 +44,7 @@ class AccountCopyTest {
             AuthError.SignInAgain to "You're signed out. Sign in again.",
             AuthError.WrongAccount("ada@gmail.com") to "Choose ada@gmail.com to continue.",
             AuthError.LinkWithPassword("ada@work.example") to "Sign in with your password to connect Google.",
-            AuthError.NoGoogleAccount to "No Google account on this phone.",
+            AuthError.NoGoogleAccount to "No Google account on this phone. Use email.",
             AuthError.GoogleUnavailable to "Google sign-in isn't available. Use email.",
             AuthError.Unavailable to "Couldn't reach your account. Try again.",
             AuthError.Failed to "Couldn't reach your account. Try again.",
@@ -80,8 +80,8 @@ class AccountCopyTest {
         val lines = mapOf(
             BackupError.Offline to "No connection. Try again when you're online.",
             BackupError.EmailNotVerified to "Verify your email to use backup.",
-            BackupError.NeedsPlayServices to "Backup needs Google Play services on this phone.",
-            BackupError.NotAllowed to "Backup isn't available on this phone.",
+            BackupError.NeedsPlayServices to "Backup needs Google Play services. Install or update it.",
+            BackupError.NotAllowed to "Backup isn't available on this phone. Email support@edgr.in.",
             BackupError.TooManyPhones(10) to "10 phones are backing up. Remove one to add this phone.",
             BackupError.Auth(AuthError.TooManyRequests) to "Too many tries. Try again later.",
             BackupError.Auth(AuthError.RecentLoginRequired) to null,

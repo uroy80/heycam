@@ -55,8 +55,13 @@ import heycam.core.domain.account.AccountState
 
 /** AccountRoute: signed out, unverified and signed in, with the backup rows and banners when signed in (design §4.6). */
 @Composable
-internal fun AccountRouteScreen(navigator: AccountNavigator, viewModel: AccountViewModel = hiltViewModel()) {
+internal fun AccountRouteScreen(
+    navigator: AccountNavigator,
+    viewModel: AccountViewModel = hiltViewModel(),
+    backupViewModel: BackupViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val backup = backupPart(navigator, backupViewModel)
     AttachPromptHost(viewModel.host)
     val snackbar = remember { SnackbarHostState() }
     val notice = navigator.notice()
@@ -92,7 +97,8 @@ internal fun AccountRouteScreen(navigator: AccountNavigator, viewModel: AccountV
             onDismissSignOut = viewModel::dismissSignOut,
             onDeleteAccount = navigator::toDeleteAccount,
         ),
-        backupSection = { BackupSection(navigator) },
+        backup = backup,
+        backupActions = backupActions(navigator, backupViewModel),
     )
 }
 
@@ -113,9 +119,13 @@ internal class AccountActions(
 
 /**
  * The account page. Signed out, a front page: a headline, Google and email, and the Terms note under both, so it is
- * read before any account exists. Signed in, the address, the backup rows when this build has backup
- * ([backupSection]), sign-out and deletion. An unverified address gets its banner and two actions first, and no
- * backup rows: backup waits for the verified address (design §4.3), so [backupSection] is never shown for it.
+ * read before any account exists. Signed in (design §4.6): the address; the Backup part when this build has backup
+ * ([backup]: its banner, switch and rows); [Sign out]; then "Delete backup" and "Delete account" together. An
+ * unverified address gets its banner and two actions first, and nothing of backup: backup waits for the verified
+ * address (design §4.3).
+ *
+ * One call at a time on the whole page: while the account's call ([AccountUiState.busy]) or a backup action
+ * ([BackupUiState.busy]) runs, the other's actions wait too.
  */
 @Composable
 internal fun AccountScreen(
@@ -123,14 +133,22 @@ internal fun AccountScreen(
     actions: AccountActions,
     snackbar: SnackbarHostState,
     windowInsets: WindowInsets = WindowInsets.safeDrawing,
-    backupSection: @Composable ColumnScope.() -> Unit = {},
+    backup: BackupUiState = BackupUiState(),
+    backupActions: BackupActions = BackupActions(),
 ) {
     Box(Modifier.fillMaxSize()) {
         AccountPage(title = stringResource(R.string.account_title), onBack = actions.onBack, windowInsets = windowInsets) {
             when (val account = state.account) {
                 AccountState.Loading -> LoadBar(Modifier.padding(vertical = 24.dp))
                 AccountState.SignedOut -> SignedOut(state, actions)
-                is AccountState.SignedIn -> SignedIn(account.account.email.orEmpty(), !account.account.emailVerified, state, actions, backupSection)
+                is AccountState.SignedIn -> SignedIn(
+                    email = account.account.email.orEmpty(),
+                    unverified = !account.account.emailVerified,
+                    state = state,
+                    actions = actions,
+                    backup = backup,
+                    backupActions = backupActions,
+                )
             }
         }
         HeycamSnackbarHost(
@@ -153,10 +171,6 @@ private fun ColumnScope.SignedOut(state: AccountUiState, actions: AccountActions
         color = c.ink,
         modifier = Modifier.semantics { heading() },
     )
-    if (state.backupAvailable) {
-        Spacer(Modifier.height(10.dp))
-        Text(stringResource(R.string.account_lede_backup), style = Heycam.type.lede, color = c.ink2)
-    }
     Spacer(Modifier.height(28.dp))
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (state.googleAvailable) GoogleButton(actions.onGoogle, Modifier.fillMaxWidth(), enabled = !state.busy)
@@ -181,9 +195,13 @@ private fun ColumnScope.SignedIn(
     unverified: Boolean,
     state: AccountUiState,
     actions: AccountActions,
-    backupSection: @Composable ColumnScope.() -> Unit,
+    backup: BackupUiState,
+    backupActions: BackupActions,
 ) {
     val c = Heycam.colors
+    // A build with backup and a verified address; BackupViewModel already hides it otherwise.
+    val withBackup = backup.visible && !unverified
+    val busy = state.busy || (withBackup && backup.busy)
     if (unverified) {
         Spacer(Modifier.height(16.dp))
         StatusBanner(stringResource(R.string.account_not_verified), icon = HeycamIcons.Warning)
@@ -201,17 +219,18 @@ private fun ColumnScope.SignedIn(
     }
     StackedRow(stringResource(R.string.account_signed_in_as)) { AddressText(email) }
     HorizontalDivider(thickness = HeycamSize.hair, color = c.rule)
-    if (!unverified) backupSection()
+    if (withBackup) BackupContent(backup, backupActions, enabled = !state.busy)
     Status(state)
     Spacer(Modifier.height(24.dp))
     SecondaryButton(
         text = stringResource(R.string.account_sign_out),
         onClick = actions.onSignOut,
         modifier = Modifier.fillMaxWidth(),
-        enabled = !state.busy,
+        enabled = !busy,
     )
     Spacer(Modifier.height(8.dp))
-    TextButton(stringResource(R.string.account_delete), actions.onDeleteAccount, enabled = !state.busy)
+    if (withBackup) DeleteBackupButton(backup, backupActions.onDeleteBackup, enabled = !busy)
+    TextButton(stringResource(R.string.account_delete), actions.onDeleteAccount, enabled = !busy)
 }
 
 /** The busy bar or the error line under the actions: signed out, a failed sign-in; signed in, the account's calls. */
@@ -267,8 +286,8 @@ private fun SignOutDialog(prompt: SignOutPrompt, backupAvailable: Boolean, actio
 }
 
 /**
- * The line under a password field when the password itself is the problem: "Password is wrong." where the address
- * is already known (re-authentication), otherwise the usual line.
+ * The line under a password field when the password itself is the problem: "Password is wrong. Try again." where
+ * the address is already known (re-authentication), otherwise the usual line.
  */
 @Composable
 internal fun passwordErrorText(error: AuthError): String? =

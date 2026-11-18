@@ -152,8 +152,7 @@ class SettingsScreenTest {
     fun withBackupOnYourDataSaysWhereScansGo() {
         show(loaded.copy(account = AccountSection.SignedIn("ada@example.com", verified = true, backupOn = true)))
         rule.onNodeWithText("Your data").performScrollTo().performClick()
-        rule.onNodeWithText("Sign-in and end-to-end encrypted backup use Google Firebase.", substring = true).assertIsDisplayed()
-        rule.onNodeWithText("Google ML Kit sends usage diagnostics to Google.", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("ML Kit sends usage diagnostics to Google. Backup uses Firebase.").assertIsDisplayed() // one line
     }
 
     @Test
@@ -242,7 +241,7 @@ class SettingsScreenTest {
     fun withSignInYourDataSaysWhereSignInGoes() {
         show(loaded.copy(account = AccountSection.SignedOut, signInAvailable = true))
         rule.onNodeWithText("Your data").performScrollTo().performClick()
-        rule.onNodeWithText("Sign-in uses Google Firebase.", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("ML Kit sends usage diagnostics to Google. Sign-in uses Firebase.").assertIsDisplayed() // one line
         rule.onNodeWithText("No account", substring = true).assertDoesNotExist()
     }
 

@@ -107,7 +107,7 @@ sealed interface Unlock {
 sealed interface Restore {
     data class Opened(val keys: BackupKeys) : Restore
 
-    /** The key does not open `keys/recovery`: "That key doesn't open this backup." */
+    /** The key does not open `keys/recovery`: "That key doesn't open this backup. Try your newest key." */
     data object WrongKey : Restore
 
     /** It opens, but holds other keys than this phone has for the same backup: stop (design §5.12). */

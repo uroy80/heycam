@@ -15,7 +15,10 @@ sealed interface TypedRecoveryKey {
     /** Fewer than [LENGTH] characters so far, every one of them valid. */
     data class Partial(val characters: Int) : TypedRecoveryKey
 
-    /** A character the key never has, too many characters, or a checksum that does not match: "That key has a typo." */
+    /**
+     * A character the key never has, too many characters, or a checksum that does not match: "That key has a typo.
+     * Check each group."
+     */
     data object Typo : TypedRecoveryKey
 
     companion object {

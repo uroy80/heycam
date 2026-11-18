@@ -3,7 +3,6 @@ package heycam.feature.account
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.material3.Text
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -111,7 +110,7 @@ class AccountScreensTest {
         account(AccountUiState(account = AccountState.SignedOut, googleAvailable = true, backupAvailable = true))
         rule.onNode(isHeading() and hasText("Back up your scans.")).assertIsDisplayed()
         rule.onNodeWithText("Optional", ignoreCase = true).assertDoesNotExist() // no reassurance kicker
-        rule.onNodeWithText("Sign in to open them on your other phones.").assertIsDisplayed()
+        rule.onNodeWithText("other phones", substring = true).assertDoesNotExist() // the headline is the one line
         button("Continue with Google").assert(hasRole(Role.Button)).performClick()
         button("Sign in with email").performClick()
         button("Create account").performClick()
@@ -128,7 +127,6 @@ class AccountScreensTest {
         account(AccountUiState(account = AccountState.SignedOut, googleAvailable = false, backupAvailable = false))
         rule.onNode(isHeading() and hasText("Sign in to heycam.")).assertIsDisplayed()
         rule.onNodeWithText("Back up your scans.").assertDoesNotExist()
-        rule.onNodeWithText("Sign in to open them on your other phones.").assertDoesNotExist()
         rule.onNodeWithText("Continue with Google").assertDoesNotExist()
         rule.onNodeWithText("By continuing, you agree to the Terms and Privacy policy.").assertExists()
     }
@@ -165,13 +163,16 @@ class AccountScreensTest {
     }
 
     @Test
-    fun backupRowsWaitForAVerifiedAddress() {
-        var state by mutableStateOf(AccountUiState(account = signedIn(verified = false)))
-        show { AccountScreen(state, actions, SnackbarHostState(), noInsets) { Text("Backup rows") } }
+    fun backupWaitsForAVerifiedAddress() {
+        var state by mutableStateOf(AccountUiState(account = signedIn(verified = false), backupAvailable = true))
+        val backup = BackupUiState(visible = true)
+        show { AccountScreen(state, actions, SnackbarHostState(), noInsets, backup = backup) }
         rule.onNodeWithText("Email not verified.").assertIsDisplayed()
-        rule.onNodeWithText("Backup rows").assertDoesNotExist()
+        rule.onNodeWithText("Backup").assertDoesNotExist()
+        rule.onNodeWithText("Delete backup").assertDoesNotExist()
         state = state.copy(account = signedIn(verified = true))
-        rule.onNodeWithText("Backup rows").assertIsDisplayed()
+        rule.onNodeWithText("Backup").assertIsDisplayed()
+        rule.onNodeWithText("Delete backup").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -247,7 +248,7 @@ class AccountScreensTest {
 
         state = state.copy(password = "correct horse battery", error = AuthError.WrongCredentials)
         button("Sign in").assertIsEnabled().performClick()
-        field("Password").assert(hasError("Email or password is wrong."))
+        field("Password").assert(hasError("Email or password is wrong. Try again."))
         rule.onNodeWithText("Continue with Google").assertDoesNotExist() // only where this build has Google
 
         state = state.copy(error = AuthError.InvalidEmail)
@@ -266,7 +267,7 @@ class AccountScreensTest {
     fun aWrongPasswordOffersGoogleWithItsTerms() {
         val state = EmailFormState("ada@gmail.com", "correct horse", error = AuthError.WrongCredentials, offerGoogle = true)
         show { SignInScreen(state, connectingGoogle = false, {}, {}, {}, {}, { calls += "forgot" }, {}, { calls += "google" }, noInsets) }
-        field("Password").assert(hasError("Email or password is wrong."))
+        field("Password").assert(hasError("Email or password is wrong. Try again."))
         button("Continue with Google").assert(hasRole(Role.Button)).performClick()
         button("Forgot password?").performClick()
         rule.onNodeWithText("By continuing, you agree to the Terms and Privacy policy.").performScrollTo().assertIsDisplayed()
@@ -342,7 +343,7 @@ class AccountScreensTest {
         }
         rule.onNode(isHeading() and hasText("Confirm it's you")).assertIsDisplayed()
         rule.onNodeWithText("ada@example.com").assertIsDisplayed()
-        field("Password").assert(hasError("Password is wrong."))
+        field("Password").assert(hasError("Password is wrong. Try again."))
         rule.onNodeWithText("Continue with Google").assertDoesNotExist()
         button("Continue").performClick()
         button("Cancel").performClick()

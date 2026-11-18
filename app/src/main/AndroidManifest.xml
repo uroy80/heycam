@@ -69,7 +69,10 @@
 
         <!-- P6: the applicationId + ".exports" FileProvider (cacheDir/exports/ only) is declared by :core:export. -->
 
-        <!-- WorkManager is started by :core:sync's SyncBootstrap (HeycamApplication.onCreate) with heycam's WorkerFactory, not by androidx.startup. -->
+        <!--
+            WorkManager is started by :core:sync's SyncBootstrap (HeycamApplication.onCreate) with heycam's
+            WorkerFactory, not by androidx.startup; a build without backup starts it only where a build with backup ran.
+        -->
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"
@@ -80,6 +83,15 @@
                 android:value="androidx.startup"
                 tools:node="remove" />
         </provider>
+
+        <!--
+            WorkManager's service for foreground work, which heycam never runs (PLAN D8; FOREGROUND_SERVICE is removed).
+            The class is WorkManager's, which only :core:sync compiles against.
+        -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            tools:ignore="MissingClass"
+            tools:node="remove" />
 
         <!-- The Photo Picker backport for API 28-29, installed through Google Play services (the class is theirs). -->
         <service

@@ -64,10 +64,10 @@ internal data class EnterKeyUiState(
 }
 
 internal sealed interface EnterKeyProblem {
-    /** "That key has a typo.": the checksum, a character a key never has, or too many characters. */
+    /** "That key has a typo. Check each group.": the checksum, a character a key never has, or too many characters. */
     data object Typo : EnterKeyProblem
 
-    /** "That key doesn't open this backup." */
+    /** "That key doesn't open this backup. Try your newest key." */
     data object WrongKey : EnterKeyProblem
 
     data class Failed(val error: BackupError) : EnterKeyProblem

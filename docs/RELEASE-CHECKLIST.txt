@@ -149,6 +149,11 @@ Run for every release candidate (vX.Y.Z tag). Attach the results to the release 
        (check the :app:bundleRelease command line in the run's log). Unset, both flags are off in a release build
        (build-logic AccountFlags), which then has no sign-in while the Play forms below declare it, and review
        fails. release.yml passes neither today: wave 3 (M1, which owns the flags) adds them before the v0.2.0 tag.
+   [ ] Play Console → Test and release → App bundle explorer, the v0.2.0 bundle: its permissions are exactly
+       config/permissions-allowlist.txt. WAKE_LOCK and RECEIVE_BOOT_COMPLETED are new to users (WorkManager, in
+       every build since the account modules): the listing's permission details show "prevent phone from sleeping"
+       and "run at startup". Expected; both are normal permissions and change nothing in Data safety. Without
+       backup WorkManager never starts on a phone that had no backup build, so nothing runs at boot.
    [ ] Signed out and online, Firebase never starts: NoFirebaseWhenSignedOutTest (wave 3) green in the R8 device
        run, built with the release's flags:
          ./gradlew -Pheycam.testBuildType=release -Pheycam.accountsEnabled=true -Pheycam.backupEnabled=false \

@@ -13,7 +13,10 @@ import kotlinx.coroutines.flow.StateFlow
  * have succeeded within the last 5 minutes (the server checks it too).
  *
  * The screens run every call the user asked for to its end, even when the screen goes away meanwhile
- * (NonCancellable): a confirmed delete or a new key is never stopped half way by Back.
+ * (NonCancellable): a confirmed delete or a new key is never stopped half way by Back. So a call can outlive the
+ * screen that held the others back, and an implementation runs the suspending calls that change the account or the
+ * backup one at a time (signOut, deleteAccount, deleteBackup, startOver, turnOff, newRecoveryKey, checkBackup,
+ * answer): a second one waits for the first.
  */
 interface BackupController : BackupStatus {
     /**
@@ -129,10 +132,10 @@ sealed interface BackupError {
     /** Backup waits for the verification link (design §4.3). */
     data object EmailNotVerified : BackupError
 
-    /** "Backup needs Google Play services on this phone." */
+    /** "Backup needs Google Play services. Install or update it." */
     data object NeedsPlayServices : BackupError
 
-    /** App Check rejects this install: "Backup isn't available on this phone." */
+    /** App Check rejects this install: "Backup isn't available on this phone. Email support@edgr.in." */
     data object NotAllowed : BackupError
 
     /** "10 phones are backing up. Remove one to add this phone." */
@@ -174,10 +177,10 @@ sealed interface KeyEntryResult {
     /** The key opened the backup; backup goes on. */
     data object Unlocked : KeyEntryResult
 
-    /** The checksum does not match: "That key has a typo." */
+    /** The checksum does not match: "That key has a typo. Check each group." */
     data object Typo : KeyEntryResult
 
-    /** A valid key for another backup: "That key doesn't open this backup." */
+    /** A valid key for another backup: "That key doesn't open this backup. Try your newest key." */
     data object WrongKey : KeyEntryResult
 
     data class Failed(val error: BackupError) : KeyEntryResult

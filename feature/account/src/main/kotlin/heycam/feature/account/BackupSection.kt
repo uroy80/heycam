@@ -2,9 +2,7 @@ package heycam.feature.account
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -22,7 +20,6 @@ import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -43,15 +40,15 @@ import heycam.core.domain.backup.isOn
 import heycam.core.sync.BackupQuestion
 
 /**
- * The Backup part of AccountRoute (account-sync design §4.6, §5.11): one banner at a time, the Backup switch with its
- * status line, and while it is on the rows and switches under it; then "Delete backup". It draws nothing in a build
- * without backup, signed out, or before the email is verified. The Account screen places it where its Backup row goes.
+ * The Backup part of AccountRoute (account-sync design §4.6, §5.11): its state, for [AccountScreen] to draw with
+ * [BackupContent] and [DeleteBackupButton], and its moves. The state is not [BackupUiState.visible] in a build
+ * without backup, signed out, or before the email is verified.
  *
  * Re-authentication results for [ReauthReason.DELETE_BACKUP], [ReauthReason.NEW_KEY] and [ReauthReason.START_OVER]
  * that arrive on AccountRoute are this part's: it starts the action and consumes them.
  */
 @Composable
-internal fun BackupSection(navigator: AccountNavigator, viewModel: BackupViewModel = hiltViewModel()) {
+internal fun backupPart(navigator: AccountNavigator, viewModel: BackupViewModel): BackupUiState {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LifecycleResumeEffect(viewModel) {
         viewModel.refreshClock()
@@ -85,24 +82,24 @@ internal fun BackupSection(navigator: AccountNavigator, viewModel: BackupViewMod
     // The key-changed note is one-time: it counts as seen only once it was on screen.
     val noteOnScreen = state.banner == BackupBanner.KeyChangedNote
     LaunchedEffect(noteOnScreen) { if (noteOnScreen) viewModel.keyChangedNoteShown() }
-    BackupContent(
-        state = state,
-        actions = BackupActions(
-            onTurnOn = navigator::toBackupDisclosure,
-            onTurnOff = viewModel::turnOff,
-            onEnterKey = navigator::toEnterRecoveryKey,
-            onShowKey = navigator::toRecoveryKey,
-            onNewKey = { navigator.toReauth(ReauthReason.NEW_KEY) },
-            onDevices = navigator::toDevices,
-            onCheck = viewModel::checkBackup,
-            onDiagnostics = navigator::toBackupDiagnostics,
-            onUseMobileData = viewModel::setUseMobileData,
-            onOnlyWhileCharging = viewModel::setOnlyWhileCharging,
-            onDeleteBackup = { navigator.toReauth(ReauthReason.DELETE_BACKUP) },
-            onAnswer = viewModel::answer,
-        ),
-    )
+    return state
 }
+
+/** What the Backup part's controls do on AccountRoute. */
+internal fun backupActions(navigator: AccountNavigator, viewModel: BackupViewModel) = BackupActions(
+    onTurnOn = navigator::toBackupDisclosure,
+    onTurnOff = viewModel::turnOff,
+    onEnterKey = navigator::toEnterRecoveryKey,
+    onShowKey = navigator::toRecoveryKey,
+    onNewKey = { navigator.toReauth(ReauthReason.NEW_KEY) },
+    onDevices = navigator::toDevices,
+    onCheck = viewModel::checkBackup,
+    onDiagnostics = navigator::toBackupDiagnostics,
+    onUseMobileData = viewModel::setUseMobileData,
+    onOnlyWhileCharging = viewModel::setOnlyWhileCharging,
+    onDeleteBackup = { navigator.toReauth(ReauthReason.DELETE_BACKUP) },
+    onAnswer = viewModel::answer,
+)
 
 /** Everything the Backup part can ask for; the confirmations are its own. */
 internal class BackupActions(
@@ -122,10 +119,21 @@ internal class BackupActions(
     val onAnswer: (BackupQuestion, Boolean) -> Unit = { _, _ -> },
 )
 
-private enum class Asking { TURN_OFF, DELETE_BACKUP, NEW_KEY }
+private enum class Asking { TURN_OFF, NEW_KEY }
 
+/**
+ * One banner at a time, the Backup switch with its status line, and while it is on the rows and switches under it.
+ * It draws nothing unless [BackupUiState.visible]. [enabled] false (the account's own call runs) holds the switch,
+ * "Recovery key" and "Check backup" as a backup action of its own does. "Delete backup" is [DeleteBackupButton],
+ * which the page places after [Sign out].
+ */
 @Composable
-internal fun BackupContent(state: BackupUiState, actions: BackupActions, modifier: Modifier = Modifier) {
+internal fun BackupContent(
+    state: BackupUiState,
+    actions: BackupActions,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
     if (!state.visible) return
     var asking by rememberSaveable { mutableStateOf<Asking?>(null) }
     val backup = state.backup
@@ -136,20 +144,24 @@ internal fun BackupContent(state: BackupUiState, actions: BackupActions, modifie
             onCheckedChange = { on -> if (on) actions.onTurnOn() else asking = Asking.TURN_OFF },
             label = stringResource(R.string.backup_switch),
             hint = backupLine(backup, state.now),
-            enabled = state.canSwitch,
+            enabled = enabled && state.canSwitch,
         )
         // An action is under way (up to 20 s on a slow network): the controls wait, and this says so.
         if (state.busy) LoadBar(Modifier.fillMaxWidth())
         if (backup.isOn) {
             Rule()
-            LinkRow(stringResource(R.string.backup_recovery_key), onClick = { asking = Asking.NEW_KEY }, enabled = state.canUseKeys)
+            LinkRow(
+                stringResource(R.string.backup_recovery_key),
+                onClick = { asking = Asking.NEW_KEY },
+                enabled = enabled && state.canUseKeys,
+            )
             Rule()
             LinkRow(stringResource(R.string.account_devices_title), onClick = actions.onDevices)
             Rule()
             LinkRow(
                 stringResource(R.string.backup_check),
                 onClick = actions.onCheck,
-                enabled = state.canUseKeys && backup !is BackupState.Checking,
+                enabled = enabled && state.canUseKeys && backup !is BackupState.Checking,
             )
             Rule()
             LinkRow(stringResource(R.string.account_diagnostics_title), onClick = actions.onDiagnostics)
@@ -166,14 +178,6 @@ internal fun BackupContent(state: BackupUiState, actions: BackupActions, modifie
                 label = stringResource(R.string.backup_only_charging),
             )
         }
-        if (backup !is BackupState.Deleting) {
-            Spacer(Modifier.height(8.dp))
-            TextButton(
-                stringResource(R.string.backup_delete),
-                onClick = { asking = Asking.DELETE_BACKUP },
-                enabled = !state.busy,
-            )
-        }
     }
 
     when (asking) {
@@ -181,12 +185,6 @@ internal fun BackupContent(state: BackupUiState, actions: BackupActions, modifie
             title = stringResource(R.string.backup_turn_off_title),
             confirmLabel = stringResource(R.string.backup_turn_off),
             onConfirm = { asking = null; actions.onTurnOff() },
-            onDismissRequest = { asking = null },
-        )
-        Asking.DELETE_BACKUP -> HeycamDialog(
-            title = stringResource(R.string.backup_delete_title),
-            confirmLabel = stringResource(R.string.backup_delete),
-            onConfirm = { asking = null; actions.onDeleteBackup() },
             onDismissRequest = { asking = null },
         )
         Asking.NEW_KEY -> HeycamDialog(
@@ -223,6 +221,31 @@ internal fun BackupContent(state: BackupUiState, actions: BackupActions, modifie
             AnswerStatus(state)
         }
         null -> Unit
+    }
+}
+
+/**
+ * "Delete backup" (design §4.6), which the page places after [Sign out] with "Delete account": asked for first, then
+ * re-authentication ([BackupActions.onDeleteBackup]), then the deletion. Not drawn without [BackupUiState.visible],
+ * nor while the backup is being deleted.
+ */
+@Composable
+internal fun DeleteBackupButton(
+    state: BackupUiState,
+    onDeleteBackup: () -> Unit,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    if (!state.visible || state.backup is BackupState.Deleting) return
+    var asking by rememberSaveable { mutableStateOf(false) }
+    TextButton(stringResource(R.string.backup_delete), onClick = { asking = true }, modifier = modifier, enabled = enabled)
+    if (asking) {
+        HeycamDialog(
+            title = stringResource(R.string.backup_delete_title),
+            confirmLabel = stringResource(R.string.backup_delete),
+            onConfirm = { asking = false; onDeleteBackup() },
+            onDismissRequest = { asking = false },
+        )
     }
 }
 

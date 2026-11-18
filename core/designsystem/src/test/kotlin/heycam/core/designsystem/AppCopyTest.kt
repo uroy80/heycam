@@ -52,15 +52,14 @@ class AppCopyTest {
         }
     }
 
-    /** One short line per paragraph; Settings → Your data, the longest, has two paragraphs of one sentence each. */
+    /** One short line each, of at most two sentences: what happened and what to do, for an error. */
     @Test
     fun linesStayShort() {
         strings.forEach { (name, text) ->
-            text.split("\n").forEach { line ->
-                assertWithMessage("%s", "$name: \"$line\"").that(line.length).isAtMost(MAX_LINE)
-                assertWithMessage("%s", "$name: \"$line\" has more than two sentences")
-                    .that(Regex("""[.!?](\s|$)""").findAll(line).count()).isAtMost(2)
-            }
+            assertWithMessage("%s", "$name: \"$text\" has a line break").that(text).doesNotContain("\n")
+            assertWithMessage("%s", "$name: \"$text\"").that(text.length).isAtMost(MAX_LINE)
+            assertWithMessage("%s", "$name: \"$text\" has more than two sentences")
+                .that(Regex("""[.!?](\s|$)""").findAll(text).count()).isAtMost(2)
         }
     }
 

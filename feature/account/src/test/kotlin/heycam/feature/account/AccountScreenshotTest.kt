@@ -23,7 +23,10 @@ import heycam.core.designsystem.ThemeMode
 import heycam.core.domain.account.Account
 import heycam.core.domain.account.AccountState
 import heycam.core.domain.account.SignInMethod
+import heycam.core.domain.backup.BackupState
 import heycam.core.sync.BackupError
+import java.time.Duration
+import java.time.Instant
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,8 +54,16 @@ private val ada = Account("uid-ada", "ada.lovelace@example.com", emailVerified =
 private val signedIn = AccountState.SignedIn(ada)
 private val unverified = AccountState.SignedIn(ada.copy(emailVerified = false))
 
+/** Backup on and backed up 5 minutes ago (no dates, so the goldens do not depend on the time zone). */
+private val backupNow = Instant.parse("2026-10-29T09:00:00Z")
+private val backupOn = BackupUiState(visible = true, backup = BackupState.UpToDate(backupNow.minus(Duration.ofMinutes(5))), now = backupNow)
+
+/** The signed-in pages with backup: where the account's part and the backup's meet (design §4.6). */
+private val withBackup = listOf("account_signed_in_backup", "account_signed_in_backup_key_changed")
+
 @Composable
-private fun AccountSample(state: AccountUiState, insets: WindowInsets) = AccountScreen(state, actions, SnackbarHostState(), insets)
+private fun AccountSample(state: AccountUiState, insets: WindowInsets, backup: BackupUiState = BackupUiState()) =
+    AccountScreen(state, actions, SnackbarHostState(), insets, backup)
 
 /** The sheet over the screen that asked for it, under the dialog's dim; the status bar stays dimmed above the sheet. */
 @Composable
@@ -73,6 +84,12 @@ private val screens: Map<String, @Composable (WindowInsets) -> Unit> = mapOf(
     },
     "account_unverified" to { AccountSample(AccountUiState(account = unverified, resendIn = 42, notVerifiedYet = true), it) },
     "account_signed_in" to { AccountSample(AccountUiState(account = signedIn), it) },
+    // Gate B: the whole page with backup on, and with a banner and the rows that wait for the key.
+    "account_signed_in_backup" to { AccountSample(AccountUiState(account = signedIn, backupAvailable = true), it, backupOn) },
+    "account_signed_in_backup_key_changed" to {
+        val needsKey = backupOn.copy(backup = BackupState.NeedsKey(changedElsewhere = true))
+        AccountSample(AccountUiState(account = signedIn, backupAvailable = true), it, needsKey)
+    },
     "account_sign_out" to {
         AccountSample(AccountUiState(account = signedIn, backupAvailable = true, signOut = SignOutPrompt(unsyncedChanges = 3)), it)
     },
@@ -196,5 +213,61 @@ class AccountLandscapeScreenshotTest {
         compose.onNode(hasText("Cancel") and hasClickAction() and inSheet).performScrollTo()
         compose.waitForIdle()
         captureScreenRoboImage("$GOLDENS/reauth_password_landscape_font200_end.png")
+    }
+}
+
+/** The signed-in pages with backup, scrolled to [Sign out], "Delete backup" and "Delete account", with text at 200 %. */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w390dp-h844dp-xhdpi")
+class AccountBackupLargeTextScreenshotTest(private val screen: String) {
+    @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun endAtTwiceTheTextSize() {
+        RuntimeEnvironment.setFontScale(2f)
+        compose.setContent { HeycamTheme(ThemeMode.DayPaper) { screens.getValue(screen)(WindowInsets(0.dp, 24.dp, 0.dp, 48.dp)) } }
+        compose.onNode(hasText("Delete account") and hasClickAction()).performScrollTo()
+        compose.waitForIdle()
+        captureScreenRoboImage("$GOLDENS/${screen}_font200_end.png")
+    }
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+        fun cases() = withBackup.map { arrayOf<Any>(it) }
+    }
+}
+
+/** The signed-in pages with backup on a phone turned sideways (844 x 390 dp): the top, and scrolled to the end. */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w844dp-h390dp-land-xhdpi")
+class AccountBackupLandscapeScreenshotTest(private val screen: String) {
+    @get:Rule val compose = createComposeRule()
+
+    private fun show() {
+        compose.setContent { HeycamTheme(ThemeMode.DayPaper) { screens.getValue(screen)(noInsets) } }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun top() {
+        show()
+        captureScreenRoboImage("$GOLDENS/${screen}_landscape.png")
+    }
+
+    @Test
+    fun end() {
+        show()
+        compose.onNode(hasText("Delete account") and hasClickAction()).performScrollTo()
+        compose.waitForIdle()
+        captureScreenRoboImage("$GOLDENS/${screen}_landscape_end.png")
+    }
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+        fun cases() = withBackup.map { arrayOf<Any>(it) }
     }
 }

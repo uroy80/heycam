@@ -5,6 +5,8 @@ import android.content.Intent
 import android.net.Uri
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,12 +36,16 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import heycam.core.common.SiteLinks
 import heycam.core.designsystem.HeycamTheme
 import heycam.core.designsystem.ThemeMode
+import heycam.core.domain.account.Account
+import heycam.core.domain.account.AccountState
+import heycam.core.domain.account.SignInMethod
 import heycam.core.domain.backup.BackupState
 import heycam.core.domain.backup.PauseReason
 import heycam.core.domain.backup.UnavailableReason
@@ -89,13 +95,67 @@ class BackupScreensTest {
 
     private fun section(state: BackupUiState) = show { AccountPage(title = "Account", onBack = {}) { BackupContent(state, actions) } }
 
+    private val ada = Account("uid-ada", "ada@example.com", emailVerified = true, methods = setOf(SignInMethod.PASSWORD))
+    private val signedIn = AccountUiState(account = AccountState.SignedIn(ada), backupAvailable = true)
+    private val accountActions = AccountActions(
+        onBack = {}, onGoogle = {}, onSignInWithEmail = {}, onCreateAccount = {}, onCheckVerified = {}, onSendAgain = {},
+        onSignOut = { calls += "signOut" }, onConfirmSignOut = { _, _ -> }, onDismissSignOut = {},
+        onDeleteAccount = { calls += "deleteAccount" },
+    )
+
+    /** The whole signed-in Account page, where the account's part and the backup's meet (design §4.6). */
+    @Composable
+    private fun Page(backup: BackupUiState, account: AccountUiState = signedIn) =
+        AccountScreen(account, accountActions, SnackbarHostState(), WindowInsets(0.dp, 0.dp, 0.dp, 0.dp), backup, actions)
+
+    private fun page(backup: BackupUiState) = show { Page(backup) }
+
+    private fun action(label: String) = rule.onNode(hasText(label) and hasClickAction() and !isInDialog())
+
+    private fun top(label: String) = action(label).fetchSemanticsNode().positionInRoot.y
+
     private fun backupSwitch() = rule.onNode(hasText("Backup") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
 
     @Test
     fun nothingWithoutBackupOrBeforeVerification() {
-        section(on.copy(visible = false))
+        page(on.copy(visible = false))
         rule.onNodeWithText("Backup").assertDoesNotExist()
         rule.onNodeWithText("Delete backup").assertDoesNotExist()
+        action("Sign out").assertIsEnabled()
+        action("Delete account").performScrollTo().assertIsEnabled()
+    }
+
+    @Test
+    fun thePageEndsWithSignOutThenBothDeletions() {
+        page(on)
+        val lastRow = rule.onNode(hasText("Only while charging") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
+            .fetchSemanticsNode().positionInRoot.y
+        assertThat(lastRow).isLessThan(top("Sign out"))
+        assertThat(top("Sign out")).isLessThan(top("Delete backup"))
+        assertThat(top("Delete backup")).isLessThan(top("Delete account"))
+    }
+
+    @Test
+    fun whileEitherPartIsBusyTheOthersActionsWait() {
+        var account by mutableStateOf(signedIn)
+        var backup by mutableStateOf(on.copy(busy = true))
+        show { Page(backup, account) }
+        // A backup action runs (up to 20 s): sign-out and both deletions wait for it.
+        listOf("Sign out", "Delete backup", "Delete account").forEach { action(it).performScrollTo().assertIsNotEnabled() }
+
+        // The account's call runs (sign-out counting what is not backed up): the backup's actions wait too.
+        backup = on
+        account = signedIn.copy(busy = true)
+        backupSwitch().performScrollTo().assertIsNotEnabled()
+        listOf("Recovery key", "Check backup", "Sign out", "Delete backup", "Delete account").forEach {
+            action(it).performScrollTo().assertIsNotEnabled()
+        }
+
+        account = signedIn
+        backupSwitch().performScrollTo().assertIsEnabled()
+        listOf("Recovery key", "Check backup", "Sign out", "Delete backup", "Delete account").forEach {
+            action(it).performScrollTo().assertIsEnabled()
+        }
     }
 
     @Test
@@ -116,7 +176,6 @@ class BackupScreensTest {
         show { AccountPage(title = "Account", onBack = {}) { BackupContent(state, actions) } }
         rule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate)).assertExists()
         backupSwitch().assertIsNotEnabled()
-        rule.onNode(hasText("Delete backup") and hasClickAction()).performScrollTo().assertIsNotEnabled()
         state = on
         rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)).assertDoesNotExist()
     }
@@ -157,12 +216,12 @@ class BackupScreensTest {
 
     @Test
     fun deleteBackupIsAskedForFirst() {
-        section(on.copy(backup = BackupState.Off)) // a backup can be deleted while this phone has it off
-        rule.onNodeWithText("Delete backup").performScrollTo().performClick()
+        page(on.copy(backup = BackupState.Off)) // a backup can be deleted while this phone has it off
+        action("Delete backup").performScrollTo().performClick()
         rule.onNodeWithText("Delete your backup?").assertIsDisplayed()
         rule.onNodeWithText("Cancel").performClick()
         assertThat(calls).isEmpty()
-        rule.onNodeWithText("Delete backup").performScrollTo().performClick()
+        action("Delete backup").performScrollTo().performClick()
         rule.onNode(hasText("Delete backup") and hasClickAction() and isInDialog()).performClick()
         assertThat(calls).containsExactly("deleteBackup")
     }
@@ -228,7 +287,7 @@ class BackupScreensTest {
         assertThat(calls).containsExactly("turnOn", "enterKey").inOrder()
 
         state = on.copy(backup = BackupState.Unavailable(UnavailableReason.NO_PLAY_SERVICES))
-        rule.onNodeWithText("Backup needs Google Play services on this phone.").assertIsDisplayed()
+        rule.onNodeWithText("Backup needs Google Play services. Install or update it.").assertIsDisplayed()
         backupSwitch().assertIsNotEnabled()
 
         state = on.copy(backup = BackupState.Frozen)
@@ -243,10 +302,11 @@ class BackupScreensTest {
     @Test
     fun deletingWaitsThenAsksForSupport() {
         var state by mutableStateOf(on.copy(backup = BackupState.Deleting(since = now.minus(Duration.ofHours(1)))))
-        show { AccountPage(title = "Account", onBack = {}) { BackupContent(state, actions) } }
+        show { Page(state) }
         rule.onNodeWithText("Deleting backup…").assertIsDisplayed()
         backupSwitch().assertIsNotEnabled()
         rule.onNodeWithText("Delete backup").assertDoesNotExist()
+        action("Delete account").performScrollTo().assertIsEnabled()
 
         state = on.copy(backup = BackupState.Deleting(since = now.minus(Duration.ofHours(25))))
         rule.onNodeWithText("Still deleting. Email support@edgr.in.").assertIsDisplayed()
@@ -351,7 +411,7 @@ class BackupScreensTest {
     fun aPhoneWithoutABrowserSaysSo() {
         shadowOf(ApplicationProvider.getApplicationContext<Application>()).checkActivities(true) // no app opens the page
         openWebPage(rule.activity, SiteLinks.PRIVACY_POLICY)
-        assertThat(ShadowToast.getTextOfLatestToast()).isEqualTo("No app can open the page.")
+        assertThat(ShadowToast.getTextOfLatestToast()).isEqualTo("No browser found. Install one to open the page.")
     }
 
     @Test
@@ -403,14 +463,14 @@ class BackupScreensTest {
         rule.onNode(hasText("Unlock") and hasClickAction()).assertIsNotEnabled()
 
         state = EnterKeyUiState(typed = "0W4F BAV7 8U", read = TypedRecoveryKey.Typo, problem = EnterKeyProblem.Typo)
-        rule.onNodeWithText("That key has a typo.").assertIsDisplayed()
+        rule.onNodeWithText("That key has a typo. Check each group.").assertIsDisplayed()
 
         state = EnterKeyUiState(
             typed = FakeBackupController.OTHER_KEY,
             read = TypedRecoveryKey.Complete(FakeBackupController.OTHER_KEY.split(" ")),
             problem = EnterKeyProblem.WrongKey,
         )
-        rule.onNodeWithText("That key doesn't open this backup.").assertIsDisplayed()
+        rule.onNodeWithText("That key doesn't open this backup. Try your newest key.").assertIsDisplayed()
         rule.onNode(hasText("Unlock") and hasClickAction()).assertIsEnabled().performClick()
 
         rule.onNodeWithText("Lost it? Start over").performClick()

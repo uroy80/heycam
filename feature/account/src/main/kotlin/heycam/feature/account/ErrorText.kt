@@ -9,8 +9,8 @@ import heycam.core.sync.BackupError
 
 /**
  * The one line a screen shows for [error] (design §4.1, §4.2, §4.6), or null when it shows nothing: the user
- * cancelled, or re-authentication comes next. Re-authentication says "Password is wrong." itself. Anything else
- * says what failed where the screen knows it ([failed]: "Couldn't sign in. Try again." and the like).
+ * cancelled, or re-authentication comes next. Re-authentication says "Password is wrong. Try again." itself.
+ * Anything else says what failed where the screen knows it ([failed]: "Couldn't sign in. Try again." and the like).
  */
 @Composable
 internal fun authErrorText(error: AuthError, @StringRes failed: Int = R.string.account_error_failed): String? = when (error) {

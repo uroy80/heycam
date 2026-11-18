@@ -152,6 +152,39 @@ class AccountNavigationTest {
     }
 
     @Test
+    fun aLateMoveToTheAccountFromAClosedScreenDoesNothing() {
+        backup.keyToShow.value = null // no key to show: the key screen goes back to the account by itself
+        showGraph()
+        lateinit var key: AccountNavigator
+        rule.runOnIdle {
+            top().toRecoveryKey()
+            key = top() // the key screen's navigator, before its own effect moves it
+        }
+        rule.runOnIdle { assertThat(stack()).containsExactly("AccountRoute") }
+        rule.runOnIdle { top().toDevices() } // the user goes on
+        rule.runOnIdle { key.toAccount() } // the key screen's second call (its "Done"), late
+        rule.runOnIdle { key.toAccount(AccountNotice.ACCOUNT_DELETED) }
+        rule.runOnIdle { assertThat(stack()).containsExactly("AccountRoute", "DevicesRoute").inOrder() }
+        rule.runOnIdle { top().back() }
+        rule.onNode(hasText("Account") and isHeading()).assertExists()
+        rule.onNodeWithText("Account deleted.").assertDoesNotExist() // and it left no notice behind
+    }
+
+    @Test
+    fun aScreenUnderTheSheetStillEndsTheFlow() {
+        showGraph()
+        lateinit var key: AccountNavigator
+        rule.runOnIdle {
+            top().toRecoveryKey()
+            key = top()
+        }
+        rule.runOnIdle { key.toReauth(ReauthReason.NEW_KEY) }
+        rule.runOnIdle { assertThat(stack()).containsExactly("AccountRoute", "RecoveryKeyRoute", "ReauthRoute").inOrder() }
+        rule.runOnIdle { key.toAccount() } // the key went (say the process died): back to the account, sheet and all
+        rule.runOnIdle { assertThat(stack()).containsExactly("AccountRoute") }
+    }
+
+    @Test
     fun aReauthenticationReachesTheScreenThatAskedOnce() {
         rule.setContent {
             nav = rememberNavController()

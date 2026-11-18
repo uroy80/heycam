@@ -41,7 +41,8 @@ class AppManifestTest {
 
     /**
      * Account-sync design §3.3: Firebase never starts on its own (signed out, no Firebase at all), heycam asks for no
-     * foreground service or Google Services read access, and WorkManager waits for SyncBootstrap.
+     * foreground service (nor declares WorkManager's) or Google Services read access, and WorkManager waits for
+     * SyncBootstrap.
      */
     @Test
     fun noFirebaseStartUpNoForegroundServiceNoEarlyWorkManager() {
@@ -57,6 +58,8 @@ class AppManifestTest {
         val startup = pm.resolveContentProvider("$pkg.androidx-startup", PackageManager.GET_META_DATA)
         val initializers = startup?.metaData?.keySet().orEmpty()
         assertThat(initializers).doesNotContain("androidx.work.WorkManagerInitializer")
+        val services = pm.getPackageInfo(pkg, PackageManager.GET_SERVICES).services.orEmpty().map { it.name }
+        assertThat(services).doesNotContain("androidx.work.impl.foreground.SystemForegroundService")
     }
 
     @Test

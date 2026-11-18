@@ -3,6 +3,44 @@ heycam contract changes (PLAN §4)
 Additive changes need the lead's approval; breaking changes also need an entry here. Newest first.
 Format: date · owner · kind · change · why · status.
 
+2026-11-18 · lead · breaking · the signed-in Account page after the wave 2 review:
+  - :feature:account `AccountScreen(…, backupSection: @Composable ColumnScope.() -> Unit = {})` (M2's slot) is now
+    `AccountScreen(…, backup: BackupUiState = BackupUiState(), backupActions: BackupActions = BackupActions())`.
+    The page draws the Backup part (BackupContent: banner, switch, rows) under "Signed in as", then [Sign out],
+    then "Delete backup" (DeleteBackupButton, moved out of BackupContent) and "Delete account" together, as design
+    §4.6 orders them; the slot put "Delete backup" above [Sign out]. BackupSection(navigator) becomes
+    backupPart(navigator, viewModel), which returns the state, and backupActions(navigator, viewModel);
+    AccountRouteScreen holds both view models.
+  - One call at a time on the page: while a backup action runs, [Sign out], "Delete backup" and "Delete account"
+    wait; while the account's call runs, the switch, "Recovery key", "Check backup" and "Delete backup" wait.
+    The page alone cannot cover a call that outlives it (BackupViewModel's actions finish NonCancellable after
+    the page closes, and a new page has a new view model), so the wave-3 BackupController must serialise signOut,
+    deleteAccount, deleteBackup, startOver, turnOff, newRecoveryKey, checkBackup and answer itself (one Mutex),
+    with a test that a second call waits for the first.
+  - AccountNavigator.toAccount() and toAccount(notice) do nothing once the calling screen has left the back stack
+    (RecoveryKeyRoute calls toAccount twice when a key is confirmed; the late call could close Devices).
+  - :core:sync SyncBootstrap starts WorkManager only in a build with backup, which notes it in noBackupFilesDir,
+    or where that note is (a build with backup ran there, so its work may need cancelling, §12.1). A release
+    without backup on any other phone never starts it: no androidx.work.workdb, no RescheduleReceiver enabled,
+    nothing at boot. WorkManagerSyncScheduler.cancelAll does nothing while WorkManager is not started. The app
+    manifest removes WorkManager's SystemForegroundService (heycam runs no foreground work).
+  - Accepted, release-visible with the default flags: the merged manifest keeps WAKE_LOCK and RECEIVE_BOOT_COMPLETED
+    (already in config/permissions-allowlist.txt; Play shows them as "prevent phone from sleeping" and "run at
+    startup"), WorkManager's job service and receivers (disabled or idle while it is not started), and Credential
+    Manager's and Play services auth's activities and service; the APK grows about 0.6 MB (12.37 → 13.00 MB).
+    RELEASE-CHECKLIST §6 has the Play Console check.
+  - Copy (COPY RULE 2): errors say what to do ("No Google account on this phone. Use email.", "Backup needs Google
+    Play services. Install or update it.", "Backup isn't available on this phone. Email support@edgr.in.", "That
+    key has a typo. Check each group.", "That key doesn't open this backup. Try your newest key.", "This phone
+    can't print. Copy or save the key.", "No browser found. Install one to open the page.", "Password is wrong.
+    Try again.", "Email or password is wrong. Try again."; Settings' and Tools' no-app toasts likewise). The
+    signed-out page drops its lede (account_lede_backup); Your data is one line ("ML Kit sends usage diagnostics
+    to Google. Sign-in uses Firebase." / "… Backup uses Firebase."), and AppCopyTest now allows no line breaks.
+    The listing's short description and the site's home page drop "on your (Android) phone".
+  Why: review of the wave 2 merge (the page where sign-in and backup meet had no golden and the wrong order; two
+  busy flags; an unguarded navigation; WorkManager starting in releases without backup; errors without an action).
+  Status: done in the wave 2 integration; the BackupController serialisation awaits wave 3 (M7).
+
 2026-11-18 · lead · behaviour · copy pass under the owner's copy rule (COPY RULE 2, 2026-10-29), release-visible:
   - :core:designsystem `Dateline(…, start: String? = null)`: no "On this phone" default (hc_on_this_phone is gone);
     without a start the counts lead, as on Home. `Note`'s default icon is Info, not the shield. hc_ocr_note and

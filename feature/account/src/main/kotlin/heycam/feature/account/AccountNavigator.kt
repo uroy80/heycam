@@ -27,13 +27,20 @@ class AccountNavigator internal constructor(private val nav: NavController, priv
     /** After sign-in or create with an unverified email: the verify screen replaces the sign-in screens. */
     fun toVerifyEmail() = go(VerifyEmailRoute) { popUpTo<AccountRoute> { inclusive = false } }
 
-    /** Signed in and verified, signed out, or deleted: back to the account screen, dropping everything above it. */
+    /**
+     * Signed in and verified, signed out, or deleted: back to the account screen, dropping everything above it. Does
+     * nothing once this screen has left the back stack, so a late second call cannot close a screen opened since
+     * (Devices, say). A screen still on the stack moves even under a sheet: what it learned (signed in, the key gone)
+     * ends the flow the sheet belongs to as well.
+     */
     fun toAccount() {
+        if (!isOnBackStack()) return
         if (!nav.popBackStack<AccountRoute>(inclusive = false)) go(AccountRoute)
     }
 
     /** [toAccount], and the account screen shows [notice] once ("Account deleted.", say). */
     fun toAccount(notice: AccountNotice) {
+        if (!isOnBackStack()) return
         val account = try {
             nav.getBackStackEntry<AccountRoute>()
         } catch (_: IllegalArgumentException) { // not on the stack: toAccount opens a new one
@@ -95,6 +102,13 @@ class AccountNavigator internal constructor(private val nav: NavController, priv
     }
 
     private fun isOnTop() = nav.currentBackStackEntry?.id == entry.id
+
+    /** This screen is still on the back stack (each account route is on it at most once). */
+    private fun isOnBackStack() = try {
+        nav.getBackStackEntry(entry.destination.id).id == entry.id
+    } catch (_: IllegalArgumentException) { // its route is on the stack no more
+        false
+    }
 
     private fun go(route: Any, options: NavOptionsBuilder.() -> Unit = {}) {
         if (isOnTop()) nav.navigate(route) { launchSingleTop = true; options() }

@@ -94,7 +94,7 @@ sealed interface AuthError {
     /** The user closed Google's account picker: show nothing, never retry on its own. */
     data object Cancelled : AuthError
 
-    /** Wrong email or password (also "Password is wrong." on re-authentication). */
+    /** Wrong email or password (also "Password is wrong. Try again." on re-authentication). */
     data object WrongCredentials : AuthError
 
     /** The email already has an account (create, or Google first then create). */

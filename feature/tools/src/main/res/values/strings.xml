@@ -12,5 +12,5 @@
     <string name="tools_heypdf_disclosure" tools:ignore="Typos">Opens in your browser. Uploads go to heypdf\'s server.</string>
     <string name="tools_open">Open</string>
     <string name="tools_cancel">Cancel</string>
-    <string name="tools_no_browser">No browser found</string>
+    <string name="tools_no_browser">No browser found. Install one to open heypdf.</string>
 </resources>

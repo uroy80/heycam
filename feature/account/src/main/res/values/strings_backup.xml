@@ -91,7 +91,7 @@
     <!-- BackupDisclosureRoute: the prominent disclosure. Play wants the data and its use in it; the rest is in the policy. -->
     <string name="backup_disclosure_line">Uploads scans and text, end-to-end encrypted, for backup and sync.</string>
     <string name="backup_privacy_policy">Privacy policy</string>
-    <string name="backup_no_browser">No app can open the page.</string>
+    <string name="backup_no_browser">No browser found. Install one to open the page.</string>
 
     <!-- RecoveryKeyRoute. -->
     <string name="backup_key_line">Without this key, a new phone can\'t open your backup.</string>
@@ -104,7 +104,7 @@
     <string name="backup_print">Print</string>
     <!-- The printed page's heading and the print job's name. -->
     <string name="backup_key_print_heading">heycam recovery key</string>
-    <string name="backup_print_failed">This phone can\'t print.</string>
+    <string name="backup_print_failed">This phone can\'t print. Copy or save the key.</string>
     <string name="backup_last_group">Type the last group</string>
     <string name="backup_done">Done</string>
     <string name="backup_last_group_mismatch">That doesn\'t match the last group.</string>
@@ -115,8 +115,8 @@
     <string name="backup_key_field">Recovery key</string>
     <string name="backup_unlock">Unlock</string>
     <string name="backup_lost_key">Lost it? Start over</string>
-    <string name="backup_key_typo">That key has a typo.</string>
-    <string name="backup_key_wrong">That key doesn\'t open this backup.</string>
+    <string name="backup_key_typo">That key has a typo. Check each group.</string>
+    <string name="backup_key_wrong">That key doesn\'t open this backup. Try your newest key.</string>
 
     <!-- DevicesRoute. -->
     <string name="backup_this_phone">This phone</string>

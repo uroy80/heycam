@@ -4,7 +4,7 @@
     <string name="settings_cancel">Cancel</string>
     <string name="settings_ok">OK</string>
     <string name="settings_save_failed">Couldn\'t save</string>
-    <string name="settings_no_app">No app can open this</string>
+    <string name="settings_no_app">No app can open this. Install a browser or mail app.</string>
 
     <string name="settings_appearance">Appearance</string>
     <string name="settings_theme">Theme</string>
@@ -71,8 +71,8 @@
          no reassurance; the privacy policy has the rest. -->
     <string name="settings_your_data_statement">Google ML Kit sends usage diagnostics to Google.</string>
     <!-- Builds with sign-in (heycam.accountsEnabled). -->
-    <string name="settings_your_data_statement_sign_in">Google ML Kit sends usage diagnostics to Google.\n\nSign-in uses Google Firebase.</string>
-    <string name="settings_your_data_statement_backup">Google ML Kit sends usage diagnostics to Google.\n\nSign-in and end-to-end encrypted backup use Google Firebase.</string>
+    <string name="settings_your_data_statement_sign_in">ML Kit sends usage diagnostics to Google. Sign-in uses Firebase.</string>
+    <string name="settings_your_data_statement_backup">ML Kit sends usage diagnostics to Google. Backup uses Firebase.</string>
     <string name="settings_privacy_policy">Privacy policy</string>
 
     <string name="settings_storage">Storage</string>

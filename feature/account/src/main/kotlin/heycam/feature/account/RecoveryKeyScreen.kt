@@ -191,6 +191,7 @@ internal fun RecoveryKeyRouteScreen(navigator: AccountNavigator, viewModel: Reco
             viewModel.moves.collect { move ->
                 when (move) {
                     KeyMove.SAVED_TO_FILE -> Toast.makeText(context, R.string.backup_key_saved, Toast.LENGTH_SHORT).show()
+                    // Saved, the key is null: the effect above has usually gone back first, and this then does nothing.
                     KeyMove.DONE -> navigator.toAccount()
                     KeyMove.REAUTHENTICATE -> navigator.toReauth(ReauthReason.NEW_KEY)
                 }

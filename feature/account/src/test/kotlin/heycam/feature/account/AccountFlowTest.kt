@@ -190,7 +190,7 @@ class AccountFlowTest {
         heading("Confirm it's you").assertExists()
         field("Password").performTextInput("not it")
         inDialog("Continue").performClick()
-        rule.onNodeWithText("Password is wrong.").assertExists()
+        rule.onNodeWithText("Password is wrong. Try again.").assertExists()
         assertThat(backup.calls).doesNotContain("deleteAccount")
 
         field("Password").performTextReplacement("correct horse")

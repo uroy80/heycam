@@ -22,7 +22,6 @@
     <!-- Signed out (AccountRoute). -->
     <string name="account_headline">Sign in to heycam.</string>
     <string name="account_headline_backup">Back up your scans.</string>
-    <string name="account_lede_backup">Sign in to open them on your other phones.</string>
     <!-- Google's own wording for its button (Google sign-in branding guidelines). -->
     <string name="account_continue_google">Continue with Google</string>
     <string name="account_sign_in_email">Sign in with email</string>
@@ -73,7 +72,7 @@
 
     <!-- ReauthRoute. -->
     <string name="account_continue">Continue</string>
-    <string name="account_reauth_wrong_password">Password is wrong.</string>
+    <string name="account_reauth_wrong_password">Password is wrong. Try again.</string>
 
     <!-- DeleteAccountRoute. -->
     <string name="account_delete_line_backup">Deletes your account and its backup.</string>
@@ -81,7 +80,7 @@
 
     <!-- Account errors (AuthError). -->
     <string name="account_error_offline">No connection. Try again when you\'re online.</string>
-    <string name="account_error_wrong_credentials">Email or password is wrong.</string>
+    <string name="account_error_wrong_credentials">Email or password is wrong. Try again.</string>
     <string name="account_error_email_in_use">This email has an account. Sign in instead.</string>
     <string name="account_error_weak_password">Use 10 or more characters.</string>
     <string name="account_error_invalid_email">Check the email address.</string>
@@ -90,7 +89,7 @@
     <string name="account_error_signed_out">You\'re signed out. Sign in again.</string>
     <string name="account_error_wrong_account">Choose %1$s to continue.</string>
     <string name="account_error_link_google">Sign in with your password to connect Google.</string>
-    <string name="account_error_no_google_account">No Google account on this phone.</string>
+    <string name="account_error_no_google_account">No Google account on this phone. Use email.</string>
     <string name="account_error_google_unavailable">Google sign-in isn\'t available. Use email.</string>
     <!-- Anything else, by what the screen was doing. -->
     <string name="account_error_failed">Couldn\'t reach your account. Try again.</string>
@@ -100,8 +99,8 @@
 
     <!-- Backup errors (BackupError). -->
     <string name="account_error_verify_email">Verify your email to use backup.</string>
-    <string name="account_error_play_services">Backup needs Google Play services on this phone.</string>
-    <string name="account_error_not_allowed">Backup isn\'t available on this phone.</string>
+    <string name="account_error_play_services">Backup needs Google Play services. Install or update it.</string>
+    <string name="account_error_not_allowed">Backup isn\'t available on this phone. Email support@edgr.in.</string>
     <plurals name="account_error_too_many_phones">
         <item quantity="one">%1$d phone is backing up. Remove it to add this phone.</item>
         <item quantity="other">%1$d phones are backing up. Remove one to add this phone.</item>
