@@ -1,0 +1,13 @@
+Signing certificates of in.edgr.heycam (public; registered in Firebase project edgr-accounts, 2026-12-20)
+
+Google Play app signing (current classical, current post-quantum and the first key, as Play Console lists them)
+  SHA-1    89:B9:AA:BD:9F:72:30:02:64:17:76:67:2A:3A:F5:EB:91:08:3C:9E
+  SHA-1    3E:E2:47:9B:EB:4E:77:EB:83:62:AC:24:CC:77:47:79:C1:7C:A6:85
+  SHA-1    E2:9D:B0:B8:8F:E9:E0:75:AA:52:73:69:6C:49:B1:09:A6:CD:2D:AA
+  SHA-256  82:48:35:01:65:08:C6:24:77:8E:F0:52:C3:6C:66:E8:EA:26:DB:1D:50:D4:E7:AD:8A:40:BC:D0:4F:1B:CF:3D
+  SHA-256  42:A7:5C:E5:4B:E2:9B:1B:7B:98:1E:A9:73:C9:14:DA:74:9F:BB:DD:2E:36:DB:B9:EC:C6:88:CD:38:51:73:AB
+  SHA-256  09:D1:90:9C:78:11:47:05:F4:34:7F:78:2E:7B:C7:28:08:15:1A:CC:87:32:F5:04:A3:79:75:AC:06:08:12:70
+
+Upload key
+  SHA-1    18:3F:91:BC:C1:A5:96:01:76:65:2F:70:F0:9A:49:F4:94:73:5B:46
+  SHA-256  45:CA:4F:C2:83:28:9A:DD:9C:23:49:70:B8:F1:71:EC:FB:8E:04:59:64:5E:3C:FD:17:6D:18:36:C9:D9:EA:A5
