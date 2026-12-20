@@ -11,6 +11,6 @@
     "test:triggers": "npm --prefix tests run test:triggers"
   },
   "devDependencies": {
-    "firebase-tools": "15.33.0"
+    "firebase-tools": "15.38.1"
   }
 }
