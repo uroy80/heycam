@@ -71,7 +71,8 @@
   <p>Firebase sends the verification and password-reset emails. It also logs the IP address and device details
     (user agent) of sign-in requests, which Google uses to protect accounts from abuse.</p>
   <p>Google sign-in gives heycam only your email address, name and profile picture link (Google's basic "openid
-    email profile" access). heycam uses them only to run your account.</p>
+    email profile" access). heycam uses them only to run your account and to show you who is signed in. It
+    downloads the picture from Google and keeps a copy on your phone until you sign out.</p>
   <p>To check that requests come from the real heycam app, heycam gets a token about the app and the phone from
     Google Play (Play Integrity, through Firebase App Check) and sends it with its requests to Firebase.</p>
   <!-- backup-on

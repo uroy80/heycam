@@ -12,8 +12,9 @@ object ImportRules {
     private const val NO_NETWORK = "heycam ships no HTTP client of its own (PLAN P1)"
 
     private val rules = listOf(
-        Rule(Regex("""\bjava\.net\.(URL|HttpURLConnection|Socket|ServerSocket|DatagramSocket)\b"""), NO_NETWORK) { true },
-        Rule(Regex("""\bjavax\.net\.ssl\.HttpsURLConnection\b"""), NO_NETWORK) { true },
+        Rule(Regex("""\bjava\.net\.(HttpURLConnection|Socket|ServerSocket|DatagramSocket)\b"""), NO_NETWORK) { true },
+        // One exception: :core:account downloads the Google account's picture (ProfilePhoto), over https only.
+        Rule(Regex("""\b(java\.net\.URL|javax\.net\.ssl\.HttpsURLConnection)\b"""), NO_NETWORK) { it != ":core:account" },
         Rule(Regex("""\b(okhttp3|io\.ktor)\."""), NO_NETWORK) { true },
         Rule(Regex("""\bandroid\.webkit\.WebView\b"""), "no WebView in heycam") { true },
         Rule(Regex("""\bandroid\.util\.Log\b"""), "log through HeycamLog, not android.util.Log (PLAN P3)") { it != ":core:common" },

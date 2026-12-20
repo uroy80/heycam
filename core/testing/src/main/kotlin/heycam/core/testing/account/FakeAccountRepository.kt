@@ -1,6 +1,7 @@
 package heycam.core.testing.account
 
 import android.content.Context
+import android.graphics.Bitmap
 import heycam.core.account.AccountRepository
 import heycam.core.account.AuthError
 import heycam.core.account.AuthResult
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
  */
 class FakeAccountRepository(override val isAvailable: Boolean = true) : AccountRepository {
     override val state = MutableStateFlow<AccountState>(AccountState.SignedOut)
+    override val photo = MutableStateFlow<Bitmap?>(null)
 
     /** False: every call but [signOut] fails with [AuthError.Offline], and nothing changes (design §4.6). */
     @Volatile var online: Boolean = true

@@ -1,5 +1,6 @@
 package heycam.feature.settings
 
+import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -58,6 +59,7 @@ sealed interface AccountSection {
         val backupFull: Boolean = false,
         /** The name on the Google account; null for an email account. */
         val name: String? = null,
+        val photo: Bitmap? = null,
     ) : AccountSection
 }
 
@@ -105,19 +107,19 @@ class SettingsViewModel @Inject constructor(
         stored,
         spaceUsed,
         models,
-        accountSummary.state,
+        combine(accountSummary.state, accountSummary.photo, ::Pair),
         backupStatus.state,
-    ) { settings, bytes, download, account, backup ->
+    ) { settings, bytes, download, (account, photo), backup ->
         SettingsUiState(
             settings = settings,
             spaceUsedBytes = bytes,
             models = download,
-            account = accountSection(account, backup),
+            account = accountSection(account, photo, backup),
             signInAvailable = accountSummary.isAvailable,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SettingsUiState())
 
-    private fun accountSection(account: AccountState, backup: BackupState): AccountSection? {
+    private fun accountSection(account: AccountState, photo: Bitmap?, backup: BackupState): AccountSection? {
         if (!accountSummary.isAvailable) return null
         return when (account) {
             AccountState.Loading -> null
@@ -128,6 +130,7 @@ class SettingsViewModel @Inject constructor(
                 backupOn = if (backupStatus.isAvailable) backup.isOn else null,
                 backupFull = backupStatus.isAvailable && backup is BackupState.Full,
                 name = account.account.name,
+                photo = photo,
             )
         }
     }

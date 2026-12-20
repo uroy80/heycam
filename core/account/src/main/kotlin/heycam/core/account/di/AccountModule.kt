@@ -15,12 +15,14 @@ import heycam.core.account.EntitlementRepository
 import heycam.core.account.FirebaseAccountRepository
 import heycam.core.account.FirebaseBootstrap
 import heycam.core.account.PhoneCredentials
+import heycam.core.account.ProfilePhoto
 import heycam.core.account.UnavailableAccountRepository
 import heycam.core.account.UnavailableEntitlementRepository
 import heycam.core.common.ApplicationScope
 import heycam.core.common.HeycamLog
 import heycam.core.domain.NetworkMonitor
 import heycam.core.domain.account.AccountSummary
+import java.io.File
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 
@@ -56,6 +58,7 @@ abstract class AccountModule {
                 marks = context.getSharedPreferences(ACCOUNT_PREFERENCES, Context.MODE_PRIVATE),
                 network = network,
                 phone = phone,
+                picture = ProfilePhoto(File(context.noBackupFilesDir, "profile"), network, log, scope),
                 log = log,
                 scope = scope,
             )

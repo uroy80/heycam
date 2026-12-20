@@ -32,7 +32,10 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class) // for a real Bitmap
 class SettingsViewModelTest {
     private val settings = FakeSettingsRepository(Settings(theme = ThemeSetting.NIGHT_INK, ocrScript = OcrScript.KOREAN))
     private val files = FakeFileStore(StorageUsage(pagesBytes = 10_000, trashBytes = 2_000, cacheBytes = 300))
@@ -96,6 +99,17 @@ class SettingsViewModelTest {
         account = FakeAccountSummary(isAvailable = true, initial = AccountState.SignedIn(verified.copy(name = "Ada Lovelace")))
         assertThat(viewModel().uiState.value.account)
             .isEqualTo(AccountSection.SignedIn("ada@example.com", verified = true, backupOn = null, name = "Ada Lovelace"))
+    }
+
+    @Test
+    fun thePictureJoinsTheAccountOnceItIsOnThePhone() = runTest {
+        account = FakeAccountSummary(isAvailable = true, initial = AccountState.SignedIn(verified))
+        val vm = viewModel()
+        assertThat((vm.uiState.value.account as AccountSection.SignedIn).photo).isNull()
+        val picture = android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888)
+        account.photo.value = picture
+        advanceUntilIdle()
+        assertThat((vm.uiState.value.account as AccountSection.SignedIn).photo).isSameInstanceAs(picture)
     }
 
     @Test

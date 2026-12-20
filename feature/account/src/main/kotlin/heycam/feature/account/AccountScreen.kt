@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -26,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -38,6 +40,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import heycam.core.account.AuthError
+import heycam.core.designsystem.Avatar
 import heycam.core.designsystem.Heycam
 import heycam.core.designsystem.HeycamDialog
 import heycam.core.designsystem.HeycamIcons
@@ -221,8 +224,15 @@ private fun ColumnScope.SignedIn(
     Spacer(Modifier.height(12.dp))
     RowCard {
         StackedRow(stringResource(R.string.account_signed_in_as)) {
-            if (name != null) Text(name, style = Heycam.type.title, color = c.ink, modifier = Modifier.padding(bottom = 4.dp))
-            AddressText(email)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (name != null || state.photo != null) {
+                    Avatar(remember(state.photo) { state.photo?.asImageBitmap() }, name, size = 56.dp, modifier = Modifier.padding(end = 14.dp))
+                }
+                Column {
+                    if (name != null) Text(name, style = Heycam.type.title, color = c.ink, modifier = Modifier.padding(bottom = 4.dp))
+                    AddressText(email)
+                }
+            }
         }
     }
     Spacer(Modifier.height(12.dp))

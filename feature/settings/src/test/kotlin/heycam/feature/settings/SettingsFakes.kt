@@ -167,6 +167,7 @@ class RecordingLog : HeycamLog {
 /** The account as Settings reads it; [isAvailable] false is a build without sign-in. */
 class FakeAccountSummary(override val isAvailable: Boolean = false, initial: AccountState = AccountState.SignedOut) : AccountSummary {
     override val state = MutableStateFlow(initial)
+    override val photo = MutableStateFlow<android.graphics.Bitmap?>(null)
 }
 
 class FakeBackupStatus(override val isAvailable: Boolean = false, initial: BackupState = BackupState.Off) : BackupStatus {

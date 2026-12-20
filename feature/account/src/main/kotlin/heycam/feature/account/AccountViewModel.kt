@@ -1,5 +1,6 @@
 package heycam.feature.account
 
+import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -23,6 +24,8 @@ import kotlinx.coroutines.launch
 
 data class AccountUiState(
     val account: AccountState = AccountState.Loading,
+    /** The picture on the Google account. */
+    val photo: Bitmap? = null,
     /** "Continue with Google" is offered: this build has a Google client and the phone can ask for a token. */
     val googleAvailable: Boolean = false,
     /** This build has backup: the signed-out page talks about it and sign-out offers its two choices. */
@@ -69,9 +72,10 @@ class AccountViewModel @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     private val resendIn = account.state.flatMapLatest { verification.resendIn(it) }
 
-    val uiState: StateFlow<AccountUiState> = combine(account.state, local, resendIn) { state, ui, seconds ->
+    val uiState: StateFlow<AccountUiState> = combine(account.state, account.photo, local, resendIn) { state, photo, ui, seconds ->
         ui.copy(
             account = state,
+            photo = photo,
             googleAvailable = google.isAvailable,
             backupAvailable = backup.isAvailable,
             resendIn = seconds,
@@ -83,7 +87,7 @@ class AccountViewModel @Inject constructor(
         viewModelScope,
         SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
         // The first frame already knows what this build offers, so the page does not change under the user.
-        AccountUiState(account = account.state.value, googleAvailable = google.isAvailable, backupAvailable = backup.isAvailable),
+        AccountUiState(account = account.state.value, photo = account.photo.value, googleAvailable = google.isAvailable, backupAvailable = backup.isAvailable),
     )
 
     /** "Continue with Google" (design §4.1). */

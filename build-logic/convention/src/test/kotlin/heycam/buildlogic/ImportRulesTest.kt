@@ -19,6 +19,13 @@ class ImportRulesTest {
     }
 
     @Test
+    fun onlyAccountDownloadsAPictureAndOnlyOverHttps() {
+        assertThat(messages(":core:account", "import java.net.URL", "import javax.net.ssl.HttpsURLConnection")).isEmpty()
+        assertThat(messages(":core:account", "import java.net.HttpURLConnection", "import java.net.Socket", "import okhttp3.Call")).hasSize(3)
+        assertThat(messages(":feature:account", "import java.net.URL", "import javax.net.ssl.HttpsURLConnection")).hasSize(2)
+    }
+
+    @Test
     fun lookalikesAreAllowed() {
         assertThat(messages(":core:export", "import java.net.URLEncoder", "import java.net.URI", "import android.net.Uri")).isEmpty()
         assertThat(messages(":core:ocr", "import java.net.SocketTimeoutException")).isEmpty()

@@ -1,5 +1,6 @@
 package heycam.feature.settings
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.SnackbarHostState
@@ -115,7 +116,7 @@ class SettingsAccountScreenshotTest(private val case: String, private val mode: 
             HeycamTheme(mode) {
                 Box(Modifier.testTag("screen")) {
                     SettingsScreen(
-                        state = SettingsUiState(settings = Settings(), spaceUsedBytes = 182_000_000, account = sections.getValue(case), signInAvailable = true),
+                        state = SettingsUiState(settings = Settings(), spaceUsedBytes = 182_000_000, account = sections.getValue(case)(), signInAvailable = true),
                         actions = settingsActions,
                         snackbar = SnackbarHostState(),
                         windowInsets = noInsets,
@@ -127,11 +128,17 @@ class SettingsAccountScreenshotTest(private val case: String, private val mode: 
     }
 
     companion object {
-        val sections = mapOf(
-            "signed_out" to AccountSection.SignedOut,
-            "signed_in" to AccountSection.SignedIn("ada.lovelace@example.com", verified = true, backupOn = null),
-            "signed_in_name" to AccountSection.SignedIn("ada.lovelace@gmail.com", verified = true, backupOn = null, name = "Ada Lovelace"),
-            "unverified" to AccountSection.SignedIn("ada.lovelace@example.com", verified = false, backupOn = null),
+        val sections = mapOf<String, () -> AccountSection>(
+            "signed_out" to { AccountSection.SignedOut },
+            "signed_in" to { AccountSection.SignedIn("ada.lovelace@example.com", verified = true, backupOn = null) },
+            "signed_in_name" to { AccountSection.SignedIn("ada.lovelace@gmail.com", verified = true, backupOn = null, name = "Ada Lovelace") },
+            "signed_in_photo" to {
+                AccountSection.SignedIn(
+                    "ada.lovelace@gmail.com", verified = true, backupOn = null, name = "Ada Lovelace",
+                    photo = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF7FB7BE.toInt()) },
+                )
+            },
+            "unverified" to { AccountSection.SignedIn("ada.lovelace@example.com", verified = false, backupOn = null) },
         )
 
         @JvmStatic
@@ -171,7 +178,7 @@ class SettingsLargeTextScreenshotTest {
                         state = SettingsUiState(
                             settings = Settings(),
                             spaceUsedBytes = 182_000_000,
-                            account = SettingsAccountScreenshotTest.sections.getValue("signed_in"),
+                            account = SettingsAccountScreenshotTest.sections.getValue("signed_in")(),
                             signInAvailable = true,
                         ),
                         actions = settingsActions,

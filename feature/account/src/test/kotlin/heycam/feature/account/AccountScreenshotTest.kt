@@ -1,5 +1,6 @@
 package heycam.feature.account
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -87,6 +88,11 @@ private val screens: Map<String, @Composable (WindowInsets) -> Unit> = mapOf(
     "account_signed_in_name" to {
         val google = ada.copy(email = "ada.lovelace@gmail.com", methods = setOf(SignInMethod.GOOGLE), name = "Ada Lovelace")
         AccountSample(AccountUiState(account = AccountState.SignedIn(google)), it)
+    },
+    "account_signed_in_photo" to {
+        val google = ada.copy(email = "ada.lovelace@gmail.com", methods = setOf(SignInMethod.GOOGLE), name = "Ada Lovelace")
+        val photo = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF7FB7BE.toInt()) }
+        AccountSample(AccountUiState(account = AccountState.SignedIn(google), photo = photo), it)
     },
     // Gate B: the whole page with backup on, and with a banner and the rows that wait for the key.
     "account_signed_in_backup" to { AccountSample(AccountUiState(account = signedIn, backupAvailable = true), it, backupOn) },

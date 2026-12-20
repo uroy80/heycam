@@ -1,5 +1,7 @@
 package heycam.core.domain.account
 
+import android.graphics.Bitmap
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -11,7 +13,12 @@ interface AccountSummary {
     val isAvailable: Boolean
 
     val state: StateFlow<AccountState>
+
+    /** The picture on the signed-in Google account; null without one, or until it is on the phone. */
+    val photo: StateFlow<Bitmap?> get() = NO_PHOTO
 }
+
+private val NO_PHOTO: StateFlow<Bitmap?> = MutableStateFlow(null)
 
 sealed interface AccountState {
     /** Only at process start on a phone that was signed in, until the account is read back: show nothing yet. */

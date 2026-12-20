@@ -1,5 +1,6 @@
 package heycam.feature.settings
 
+import android.graphics.Bitmap
 import android.text.format.Formatter
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -32,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -47,6 +49,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import heycam.core.common.SiteLinks
+import heycam.core.designsystem.Avatar
 import heycam.core.designsystem.Heycam
 import heycam.core.designsystem.HeycamDialog
 import heycam.core.designsystem.HeycamIcons
@@ -206,7 +209,7 @@ private fun AccountRows(section: AccountSection, onOpenAccount: () -> Unit) {
             is AccountSection.SignedIn -> {
                 val email = section.email
                 if (section.verified && email != null) {
-                    AccountLinkRow(section.name, email, onOpenAccount)
+                    AccountLinkRow(section.name, section.photo, email, onOpenAccount)
                 } else {
                     LinkRow(
                         label = stringResource(R.string.settings_account),
@@ -238,7 +241,7 @@ private fun AccountRows(section: AccountSection, onOpenAccount: () -> Unit) {
  * squeezing the label. One TalkBack node, "Ada Lovelace, ada@example.com".
  */
 @Composable
-private fun AccountLinkRow(name: String?, email: String, onClick: () -> Unit) {
+private fun AccountLinkRow(name: String?, photo: Bitmap?, email: String, onClick: () -> Unit) {
     val c = Heycam.colors
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -250,6 +253,9 @@ private fun AccountLinkRow(name: String?, email: String, onClick: () -> Unit) {
             .semantics(mergeDescendants = true) {}
             .padding(vertical = 12.dp),
     ) {
+        if (name != null || photo != null) {
+            Avatar(remember(photo) { photo?.asImageBitmap() }, name, size = 44.dp, modifier = Modifier.padding(end = 12.dp))
+        }
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(name ?: stringResource(R.string.settings_account), style = Heycam.type.label, color = c.ink)
             Text(email, style = Heycam.type.figureStrong, color = c.muted, modifier = Modifier.padding(top = 2.dp))

@@ -2,6 +2,7 @@ package heycam.core.account
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.graphics.Bitmap
 import android.os.Build
 import androidx.core.content.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -15,13 +16,18 @@ import heycam.core.domain.NetworkMonitor
 import heycam.core.domain.account.Account
 import heycam.core.domain.account.AccountState
 import heycam.core.domain.account.SignInMethod
+import java.io.ByteArrayOutputStream
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -36,6 +42,8 @@ class FirebaseAccountRepositoryTest {
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
     private val marks: SharedPreferences = context.getSharedPreferences("account-test", Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob())
+    private val pictures = File(context.cacheDir, "account-test-profile")
+    private val asked = CopyOnWriteArrayList<String>()
     private var online = true
     private var cleared = 0
     private lateinit var auth: FirebaseAuth
@@ -56,7 +64,8 @@ class FirebaseAccountRepositoryTest {
         override fun e(tag: String, message: String, error: Throwable?) = Unit
     }
 
-    private fun repository(firebase: () -> FirebaseAuth = { auth }) = FirebaseAccountRepository(firebase, marks, network, phone, log, scope)
+    private fun repository(firebase: () -> FirebaseAuth = { auth }) =
+        FirebaseAccountRepository(firebase, marks, network, phone, ProfilePhoto(pictures, network, log, scope) { asked += it; picture() }, log, scope)
 
     @Before
     fun freshEmulator() {
@@ -73,6 +82,7 @@ class FirebaseAccountRepositoryTest {
         auth = FirebaseAuth.getInstance(app)
         auth.signOut()
         marks.edit(commit = true) { clear() }
+        pictures.deleteRecursively()
     }
 
     @After fun stop() = scope.cancel()
@@ -116,9 +126,15 @@ class FirebaseAccountRepositoryTest {
         assertThat(account.emailVerified).isTrue()
         assertThat(account.methods).containsExactly(SignInMethod.GOOGLE)
         assertThat(account.name).isEqualTo("Ada Lovelace")
+        withTimeout(5_000) { repository.photo.first { it != null } }
+        assertThat(asked).containsExactly("https://lh3.googleusercontent.com/a/g1=s192-c")
         assertThat(repository.reauthenticateWithGoogle(google("g2", "eve@gmail.com")))
             .isEqualTo(AuthResult.Failed(AuthError.WrongAccount("ada@gmail.com")))
         assertThat(repository.reauthenticateWithGoogle(google("g1", "ada@gmail.com"))).isEqualTo(AuthResult.Done(Unit))
+
+        repository.signOut()
+        withTimeout(5_000) { repository.photo.first { it == null } }
+        withTimeout(5_000) { while (pictures.exists()) delay(20) }
     }
 
     @Test
@@ -153,8 +169,12 @@ class FirebaseAccountRepositoryTest {
         return (this as AuthResult.Done).value
     }
 
+    private fun picture() = ByteArrayOutputStream()
+        .also { Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }
+        .toByteArray()
+
     /** The emulator takes a Google token as its plain claims. */
-    private fun google(id: String, email: String) = GoogleIdToken("""{"sub":"$id","email":"$email","email_verified":true,"name":"Ada Lovelace"}""", email)
+    private fun google(id: String, email: String) = GoogleIdToken("""{"sub":"$id","email":"$email","email_verified":true,"name":"Ada Lovelace","picture":"https://lh3.googleusercontent.com/a/$id=s96-c"}""", email)
 
     private fun openLink(type: String) {
         val codes = request("GET", "emulator/v1/projects/$PROJECT/oobCodes")

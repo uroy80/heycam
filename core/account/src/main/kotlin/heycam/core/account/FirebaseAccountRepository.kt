@@ -1,6 +1,7 @@
 package heycam.core.account
 
 import android.content.SharedPreferences
+import android.graphics.Bitmap
 import androidx.core.content.edit
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.FirebaseTooManyRequestsException
@@ -45,6 +46,7 @@ class FirebaseAccountRepository(
     private val marks: SharedPreferences,
     private val network: NetworkMonitor,
     private val phone: PhoneCredentials,
+    private val picture: ProfilePhoto,
     private val log: HeycamLog,
     scope: CoroutineScope,
     private val io: CoroutineDispatcher = Dispatchers.IO,
@@ -55,6 +57,7 @@ class FirebaseAccountRepository(
     private val signedInBefore = marks.getBoolean(SIGNED_IN, false)
     private val mutableState = MutableStateFlow(if (signedInBefore) AccountState.Loading else AccountState.SignedOut)
     override val state: StateFlow<AccountState> = mutableState.asStateFlow()
+    override val photo: StateFlow<Bitmap?> = picture.bitmap
     private val listening = AtomicBoolean(false)
 
     init {
@@ -159,6 +162,7 @@ class FirebaseAccountRepository(
     private fun publish(user: FirebaseUser?) {
         marks.edit { if (user != null) putBoolean(SIGNED_IN, true) else remove(SIGNED_IN) }
         mutableState.value = if (user != null) AccountState.SignedIn(user.toAccount()) else AccountState.SignedOut
+        picture.show(user?.pictureLink())
     }
 
     /** @param sameAsDone what a failure that must look like success returns (see [AuthErrorMapper.map]). */
@@ -189,6 +193,9 @@ class FirebaseAccountRepository(
 
 /** The name of [FirebaseAccountRepository]'s one preference: whether to start Firebase with the app. */
 internal const val ACCOUNT_PREFERENCES = "account"
+
+/** Like the name, an email account that connected Google later has it only under its Google entry. */
+private fun FirebaseUser.pictureLink(): String? = (listOf(photoUrl) + providerData.map { it.photoUrl }).firstNotNullOfOrNull { it?.toString() }
 
 private fun FirebaseUser.toAccount() = Account(
     uid = uid,
