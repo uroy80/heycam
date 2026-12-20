@@ -34,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
@@ -48,7 +49,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import heycam.core.designsystem.Heycam
 import heycam.core.designsystem.HeycamShapes
+import heycam.core.designsystem.skyWash
 import heycam.core.model.DocumentId
 import heycam.core.model.DocumentSummary
 import heycam.feature.library.R
@@ -119,10 +122,11 @@ internal fun TrashScreen(
     val column = Modifier.fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 640.dp)
 
     Scaffold(
-        containerColor = Paper.paper,
+        modifier = Modifier.skyWash(Heycam.colors),
+        containerColor = Color.Transparent,
         contentWindowInsets = ScreenInsets,
         topBar = {
-            val bar = Modifier.background(Paper.paper).windowInsetsPadding(TopBarInsets)
+            val bar = Modifier.windowInsetsPadding(TopBarInsets)
             if (selecting) {
                 ArticleTopBar(
                     title = pluralStringResource(R.plurals.library_selected_count, state.selection.size, state.selection.size),
@@ -214,7 +218,7 @@ private fun TrashRow(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 76.dp)
-                .background(if (selected) Paper.accentWash else Paper.paper)
+                .background(if (selected) Paper.accentWash else Color.Transparent)
                 .toggleable(value = selected, role = Role.Checkbox, onValueChange = { onToggle() })
                 .semantics(mergeDescendants = true) {
                     contentDescription = listOfNotNull(doc.title, format.pages(doc.pageCount), deleted).joinToString(", ")

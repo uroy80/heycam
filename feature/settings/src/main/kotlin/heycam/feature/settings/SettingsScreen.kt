@@ -165,8 +165,9 @@ internal fun SettingsScreen(
                 ExportDefaults(settings.exportDefaults, actions)
                 Privacy(onShowData = { showingData = true })
                 Storage(state.spaceUsedBytes, actions)
-                SectionHead(stringResource(R.string.settings_about_group))
-                LinkRow(label = stringResource(R.string.settings_about), onClick = actions.onOpenAbout)
+                SettingsGroup(stringResource(R.string.settings_about_group)) {
+                    LinkRow(label = stringResource(R.string.settings_about), onClick = actions.onOpenAbout)
+                }
             }
         }
         HeycamSnackbarHost(
@@ -199,33 +200,34 @@ internal fun SettingsScreen(
 /** First, and only in builds with sign-in (account-sync design §4.6). Every row opens the Account screen. */
 @Composable
 private fun AccountRows(section: AccountSection, onOpenAccount: () -> Unit) {
-    SectionHead(stringResource(R.string.settings_account))
-    when (section) {
-        AccountSection.SignedOut -> LinkRow(label = stringResource(R.string.settings_sign_in), onClick = onOpenAccount)
-        is AccountSection.SignedIn -> {
-            val email = section.email
-            if (section.verified && email != null) {
-                AccountLinkRow(email, onOpenAccount)
-            } else {
-                LinkRow(
-                    label = stringResource(R.string.settings_account),
-                    value = if (section.verified) null else stringResource(R.string.settings_verify_email),
-                    onClick = onOpenAccount,
-                )
-            }
-            if (section.verified && section.backupOn != null) {
-                RowDivider()
-                LinkRow(
-                    label = stringResource(R.string.settings_backup),
-                    value = stringResource(
-                        when {
-                            section.backupFull -> R.string.settings_backup_full
-                            section.backupOn -> R.string.settings_backup_on
-                            else -> R.string.settings_backup_off
-                        },
-                    ),
-                    onClick = onOpenAccount,
-                )
+    SettingsGroup(stringResource(R.string.settings_account)) {
+        when (section) {
+            AccountSection.SignedOut -> LinkRow(label = stringResource(R.string.settings_sign_in), onClick = onOpenAccount)
+            is AccountSection.SignedIn -> {
+                val email = section.email
+                if (section.verified && email != null) {
+                    AccountLinkRow(email, onOpenAccount)
+                } else {
+                    LinkRow(
+                        label = stringResource(R.string.settings_account),
+                        value = if (section.verified) null else stringResource(R.string.settings_verify_email),
+                        onClick = onOpenAccount,
+                    )
+                }
+                if (section.verified && section.backupOn != null) {
+                    RowDivider()
+                    LinkRow(
+                        label = stringResource(R.string.settings_backup),
+                        value = stringResource(
+                            when {
+                                section.backupFull -> R.string.settings_backup_full
+                                section.backupOn -> R.string.settings_backup_on
+                                else -> R.string.settings_backup_off
+                            },
+                        ),
+                        onClick = onOpenAccount,
+                    )
+                }
             }
         }
     }
@@ -258,40 +260,42 @@ private fun AccountLinkRow(email: String, onClick: () -> Unit) {
 
 @Composable
 private fun Appearance(settings: Settings, actions: SettingsActions) {
-    SectionHead(stringResource(R.string.settings_appearance))
-    StackedRow(stringResource(R.string.settings_theme)) {
-        SegmentedRow(
-            options = ThemeOrder.map { stringResource(it.labelRes) },
-            selected = ThemeOrder.indexOf(settings.theme),
-            onSelect = { actions.onTheme(ThemeOrder[it]) },
-        )
+    SettingsGroup(stringResource(R.string.settings_appearance)) {
+        StackedRow(stringResource(R.string.settings_theme)) {
+            SegmentedRow(
+                options = ThemeOrder.map { stringResource(it.labelRes) },
+                selected = ThemeOrder.indexOf(settings.theme),
+                onSelect = { actions.onTheme(ThemeOrder[it]) },
+            )
+        }
     }
 }
 
 @Composable
 private fun Scanning(settings: Settings, models: ModelsDownload, actions: SettingsActions, onChooseScript: () -> Unit) {
-    SectionHead(stringResource(R.string.settings_scanning))
-    StackedRow(stringResource(R.string.settings_default_filter)) {
-        SegmentedRow(
-            options = FilterOrder.map { stringResource(it.labelRes) },
-            selected = FilterOrder.indexOf(settings.defaultFilter),
-            onSelect = { actions.onDefaultFilter(FilterOrder[it]) },
+    SettingsGroup(stringResource(R.string.settings_scanning)) {
+        StackedRow(stringResource(R.string.settings_default_filter)) {
+            SegmentedRow(
+                options = FilterOrder.map { stringResource(it.labelRes) },
+                selected = FilterOrder.indexOf(settings.defaultFilter),
+                onSelect = { actions.onDefaultFilter(FilterOrder[it]) },
+            )
+        }
+        RowDivider()
+        PrintedSwitchRow(
+            checked = settings.autoText,
+            onCheckedChange = actions.onAutoText,
+            label = stringResource(R.string.settings_auto_text),
         )
+        RowDivider()
+        LinkRow(
+            label = stringResource(R.string.settings_script),
+            value = stringResource(settings.ocrScript.labelRes),
+            onClick = onChooseScript,
+        )
+        RowDivider()
+        ModelsRow(models, actions.onDownloadModels)
     }
-    RowDivider()
-    PrintedSwitchRow(
-        checked = settings.autoText,
-        onCheckedChange = actions.onAutoText,
-        label = stringResource(R.string.settings_auto_text),
-    )
-    RowDivider()
-    LinkRow(
-        label = stringResource(R.string.settings_script),
-        value = stringResource(settings.ocrScript.labelRes),
-        onClick = onChooseScript,
-    )
-    RowDivider()
-    ModelsRow(models, actions.onDownloadModels)
 }
 
 @Composable
@@ -347,51 +351,54 @@ private fun ModelsRow(models: ModelsDownload, onDownload: () -> Unit) {
 
 @Composable
 private fun ExportDefaults(defaults: ExportOptions, actions: SettingsActions) {
-    SectionHead(stringResource(R.string.settings_export))
-    StackedRow(stringResource(R.string.settings_export_size)) {
-        SegmentedRow(
-            options = SizeOrder.map { stringResource(it.labelRes) },
-            selected = SizeOrder.indexOf(defaults.size),
-            onSelect = { actions.onExportSize(SizeOrder[it]) },
+    SettingsGroup(stringResource(R.string.settings_export)) {
+        StackedRow(stringResource(R.string.settings_export_size)) {
+            SegmentedRow(
+                options = SizeOrder.map { stringResource(it.labelRes) },
+                selected = SizeOrder.indexOf(defaults.size),
+                onSelect = { actions.onExportSize(SizeOrder[it]) },
+            )
+        }
+        StackedRow(stringResource(R.string.settings_export_page_size)) {
+            SegmentedRow(
+                options = PageSizeOrder.map { stringResource(it.labelRes) },
+                selected = PageSizeOrder.indexOf(defaults.pageSize),
+                onSelect = { actions.onExportPageSize(PageSizeOrder[it]) },
+            )
+        }
+        StackedRow(stringResource(R.string.settings_export_margin)) {
+            SegmentedRow(
+                options = MarginOrder.map { stringResource(it.labelRes) },
+                selected = MarginOrder.indexOf(defaults.margin),
+                onSelect = { actions.onExportMargin(MarginOrder[it]) },
+            )
+        }
+        RowDivider()
+        PrintedSwitchRow(
+            checked = defaults.searchable,
+            onCheckedChange = actions.onExportSearchable,
+            label = stringResource(R.string.settings_export_searchable),
         )
     }
-    StackedRow(stringResource(R.string.settings_export_page_size)) {
-        SegmentedRow(
-            options = PageSizeOrder.map { stringResource(it.labelRes) },
-            selected = PageSizeOrder.indexOf(defaults.pageSize),
-            onSelect = { actions.onExportPageSize(PageSizeOrder[it]) },
-        )
-    }
-    StackedRow(stringResource(R.string.settings_export_margin)) {
-        SegmentedRow(
-            options = MarginOrder.map { stringResource(it.labelRes) },
-            selected = MarginOrder.indexOf(defaults.margin),
-            onSelect = { actions.onExportMargin(MarginOrder[it]) },
-        )
-    }
-    RowDivider()
-    PrintedSwitchRow(
-        checked = defaults.searchable,
-        onCheckedChange = actions.onExportSearchable,
-        label = stringResource(R.string.settings_export_searchable),
-    )
 }
 
 @Composable
 private fun Privacy(onShowData: () -> Unit) {
-    SectionHead(stringResource(R.string.settings_privacy))
-    LinkRow(label = stringResource(R.string.settings_your_data), onClick = onShowData)
+    SettingsGroup(stringResource(R.string.settings_privacy)) {
+        LinkRow(label = stringResource(R.string.settings_your_data), onClick = onShowData)
+    }
 }
 
 @Composable
 private fun Storage(spaceUsedBytes: Long?, actions: SettingsActions) {
     val context = LocalContext.current
-    SectionHead(stringResource(R.string.settings_storage))
-    LinkRow(
-        label = stringResource(R.string.settings_space_used),
-        value = spaceUsedBytes?.let { Formatter.formatShortFileSize(context, it) },
-        onClick = actions.onOpenStorage,
-    )
+    SettingsGroup(stringResource(R.string.settings_storage)) {
+        LinkRow(
+            label = stringResource(R.string.settings_space_used),
+            value = spaceUsedBytes?.let { Formatter.formatShortFileSize(context, it) },
+            onClick = actions.onOpenStorage,
+        )
+    }
 }
 
 /** Pick a script, then OK; the current one carries the check. */

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Window and splash colours before Compose draws (Broadsheet tokens: theme.json `color`). -->
+<!-- Window and splash colours before Compose draws (HeycamColors.paper). -->
 <resources>
-    <color name="heycam_paper">#F4EFE4</color>
-    <!-- The launcher icon's paper, behind the splash mark in both editions. -->
-    <color name="heycam_paper_day">#F4EFE4</color>
+    <color name="heycam_paper">#F8F7F4</color>
+    <!-- Behind the splash icon, at the edge of its sky. -->
+    <color name="heycam_splash_disc">#F8CB84</color>
 </resources>

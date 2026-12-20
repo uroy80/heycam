@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -130,7 +129,7 @@ internal fun RowScope.LabelledIcon(
     ActionBarItem(ImageVector.vectorResource(icon), label, onClick, modifier, enabled = enabled, destructive = destructive)
 }
 
-/** Back + optional kicker + serif single-line title + actions, ruled underneath. */
+/** Back + optional kicker + serif single-line title + actions. */
 @Composable
 internal fun ArticleTopBar(
     title: String,
@@ -160,7 +159,6 @@ internal fun ArticleTopBar(
             }
             actions()
         }
-        HorizontalDivider(Modifier.align(Alignment.BottomStart), thickness = 1.dp, color = Paper.rule)
     }
 }
 

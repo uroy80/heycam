@@ -24,7 +24,6 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
@@ -108,7 +107,7 @@ class SettingsScreenTest {
     fun groupsAreHeadings() {
         show(loaded)
         listOf("Appearance", "Scanning", "Export", "Privacy", "Storage", "About").forEach { group ->
-            rule.onNode(isHeading() and hasContentDescription(group)).performScrollTo().assertIsDisplayed()
+            rule.onNode(isHeading() and hasText(group)).performScrollTo().assertIsDisplayed()
         }
         rule.onNode(isHeading() and hasText("Settings")).assertIsDisplayed()
     }
@@ -117,15 +116,15 @@ class SettingsScreenTest {
     @Test
     fun noAccountSectionWithoutSignIn() {
         show(loaded)
-        rule.onNode(isHeading() and hasContentDescription("Account")).assertDoesNotExist()
+        rule.onNode(isHeading() and hasText("Account")).assertDoesNotExist()
         rule.onNodeWithText("Sign in").assertDoesNotExist()
     }
 
     @Test
     fun accountSectionComesFirstAndOpensTheAccount() {
         show(loaded.copy(account = AccountSection.SignedOut))
-        val head = rule.onNode(isHeading() and hasContentDescription("Account")).getUnclippedBoundsInRoot().top
-        val appearance = rule.onNode(isHeading() and hasContentDescription("Appearance")).getUnclippedBoundsInRoot().top
+        val head = rule.onNode(isHeading() and hasText("Account")).getUnclippedBoundsInRoot().top
+        val appearance = rule.onNode(isHeading() and hasText("Appearance")).getUnclippedBoundsInRoot().top
         assertThat(head).isLessThan(appearance)
         rule.onNodeWithText("Sign in").assert(hasClickAction()).performClick()
         assertThat(calls).containsExactly("account")

@@ -9,18 +9,26 @@
 <link rel="stylesheet" href="/assets/broadsheet.css">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 </head>
-<body>
+<body class="home">
 <header class="masthead">
-  <h1 class="nameplate">heycam <span aria-hidden="true">:)</span></h1>
+  <a class="nameplate" href="/">heycam <span aria-hidden="true">:)</span></a>
 </header>
 
 <main class="article">
-  <p class="lede">Scan documents to PDF and read their text. Sign-in optional.</p>
-  <ul class="links">
-    <li><a href="/privacy/">Privacy policy</a></li>
-    <li><a href="https://github.com/uroy80/heycam">Source code (Apache-2.0)</a></li>
-    <li><a href="mailto:support@edgr.in">support@edgr.in</a></li>
-  </ul>
+  <div>
+    <img class="icon" src="/assets/favicon.svg" width="88" height="88" alt="">
+    <h1>Hi there, what are we scanning today?</h1>
+    <p class="lede">Scan documents to PDF and read their text.</p>
+    <ul class="links">
+      <li><a href="/privacy/">Privacy policy</a></li>
+      <li><a href="https://github.com/uroy80/heycam">Source code</a></li>
+      <li><a href="mailto:support@edgr.in">support@edgr.in</a></li>
+    </ul>
+  </div>
+  <picture>
+    <source srcset="/assets/home-night.webp" media="(prefers-color-scheme: dark)">
+    <img class="phone" src="/assets/home.webp" width="540" height="960" alt="heycam's home screen: a wheel of tools above your documents">
+  </picture>
 </main>
 
 <footer class="colophon">

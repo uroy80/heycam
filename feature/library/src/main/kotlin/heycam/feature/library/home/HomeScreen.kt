@@ -40,7 +40,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -59,6 +58,7 @@ import heycam.core.designsystem.Heycam
 import heycam.core.designsystem.HeycamShapes
 import heycam.core.designsystem.Kicker
 import heycam.core.designsystem.SectionHeader
+import heycam.core.designsystem.drawSky
 import heycam.core.model.DocumentId
 import heycam.core.model.DocumentSummary
 import heycam.core.model.Folder
@@ -206,7 +206,7 @@ internal fun HomeScreen(
                     val sky = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }
                     val edge = sky?.let { (it.offset + it.size).toFloat() } ?: 0f
                     if (sky == null) return@drawBehind
-                    drawRect(Brush.linearGradient(colors.sky, Offset(size.width * 0.1f, 0f), Offset(size.width * 0.3f, sky.size.toFloat())))
+                    drawSky(colors, sky.size.toFloat())
                     if (!state.isEmpty && state.loaded) {
                         drawRoundRect(colors.paper, Offset(0f, edge), Size(size.width, size.height + corner), CornerRadius(corner))
                     }

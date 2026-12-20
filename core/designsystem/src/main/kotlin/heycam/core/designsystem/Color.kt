@@ -80,7 +80,7 @@ val NightInkColors = HeycamColors(
     accentWash = Color(0xFF17323A), dangerWash = Color(0xFF3A1D1B), warnWash = Color(0xFF322814),
     hover = Color(0xFFF3F2EF).copy(alpha = 0.06f), press = Color(0xFFF3F2EF).copy(alpha = 0.11f),
     selection = Color(0xFF86D3DA).copy(alpha = 0.30f), scrim = Color(0xFF000000).copy(alpha = 0.60f),
-    sky = listOf(Color(0xFF173F46), Color(0xFF2C4038), Color(0xFF55401F), Color(0xFF452D29), Color(0xFF33242E)),
+    sky = listOf(Color(0xFF17434B), Color(0xFF28454F), Color(0xFF4A4250), Color(0xFF56394A), Color(0xFF32243A)),
     card = Color(0xFF2B2D32), cardFoot = Color(0xFF24252A).copy(alpha = 0.72f), glass = Color(0xFFFFFFFF).copy(alpha = 0.14f),
     discs = listOf(Color(0xFF2F6E75), Color(0xFF7A5B22), Color(0xFF6A4B5E), Color(0xFF47663A), Color(0xFF80493A), Color(0xFF44527F)),
     isDark = true,

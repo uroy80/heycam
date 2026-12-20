@@ -43,6 +43,12 @@ class ContrastTest {
             check(c, "ink on dangerWash (error banner)", c.ink, c.dangerWash, 4.5)
             c.sky.forEachIndexed { i, sky -> check(c, "ink on the sky, colour $i", c.ink, sky, 4.5) }
             c.sky.forEachIndexed { i, sky -> check(c, "ink on a card's foot over the sky, colour $i", c.ink, c.cardFoot.compositeOver(sky), 4.5) }
+            listOf(0, 2, 4).forEach { i ->
+                val wash = c.sky[i].copy(alpha = WASH).compositeOver(c.paper)
+                check(c, "ink on the wash, colour $i", c.ink, wash, 4.5)
+                check(c, "muted on the wash, colour $i", c.muted, wash, 4.5)
+                check(c, "accent on the wash, colour $i", c.accent, wash, 4.5)
+            }
             c.discs.forEachIndexed { i, disc -> check(c, "icon on disc $i", c.ink, disc, 3.0) }
             check(c, "ink on accentWash (selected row)", c.ink, c.accentWash, 4.5)
             check(c, "accent on accentWash", c.accent, c.accentWash, 4.5)

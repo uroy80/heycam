@@ -46,6 +46,7 @@ import heycam.core.designsystem.HeycamSnackbarHost
 import heycam.core.designsystem.LoadBar
 import heycam.core.designsystem.PrimaryButton
 import heycam.core.designsystem.PrintedCheckboxRow
+import heycam.core.designsystem.RowCard
 import heycam.core.designsystem.SecondaryButton
 import heycam.core.designsystem.StackedRow
 import heycam.core.designsystem.StatusBanner
@@ -214,11 +215,10 @@ private fun ColumnScope.SignedIn(
         )
         ResendButton(state.resendIn, enabled = !state.busy, onClick = actions.onSendAgain)
         if (state.notVerifiedYet) ErrorLine(stringResource(R.string.account_verify_not_yet))
-        Spacer(Modifier.height(12.dp))
-        HorizontalDivider(thickness = HeycamSize.hair, color = c.rule)
     }
-    StackedRow(stringResource(R.string.account_signed_in_as)) { AddressText(email) }
-    HorizontalDivider(thickness = HeycamSize.hair, color = c.rule)
+    Spacer(Modifier.height(12.dp))
+    RowCard { StackedRow(stringResource(R.string.account_signed_in_as)) { AddressText(email) } }
+    Spacer(Modifier.height(12.dp))
     if (withBackup) BackupContent(backup, backupActions, enabled = !state.busy)
     Status(state)
     Spacer(Modifier.height(24.dp))

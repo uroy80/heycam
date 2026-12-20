@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,6 +35,7 @@ import heycam.core.designsystem.LinkRow
 import heycam.core.designsystem.LoadBar
 import heycam.core.designsystem.Note
 import heycam.core.designsystem.PrintedSwitchRow
+import heycam.core.designsystem.RowCard
 import heycam.core.designsystem.StatusBanner
 import heycam.core.designsystem.TextButton
 import heycam.core.domain.backup.BackupState
@@ -139,44 +142,47 @@ internal fun BackupContent(
     val backup = state.backup
     Column(modifier.fillMaxWidth()) {
         Banner(state, actions)
-        PrintedSwitchRow(
-            checked = backup.isOn,
-            onCheckedChange = { on -> if (on) actions.onTurnOn() else asking = Asking.TURN_OFF },
-            label = stringResource(R.string.backup_switch),
-            hint = backupLine(backup, state.now),
-            enabled = enabled && state.canSwitch,
-        )
-        // An action is under way (up to 20 s on a slow network): the controls wait, and this says so.
-        if (state.busy) LoadBar(Modifier.fillMaxWidth())
-        if (backup.isOn) {
-            Rule()
-            LinkRow(
-                stringResource(R.string.backup_recovery_key),
-                onClick = { asking = Asking.NEW_KEY },
-                enabled = enabled && state.canUseKeys,
-            )
-            Rule()
-            LinkRow(stringResource(R.string.account_devices_title), onClick = actions.onDevices)
-            Rule()
-            LinkRow(
-                stringResource(R.string.backup_check),
-                onClick = actions.onCheck,
-                enabled = enabled && state.canUseKeys && backup !is BackupState.Checking,
-            )
-            Rule()
-            LinkRow(stringResource(R.string.account_diagnostics_title), onClick = actions.onDiagnostics)
-            Rule()
+        if (state.banner != null) Spacer(Modifier.height(12.dp))
+        RowCard {
             PrintedSwitchRow(
-                checked = state.options.useMobileData,
-                onCheckedChange = actions.onUseMobileData,
-                label = stringResource(R.string.backup_mobile_data),
+                checked = backup.isOn,
+                onCheckedChange = { on -> if (on) actions.onTurnOn() else asking = Asking.TURN_OFF },
+                label = stringResource(R.string.backup_switch),
+                hint = backupLine(backup, state.now),
+                enabled = enabled && state.canSwitch,
             )
-            Rule()
-            PrintedSwitchRow(
-                checked = state.options.onlyWhileCharging,
-                onCheckedChange = actions.onOnlyWhileCharging,
-                label = stringResource(R.string.backup_only_charging),
-            )
+            // An action is under way (up to 20 s on a slow network): the controls wait, and this says so.
+            if (state.busy) LoadBar(Modifier.fillMaxWidth())
+            if (backup.isOn) {
+                Rule()
+                LinkRow(
+                    stringResource(R.string.backup_recovery_key),
+                    onClick = { asking = Asking.NEW_KEY },
+                    enabled = enabled && state.canUseKeys,
+                )
+                Rule()
+                LinkRow(stringResource(R.string.account_devices_title), onClick = actions.onDevices)
+                Rule()
+                LinkRow(
+                    stringResource(R.string.backup_check),
+                    onClick = actions.onCheck,
+                    enabled = enabled && state.canUseKeys && backup !is BackupState.Checking,
+                )
+                Rule()
+                LinkRow(stringResource(R.string.account_diagnostics_title), onClick = actions.onDiagnostics)
+                Rule()
+                PrintedSwitchRow(
+                    checked = state.options.useMobileData,
+                    onCheckedChange = actions.onUseMobileData,
+                    label = stringResource(R.string.backup_mobile_data),
+                )
+                Rule()
+                PrintedSwitchRow(
+                    checked = state.options.onlyWhileCharging,
+                    onCheckedChange = actions.onOnlyWhileCharging,
+                    label = stringResource(R.string.backup_only_charging),
+                )
+            }
         }
     }
 

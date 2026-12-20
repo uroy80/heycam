@@ -1,7 +1,6 @@
 package heycam.feature.library.folder
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
@@ -28,12 +26,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import heycam.core.designsystem.Heycam
 import heycam.core.designsystem.HeycamMenu
+import heycam.core.designsystem.skyWash
 import heycam.core.model.DocumentId
 import heycam.core.model.DocumentSummary
 import heycam.core.model.Folder
@@ -147,7 +148,8 @@ internal fun FolderScreen(
         onDelete = { callbacks.onTrash(listOf(it.id)) },
     )
     Scaffold(
-        containerColor = Paper.paper,
+        modifier = Modifier.skyWash(Heycam.colors),
+        containerColor = Color.Transparent,
         contentWindowInsets = ScreenInsets,
         topBar = {
             if (selecting) {
@@ -166,7 +168,7 @@ internal fun FolderScreen(
                     navigationIcon = R.drawable.library_ic_arrow_back,
                     navigationLabel = stringResource(R.string.library_back),
                     onNavigate = callbacks.onBack,
-                    modifier = Modifier.background(Paper.paper).windowInsetsPadding(TopBarInsets),
+                    modifier = Modifier.windowInsetsPadding(TopBarInsets),
                 ) {
                     if (state.documents.isNotEmpty()) SortControl(state.sort, callbacks.onSort)
                     FolderMenu(

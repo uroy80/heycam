@@ -1,6 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72" width="72" height="72">
-  <rect x="0" y="0" width="108" height="108" fill="#F4EFE4"/>
-  <path d="M33 44V33h11M64 33h11v11M75 64v11H64M44 75H33V64" fill="none" stroke="#141210" stroke-width="4" stroke-linecap="square"/>
-  <g fill="#B4141B"><circle cx="47.76" cy="47.4" r="3.12"/><circle cx="47.76" cy="60.6" r="3.12"/></g>
-  <path d="M56.16 42.6C65.16 48 65.16 60 56.16 65.4" fill="none" stroke="#B4141B" stroke-width="3.84" stroke-linecap="round"/>
+  <defs>
+    <linearGradient id="s" gradientUnits="userSpaceOnUse" x1="38" y1="10" x2="62" y2="98"><stop stop-color="#9FD8DF"/><stop offset=".3" stop-color="#CBD6B2"/><stop offset=".58" stop-color="#F8CB84"/><stop offset=".8" stop-color="#EBB49C"/><stop offset="1" stop-color="#CDA6BC"/></linearGradient>
+    <radialGradient id="g" gradientUnits="userSpaceOnUse" cx="84" cy="18" r="64"><stop stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="p" x1="0" y1="0" x2="0" y2="1"><stop offset=".55" stop-color="#fff"/><stop offset="1" stop-color="#FCEBDD"/></linearGradient>
+  </defs>
+  <rect x="18" y="18" width="72" height="72" rx="17" fill="url(#s)"/><rect x="18" y="18" width="72" height="72" rx="17" fill="url(#g)"/>
+  <path d="M44.5,37.3H60.13999999999999L69.1,46.26V67.9a5.6,5.6 0,0 1,-5.6,5.6H44.5a5.6,5.6 0,0 1,-5.6,-5.6V42.9a5.6,5.6 0,0 1,5.6,-5.6Z" fill="#704A34" opacity=".07"/><path d="M44.5,37.7H59.81999999999999L68.3,46.18V67.5a4.8,4.8 0,0 1,-4.8,4.8H44.5a4.8,4.8 0,0 1,-4.8,-4.8V42.5a4.8,4.8 0,0 1,4.8,-4.8Z" fill="#704A34" opacity=".11"/>
+  <path d="M44.5,37.5H59.5L67.5,45.5V66.5a4,4 0,0 1,-4,4H44.5a4,4 0,0 1,-4,-4V41.5a4,4 0,0 1,4,-4Z" fill="url(#p)"/><path d="M59.5,37.5v5a3,3 0,0 0,3,3h5Z" fill="#8CCFD8"/>
+  <path d="M46.300000000000004,52a2.3,2.3 0,1 1,4.6,0a2.3,2.3 0,1 1,-4.6,0 M57.1,52a2.3,2.3 0,1 1,4.6,0a2.3,2.3 0,1 1,-4.6,0" fill="#0E0F11"/>
+  <g fill="none" stroke="#0E0F11" stroke-linecap="round"><path d="M46.4,58.8C49,64.4 59,64.4 61.6,58.8" stroke-width="3.2"/><path d="M30,43V38a8,8 0,0 1,8,-8H43 M65,30H70a8,8 0,0 1,8,8V43 M78,65V70a8,8 0,0 1,-8,8H65 M43,78H38a8,8 0,0 1,-8,-8V65" stroke-width="4"/></g>
 </svg>

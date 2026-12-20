@@ -1,6 +1,5 @@
 package heycam.feature.account
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -22,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import heycam.core.designsystem.ArticleTopBar
 import heycam.core.designsystem.Heycam
 import heycam.core.designsystem.HeycamSize
+import heycam.core.designsystem.skyWash
 
 /**
  * A full-screen account page: the Broadsheet top bar, then a centred column (640 dp at most) that scrolls, padded
@@ -35,7 +35,7 @@ internal fun AccountPage(
     windowInsets: WindowInsets = WindowInsets.safeDrawing,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier.fillMaxSize().background(Heycam.colors.paper)) {
+    Column(modifier.fillMaxSize().skyWash(Heycam.colors)) {
         ArticleTopBar(
             title = title,
             onBack = onBack,

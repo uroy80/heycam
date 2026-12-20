@@ -175,7 +175,7 @@ fun SectionTabs(
 }
 
 /**
- * The top bar for every screen but Home: back, a serif title on one line and up to two actions, over an ink hairline.
+ * The top bar for every screen but Home: back, a title on one line and up to two actions. The screen draws what is behind it.
  * With a [kicker] the bar is 72 dp and the kicker sits above the title.
  */
 @Composable
@@ -191,7 +191,6 @@ fun ArticleTopBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(c.paper)
             .windowInsetsPadding(windowInsets)
             .heightIn(min = if (kicker != null) HeycamSize.appBarWithKicker else HeycamSize.appBar)
             .padding(horizontal = 4.dp),

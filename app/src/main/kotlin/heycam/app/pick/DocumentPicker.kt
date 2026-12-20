@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -29,6 +30,7 @@ import heycam.app.R
 import heycam.core.data.DocumentRepository
 import heycam.core.designsystem.DocumentRow
 import heycam.core.designsystem.Heycam
+import heycam.core.designsystem.HeycamShapes
 import heycam.core.designsystem.LoadBar
 import heycam.core.designsystem.SheetFrame
 import heycam.core.designsystem.TextButton
@@ -77,7 +79,7 @@ class DocumentPickerViewModel @Inject constructor(repository: DocumentRepository
 @Composable
 internal fun DocumentPicker(documents: List<DocumentSummary>?, onPick: (documentId: Long) -> Unit, onDismiss: () -> Unit) {
     val dates = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withZone(ZoneId.systemDefault()) }
-    SheetFrame(title = stringResource(R.string.app_pick_document), showHandle = false) {
+    SheetFrame(title = stringResource(R.string.app_pick_document), modifier = Modifier.clip(HeycamShapes.dialog), showHandle = false) {
         when {
             documents == null -> LoadBar(Modifier.fillMaxWidth().padding(vertical = 16.dp))
             documents.isEmpty() -> Text(

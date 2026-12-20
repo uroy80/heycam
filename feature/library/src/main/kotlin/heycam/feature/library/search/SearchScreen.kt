@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
@@ -52,8 +53,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import heycam.core.designsystem.Heycam
 import heycam.core.designsystem.HeycamShapes
 import heycam.core.designsystem.SectionHeader
+import heycam.core.designsystem.skyWash
 import heycam.core.model.DocumentId
 import heycam.core.model.SearchHit
 import heycam.feature.library.R
@@ -96,10 +99,11 @@ internal fun SearchScreen(
     val sectionPadding = Modifier.padding(horizontal = 16.dp)
     LaunchedEffect(Unit) { focus.requestFocus() }
     Scaffold(
-        containerColor = Paper.paper,
+        modifier = Modifier.skyWash(Heycam.colors),
+        containerColor = Color.Transparent,
         contentWindowInsets = ScreenInsets,
         topBar = {
-            Column(Modifier.background(Paper.paper).windowInsetsPadding(TopBarInsets)) {
+            Column(Modifier.windowInsetsPadding(TopBarInsets)) {
                 Row(column.heightIn(min = 64.dp).padding(start = 4.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     InkIconButton(R.drawable.library_ic_arrow_back, stringResource(R.string.library_back), onBack)
                     OutlinedTextField(

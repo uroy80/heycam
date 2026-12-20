@@ -9,7 +9,7 @@
     <string name="entry_shortcut_search">Search</string>
     <string name="entry_shortcut_search_long">Search documents</string>
 
-    <!-- Broadsheet paper and ink (theme.json color.light). -->
-    <color name="entry_paper">#F4EFE4</color>
-    <color name="entry_ink">#141210</color>
+    <!-- The scan disc of the tool wheel, and ink. -->
+    <color name="entry_paper">#AEDCE0</color>
+    <color name="entry_ink">#0E0F11</color>
 </resources>

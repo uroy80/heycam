@@ -4,7 +4,6 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -24,7 +23,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -32,6 +30,8 @@ import androidx.core.net.toUri
 import heycam.core.designsystem.ArticleTopBar
 import heycam.core.designsystem.Heycam
 import heycam.core.designsystem.HeycamSize
+import heycam.core.designsystem.RowCard
+import heycam.core.designsystem.skyWash
 
 /*
  * The settings pages on :core:designsystem: its top bar, switch, segmented control, dialogs and rows (LinkRow,
@@ -39,7 +39,7 @@ import heycam.core.designsystem.HeycamSize
  */
 
 /**
- * A screen of settings: the Broadsheet top bar, then a centred column (640 dp at most) that scrolls. The app draws
+ * A screen of settings: the top bar, then a centred column (640 dp at most) that scrolls. The app draws
  * edge to edge, so the bar pads for the top of [windowInsets] and the column for its sides and bottom: the last row
  * scrolls clear of the gesture handle or the 3-button bar.
  */
@@ -51,7 +51,7 @@ internal fun SettingsPage(
     windowInsets: WindowInsets = WindowInsets.safeDrawing,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier.fillMaxSize().background(Heycam.colors.paper)) {
+    Column(modifier.fillMaxSize().skyWash(Heycam.colors)) {
         ArticleTopBar(
             title = title,
             onBack = onBack,
@@ -71,24 +71,18 @@ internal fun SettingsPage(
     }
 }
 
-/** Letter-spaced capitals over an ink rule; a heading for TalkBack, which hears the sentence-case source. */
+/** Rows that belong together, on a card; [title] is a heading above it. */
 @Composable
-internal fun SectionHead(text: String) {
-    val c = Heycam.colors
-    Text(
-        text = text,
-        style = Heycam.type.sectionHead,
-        color = c.ink,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 24.dp)
-            .semantics {
-                heading()
-                contentDescription = text
-            }
-            .padding(bottom = 10.dp),
-    )
-    HorizontalDivider(thickness = HeycamSize.hair, color = c.rule)
+internal fun SettingsGroup(title: String?, content: @Composable ColumnScope.() -> Unit) {
+    if (title != null) {
+        Text(
+            text = title,
+            style = Heycam.type.sectionHead,
+            color = Heycam.colors.ink,
+            modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 22.dp, bottom = 10.dp).semantics { heading() },
+        )
+    }
+    RowCard(content = content)
 }
 
 @Composable

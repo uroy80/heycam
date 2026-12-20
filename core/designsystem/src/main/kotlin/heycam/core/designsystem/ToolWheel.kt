@@ -8,7 +8,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -25,9 +24,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -95,13 +96,19 @@ fun ToolWheel(tools: List<WheelTool>, modifier: Modifier = Modifier, hub: @Compo
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     var resting by rememberSaveable { mutableFloatStateOf(0f) }
-    val turn = remember { Animatable(resting) }
     val reduced = Heycam.reducedMotion
+    var arrived by rememberSaveable { mutableStateOf(false) }
+    val turn = remember { Animatable(if (arrived || reduced) resting else resting - ARRIVAL) }
     fun settle(target: Float) {
         resting = target
         scope.launch {
             if (reduced) turn.snapTo(target) else turn.animateTo(target, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow))
         }
+    }
+    // The first time, the wheel rolls into place.
+    LaunchedEffect(Unit) {
+        if (!arrived) settle(resting)
+        arrived = true
     }
     val all = tools.map { tool -> CustomAccessibilityAction(tool.label) { tool.onClick(); true } }
 
@@ -183,6 +190,9 @@ private fun Modifier.fadingSides() = graphicsLayer { compositingStrategy = Compo
         blendMode = BlendMode.DstIn,
     )
 }
+
+/** How far back the wheel starts when it first appears, in cards. */
+private const val ARRIVAL = 0.7f
 
 private const val FLING_SECONDS = 0.18f
 

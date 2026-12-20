@@ -22,7 +22,7 @@ policy rules out, on every unit-test run.
 Play needs at least two before a release on any track other than internal testing can go to review. We ship six,
 in upload order: `1-home.png` (Home with documents), `2-pages.png` (Review or the page grid with a filter),
 `3-text.png` (the Text view, Latin and Devanagari), `4-export.png` (the Export sheet with sizes),
-`5-search.png` (a search hit inside the text) and `6-home-night.png` (Home in Night ink). No device frame.
+`5-search.png` (a search hit inside the text) and `6-home-night.png` (Home in the dark theme). No device frame.
 
 Capture them from the debug build on the API 37 emulator, with documents that have plain names (not the
 stress-test fixtures). A 1080 x 2400 capture is too tall for Play, so resize the screen first. From store/:
@@ -44,11 +44,12 @@ adb shell wm size reset && adb shell wm density reset
 ```
 
 `screencap` writes RGBA; the `magick` step drops the alpha channel Play rejects. Retake them when a pictured
-screen changes. `2-pages` to `5-search` came from an AVD whose status bar kept a gear and a shield icon in demo
-mode; those two icons were painted over with the bar's own colour (nothing else in the pictures was changed). A fresh
-AVD shows none. `1-home` and `6-home-night` were retaken on 2026-11-18, when Home's dateline lost "On this phone",
-from the default release build (no sign-in) on `heycam_integrate_api37`, with four plain sample pages imported from
-the Photo Picker; that AVD's demo-mode shield icon was painted over the same way.
+screen changes. The set was retaken on 2026-12-20 for the new look, from the debug build on `heycam_integrate_api37`
+with four made-up sample pages. That AVD keeps a shield icon in the status bar in demo mode; it was painted over with
+the bar's own colour (nothing else in the pictures was changed).
+
+`design/icon.svg` is the launcher icon (the same shapes as `ic_launcher_*.xml`); `icon.png` is it at 512 x 512.
+`design/feature-graphic.html` is the feature graphic, rendered by headless Chrome at 1024 x 500.
 
 Copy rules: say what the app does today, in short plain sentences. No "best", "#1", "free", rankings,
 testimonials or other apps' names. Keep the honest limits (Play services and RAM, the five scripts, ML Kit

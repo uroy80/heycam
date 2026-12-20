@@ -2,13 +2,17 @@ package heycam.feature.settings
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -22,7 +26,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -49,6 +56,12 @@ internal fun AboutScreen(onBack: () -> Unit, onOpenLicences: () -> Unit) {
     val version = remember(context) { versionName(context) }
     SettingsPage(title = stringResource(R.string.about_title), onBack = onBack) {
         Column(Modifier.fillMaxWidth().padding(vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.padding(bottom = 14.dp).size(84.dp).clip(RoundedCornerShape(20.dp))) {
+                listOf(DesignR.drawable.ic_launcher_background, DesignR.drawable.ic_launcher_foreground).forEach {
+                    // The launcher shows the middle 72 of the icon's 108 units.
+                    Image(painterResource(it), contentDescription = null, modifier = Modifier.fillMaxSize().scale(1.5f))
+                }
+            }
             // "heycam :)" is read as "heycam": the smile is decorative.
             Nameplate(Modifier.semantics { heading() })
             if (version != null) {
@@ -60,26 +73,27 @@ internal fun AboutScreen(onBack: () -> Unit, onOpenLicences: () -> Unit) {
                 )
             }
         }
-        SectionHead(stringResource(R.string.about_links))
-        LinkRow(
-            label = stringResource(R.string.settings_privacy_policy),
-            external = true,
-            onClick = { openWebPage(context, SiteLinks.PRIVACY_POLICY) },
-        )
-        RowDivider()
-        LinkRow(label = stringResource(R.string.about_terms), external = true, onClick = { openWebPage(context, SiteLinks.TERMS) })
-        RowDivider()
-        LinkRow(label = stringResource(R.string.about_source), external = true, onClick = { openWebPage(context, SOURCE_URL) })
-        RowDivider()
-        LinkRow(
-            label = stringResource(R.string.about_contact),
-            value = SUPPORT_EMAIL,
-            external = true,
-            opensIn = stringResource(R.string.about_opens_email),
-            onClick = { writeEmail(context, SUPPORT_EMAIL) },
-        )
-        RowDivider()
-        LinkRow(label = stringResource(R.string.about_licences), onClick = onOpenLicences)
+        SettingsGroup(stringResource(R.string.about_links)) {
+            LinkRow(
+                label = stringResource(R.string.settings_privacy_policy),
+                external = true,
+                onClick = { openWebPage(context, SiteLinks.PRIVACY_POLICY) },
+            )
+            RowDivider()
+            LinkRow(label = stringResource(R.string.about_terms), external = true, onClick = { openWebPage(context, SiteLinks.TERMS) })
+            RowDivider()
+            LinkRow(label = stringResource(R.string.about_source), external = true, onClick = { openWebPage(context, SOURCE_URL) })
+            RowDivider()
+            LinkRow(
+                label = stringResource(R.string.about_contact),
+                value = SUPPORT_EMAIL,
+                external = true,
+                opensIn = stringResource(R.string.about_opens_email),
+                onClick = { writeEmail(context, SUPPORT_EMAIL) },
+            )
+            RowDivider()
+            LinkRow(label = stringResource(R.string.about_licences), onClick = onOpenLicences)
+        }
         Text(
             text = stringResource(R.string.about_footer),
             style = Heycam.type.figure,
@@ -108,12 +122,14 @@ internal fun LicencesScreen(onBack: () -> Unit, components: List<OpenSourceCompo
         return
     }
     SettingsPage(title = stringResource(R.string.licences_title), onBack = onBack) {
-        components.forEachIndexed { index, component ->
-            if (index > 0) RowDivider()
-            ComponentRow(component) {
-                when (val text = component.text) {
-                    is LicenceText.Asset -> openIndex = index
-                    is LicenceText.Web -> openWebPage(context, text.url)
+        SettingsGroup(title = null) {
+            components.forEachIndexed { index, component ->
+                if (index > 0) RowDivider()
+                ComponentRow(component) {
+                    when (val text = component.text) {
+                        is LicenceText.Asset -> openIndex = index
+                        is LicenceText.Web -> openWebPage(context, text.url)
+                    }
                 }
             }
         }

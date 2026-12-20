@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -93,7 +92,7 @@ internal fun InkIconButton(icon: Int, contentDescription: String, onClick: () ->
     }
 }
 
-/** Back + serif single-line title + actions, ruled underneath (every screen except Home). */
+/** Back + single-line title + actions (every screen except Home). */
 @Composable
 internal fun ArticleTopBar(
     title: String,
@@ -123,7 +122,6 @@ internal fun ArticleTopBar(
             }
             actions()
         }
-        HorizontalDivider(Modifier.align(Alignment.BottomStart), thickness = 1.dp, color = Paper.rule)
     }
 }
 

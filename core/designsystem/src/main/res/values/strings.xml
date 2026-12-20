@@ -19,7 +19,10 @@
     <string name="hc_about">About %1$s</string>
     <string name="hc_opens_outside">Opens in your browser</string>
     <!-- Folio under a page count, as in a printed contents list ("8 pp"). -->
-    <string name="hc_pp">pp</string>
+    <plurals name="hc_pages_unit">
+        <item quantity="one">page</item>
+        <item quantity="other">pages</item>
+    </plurals>
     <plurals name="hc_pages">
         <item quantity="one">%d page</item>
         <item quantity="other">%d pages</item>

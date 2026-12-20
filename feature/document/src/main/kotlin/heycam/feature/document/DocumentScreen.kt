@@ -82,10 +82,12 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import heycam.core.designsystem.Flag
+import heycam.core.designsystem.Heycam
 import heycam.core.designsystem.HeycamMenu
 import heycam.core.designsystem.HeycamShapes
 import heycam.core.designsystem.Kicker
 import heycam.core.designsystem.ReportBottomBar
+import heycam.core.designsystem.skyWash
 import heycam.core.export.ExportFailure
 import heycam.core.export.TextPendingPolicy
 import heycam.core.model.Folder
@@ -347,10 +349,11 @@ internal fun DocumentScreen(
             DocumentActions(state, tab, reorder, callbacks, onLanguage = { choosingScript = true }, modifier = modifier)
         }
         Scaffold(
-            containerColor = Paper.paper,
+            modifier = Modifier.skyWash(Heycam.colors),
+            containerColor = Color.Transparent,
             contentWindowInsets = ScreenInsets,
             topBar = {
-                val bar = Modifier.background(Paper.paper).windowInsetsPadding(TopBarInsets)
+                val bar = Modifier.windowInsetsPadding(TopBarInsets)
                 if (editPage != null) {
                     ArticleTopBar(
                         title = stringResource(R.string.document_editing_page, (editIndex ?: 0) + 1),

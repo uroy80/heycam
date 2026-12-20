@@ -103,27 +103,28 @@ internal fun StorageScreen(
     Box(Modifier.fillMaxSize()) {
         SettingsPage(title = stringResource(R.string.storage_title), onBack = onBack, windowInsets = windowInsets) {
             val usage = state.usage
-            SectionHead(stringResource(R.string.storage_space_used))
-            if (state.busy) LoadBar()
-            FigureRow(stringResource(R.string.storage_documents), size(usage?.pagesBytes))
-            RowDivider()
-            FigureRow(
-                label = stringResource(R.string.storage_trash),
-                figure = size(usage?.trashBytes),
-                action = stringResource(R.string.storage_empty),
-                actionEnabled = !state.busy && state.trashCount > 0,
-                onAction = { confirmEmpty = true },
-            )
-            RowDivider()
-            FigureRow(
-                label = stringResource(R.string.storage_temporary),
-                figure = size(usage?.cacheBytes),
-                action = stringResource(R.string.storage_clear),
-                actionEnabled = !state.busy && (usage == null || usage.cacheBytes > 0),
-                onAction = onClearTemporaryFiles,
-            )
-            RowDivider()
-            LinkRow(label = stringResource(R.string.storage_open_trash), onClick = onOpenTrash)
+            SettingsGroup(stringResource(R.string.storage_space_used)) {
+                if (state.busy) LoadBar()
+                FigureRow(stringResource(R.string.storage_documents), size(usage?.pagesBytes))
+                RowDivider()
+                FigureRow(
+                    label = stringResource(R.string.storage_trash),
+                    figure = size(usage?.trashBytes),
+                    action = stringResource(R.string.storage_empty),
+                    actionEnabled = !state.busy && state.trashCount > 0,
+                    onAction = { confirmEmpty = true },
+                )
+                RowDivider()
+                FigureRow(
+                    label = stringResource(R.string.storage_temporary),
+                    figure = size(usage?.cacheBytes),
+                    action = stringResource(R.string.storage_clear),
+                    actionEnabled = !state.busy && (usage == null || usage.cacheBytes > 0),
+                    onAction = onClearTemporaryFiles,
+                )
+                RowDivider()
+                LinkRow(label = stringResource(R.string.storage_open_trash), onClick = onOpenTrash)
+            }
         }
         HeycamSnackbarHost(
             snackbar,

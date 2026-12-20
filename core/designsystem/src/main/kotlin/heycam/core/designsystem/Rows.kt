@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -137,7 +138,7 @@ fun DocumentRow(
         }
         Column(horizontalAlignment = Alignment.End, modifier = Modifier.clearAndSetSemantics {}) {
             Text("$pageCount", style = Heycam.type.folio, color = c.ink)
-            CapsText(stringResource(R.string.hc_pp), Heycam.type.kicker.copy(letterSpacing = Heycam.type.dateline.letterSpacing), c.muted)
+            Text(pluralStringResource(R.plurals.hc_pages_unit, pageCount), style = Heycam.type.figure, color = c.muted)
         }
     }
 }
@@ -477,4 +478,17 @@ fun LinkRow(
             modifier = Modifier.size(20.dp),
         )
     }
+}
+
+/** Rows that belong together, on a card. */
+@Composable
+fun RowCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(HeycamShapes.card)
+            .background(Heycam.colors.sheet)
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        content = content,
+    )
 }
