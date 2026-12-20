@@ -43,13 +43,24 @@ object Heycam {
         @Composable @ReadOnlyComposable get() = LocalReducedMotion.current
 }
 
-/** Square print: every Material 3 shape slot is 2 dp. Sheets and dialogs are square (see [SheetFrame]). */
+/** Everything is rounded: the larger the surface, the larger the corner. */
+object HeycamShapes {
+    val button = RoundedCornerShape(50)
+    /** Text fields, menus, banners, snackbars, segmented rows. */
+    val field = RoundedCornerShape(14.dp)
+    val card = RoundedCornerShape(20.dp)
+    val dialog = RoundedCornerShape(28.dp)
+    val sheet = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    /** Page pictures and tags. */
+    val thumb = RoundedCornerShape(8.dp)
+}
+
 val BroadsheetShapes = Shapes(
-    extraSmall = RoundedCornerShape(2.dp),
-    small = RoundedCornerShape(2.dp),
-    medium = RoundedCornerShape(2.dp),
-    large = RoundedCornerShape(2.dp),
-    extraLarge = RoundedCornerShape(2.dp),
+    extraSmall = HeycamShapes.thumb,
+    small = HeycamShapes.field,
+    medium = HeycamShapes.field,
+    large = HeycamShapes.card,
+    extraLarge = HeycamShapes.dialog,
 )
 
 /** Sizes from theme.json `size`. Touch targets are 48 dp with 8 dp between them. */
@@ -92,7 +103,7 @@ object HeycamMotion {
 }
 
 /**
- * The Broadsheet theme: colours, type, square shapes and a flat ink press overlay, for both heycam components and
+ * The Broadsheet theme: colours, type, rounded shapes and a flat ink press overlay, for both heycam components and
  * stock Material 3 ones.
  */
 @OptIn(ExperimentalMaterial3Api::class)

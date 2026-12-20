@@ -20,7 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -61,6 +61,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import heycam.core.designsystem.HeycamShapes
 import heycam.core.designsystem.Kicker
 import heycam.core.designsystem.Note
 import heycam.core.designsystem.TextButton
@@ -199,7 +200,7 @@ private fun FindBar(find: FindState, actions: TextPaneActions) {
                     )
                 }
             } else null,
-            shape = RoundedCornerShape(2.dp),
+            shape = HeycamShapes.field,
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = Paper.ink,
                 unfocusedBorderColor = Paper.line,
@@ -248,10 +249,10 @@ private fun FrameStrip(pages: List<Page>, matchPages: Set<PageId>, current: Int,
                         targetPx = 96,
                         modifier = Modifier
                             .fillMaxSize()
-                            .then(if (index == current) Modifier.border(2.dp, Paper.ink) else Modifier.border(1.dp, Paper.rule)),
+                            .then(if (index == current) Modifier.border(2.dp, Paper.ink, HeycamShapes.thumb) else Modifier.border(1.dp, Paper.rule, HeycamShapes.thumb)),
                     )
                     if (marked) {
-                        Box(Modifier.align(Alignment.TopEnd).size(7.dp).background(accent))
+                        Box(Modifier.align(Alignment.TopEnd).size(8.dp).background(accent, CircleShape))
                     }
                 }
                 Text(
@@ -294,7 +295,7 @@ private fun PageTextSection(
                 }
             }
         }
-        HorizontalDivider(thickness = 1.dp, color = Paper.ink)
+        HorizontalDivider(thickness = 1.dp, color = Paper.rule)
         Spacer(Modifier.height(10.dp))
         when {
             edit != null -> EditField(edit, actions)
@@ -338,7 +339,7 @@ private fun EditField(edit: TextEdit, actions: TextPaneActions) {
         value = edit.draft,
         onValueChange = { onDraft(it) },
         textStyle = Type.reading,
-        shape = RoundedCornerShape(2.dp),
+        shape = HeycamShapes.field,
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = Paper.ink,
             unfocusedBorderColor = Paper.line,

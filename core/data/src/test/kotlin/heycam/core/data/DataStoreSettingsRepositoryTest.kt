@@ -106,7 +106,7 @@ class DataStoreSettingsRepositoryTest {
         val settings = repo.settings.first()
         assertThat(settings.theme).isEqualTo(ThemeSetting.SYSTEM)
         assertThat(settings.ocrScript).isNull()
-        assertThat(settings.defaultFilter).isEqualTo(PageFilter.ORIGINAL)
+        assertThat(settings.defaultFilter).isEqualTo(PageFilter.AUTO)
         assertThat(settings.trashRetentionDays).isEqualTo(30)
     }
 

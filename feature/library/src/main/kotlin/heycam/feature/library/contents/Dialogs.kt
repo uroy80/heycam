@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -39,6 +38,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import heycam.core.designsystem.HeycamShapes
 import heycam.core.model.Folder
 import heycam.feature.library.R
 import heycam.feature.library.ui.Paper
@@ -78,7 +78,7 @@ internal fun NameDialog(
     val valid = value.text.isNotBlank() && !inUse
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RectangleShape,
+        shape = HeycamShapes.dialog,
         containerColor = Paper.paper,
         title = { Text(title, style = Type.title, color = Paper.ink) },
         text = {
@@ -119,7 +119,7 @@ internal fun ConfirmDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RectangleShape,
+        shape = HeycamShapes.dialog,
         containerColor = Paper.paper,
         title = { Text(title, style = Type.title, color = Paper.ink) },
         text = text?.let { { Text(it, style = Type.body, color = Paper.ink) } },
@@ -143,7 +143,7 @@ internal fun FolderPickerDialog(
     LaunchedEffect(Unit) { tree = runCatching { loadTree() }.getOrDefault(emptyList()) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RectangleShape,
+        shape = HeycamShapes.dialog,
         containerColor = Paper.paper,
         title = { Text(stringResource(R.string.library_move_to), style = Type.title, color = Paper.ink) },
         text = {

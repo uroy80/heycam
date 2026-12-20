@@ -327,7 +327,7 @@ private fun ModelsRow(models: ModelsDownload, onDownload: () -> Unit) {
                 Text(
                     text = status,
                     style = Heycam.type.figureStrong,
-                    color = if (models is ModelsDownload.Failed) c.accent else c.muted,
+                    color = if (models is ModelsDownload.Failed) c.danger else c.muted,
                     // A percentage changes at every step and the bar below reports it; only the other states are read out.
                     modifier = if (percent == null) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier,
                 )
@@ -475,6 +475,7 @@ private val PageFilter.labelRes: Int
     get() = when (this) {
         PageFilter.ORIGINAL -> R.string.settings_filter_original
         PageFilter.AUTO -> R.string.settings_filter_auto
+        PageFilter.LIGHTEN -> R.string.settings_filter_lighten
         PageFilter.GRAYSCALE -> R.string.settings_filter_grey
         PageFilter.BLACK_WHITE -> R.string.settings_filter_bw
         PageFilter.WHITEBOARD -> R.string.settings_filter_whiteboard

@@ -236,7 +236,7 @@ private fun FolderMenu(canNest: Boolean, onNewFolder: () -> Unit, onRename: () -
             }
             DropdownMenuItem(text = { Text(stringResource(R.string.library_rename_folder)) }, onClick = { open = false; onRename() })
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.library_delete_folder), color = Paper.accent) },
+                text = { Text(stringResource(R.string.library_delete_folder), color = Paper.danger) },
                 onClick = { open = false; onDelete() },
             )
         }

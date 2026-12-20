@@ -2,7 +2,6 @@ package heycam.core.designsystem
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -25,7 +24,7 @@ fun HeycamMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
         modifier = modifier,
-        shape = RoundedCornerShape(2.dp),
+        shape = HeycamShapes.field,
         containerColor = c.paper,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,

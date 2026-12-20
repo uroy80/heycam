@@ -22,19 +22,19 @@ A preset never enlarges a page. ORIGINAL with identity edits passes the stored b
 real size is the stored file's size, not the re-encoded figure below.
 
 
-Measured on 2026-10-20 (JVM, Robolectric native graphics: Skia + libjpeg-turbo, the same encoder family as Android)
+Measured on 2026-12-20 (JVM, Robolectric native graphics: Skia + libjpeg-turbo, the same encoder family as Android)
 -----------------------------------------------------------------------------------------------------------------------
 
 KB per page, JPEG image only:
 
     sample  filter         Small   Standard   Original
     scan    ORIGINAL          73         93        111
-    scan    AUTO              76         94        115
-    scan    GRAYSCALE         76         93        113
+    scan    AUTO              78         97        122
+    scan    GRAYSCALE         78         97        122
     scan    BLACK_WHITE       79         98        122
     photo   ORIGINAL          61        236       1836
-    photo   AUTO              64        266       1897
-    photo   GRAYSCALE         65        264       1887
+    photo   AUTO              71        159        360
+    photo   GRAYSCALE         71        159        360
     photo   BLACK_WHITE       85        185        381
 
 Samples:

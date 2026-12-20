@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -21,6 +22,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import heycam.core.designsystem.HeycamShapes
 import heycam.feature.library.R
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -56,8 +58,9 @@ internal fun Thumb(path: String?, stamp: Any?, width: Dp, height: Dp, modifier: 
     Box(
         modifier
             .size(width, height)
+            .clip(HeycamShapes.thumb)
             .background(Paper.canvas)
-            .border(1.dp, Paper.line),
+            .border(1.dp, Paper.rule, HeycamShapes.thumb),
         contentAlignment = Alignment.Center,
     ) {
         val bitmap = image

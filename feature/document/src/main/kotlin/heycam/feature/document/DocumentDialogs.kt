@@ -33,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -45,6 +44,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import heycam.core.designsystem.HeycamShapes
 import heycam.core.model.Folder
 import heycam.core.model.OcrScript
 import heycam.feature.document.ui.LoadBar
@@ -61,7 +61,7 @@ internal fun RenameDialog(initial: String, onConfirm: (String) -> Unit, onDismis
     val valid = value.text.isNotBlank()
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RectangleShape,
+        shape = HeycamShapes.dialog,
         containerColor = Paper.paper,
         title = { Text(stringResource(R.string.document_rename), style = Type.title, color = Paper.ink) },
         text = {
@@ -94,7 +94,7 @@ internal fun FolderPickerDialog(loadTree: suspend () -> List<FolderNode>, onPick
     LaunchedEffect(Unit) { tree = runCatching { loadTree() }.getOrDefault(emptyList()) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RectangleShape,
+        shape = HeycamShapes.dialog,
         containerColor = Paper.paper,
         title = { Text(stringResource(R.string.document_move_to), style = Type.title, color = Paper.ink) },
         text = {
@@ -139,7 +139,7 @@ internal fun PositionDialog(page: Int, count: Int, onConfirm: (Int) -> Unit, onD
     val position = parsePosition(value, page, count)
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RectangleShape,
+        shape = HeycamShapes.dialog,
         containerColor = Paper.paper,
         title = { Text(stringResource(R.string.document_position_title, page + 1), style = Type.title, color = Paper.ink) },
         text = {
@@ -179,7 +179,7 @@ internal fun ScriptDialog(current: OcrScript?, onPick: (OcrScript?) -> Unit, onD
     var chosen by rememberSaveable { mutableStateOf(current) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RectangleShape,
+        shape = HeycamShapes.dialog,
         containerColor = Paper.paper,
         title = { Text(stringResource(R.string.document_read_again_as), style = Type.title, color = Paper.ink) },
         text = {
@@ -202,7 +202,7 @@ internal fun ScriptDialog(current: OcrScript?, onPick: (OcrScript?) -> Unit, onD
         },
         confirmButton = {
             TextButton(onClick = { onPick(chosen) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.document_read_again_confirm), color = Paper.accent)
+                Text(stringResource(R.string.document_read_again_confirm), color = Paper.ink)
             }
         },
         dismissButton = {
@@ -216,7 +216,7 @@ internal fun ScriptDialog(current: OcrScript?, onPick: (OcrScript?) -> Unit, onD
 internal fun TextPendingDialog(pages: Int, onWait: () -> Unit, onShareNow: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RectangleShape,
+        shape = HeycamShapes.dialog,
         containerColor = Paper.paper,
         title = { Text(pluralStringResource(R.plurals.document_text_pending_title, pages, pages), style = Type.title, color = Paper.ink) },
         confirmButton = {

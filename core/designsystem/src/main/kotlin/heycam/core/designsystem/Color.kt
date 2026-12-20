@@ -6,7 +6,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
-/** The Broadsheet palette: paper, ink and one editorial red (theme.json `color.light` / `color.dark`). */
+/** The palette: soft neutrals, black ink, a deep teal for links, and the pastel sky behind Home. */
 @Immutable
 data class HeycamColors(
     /** Screen background, app bars, sheets. */
@@ -27,44 +27,62 @@ data class HeycamColors(
     val rule: Color,
     /** Control boundary (at least 3:1 on paper and sheet; on canvas use [ink]). */
     val line: Color,
-    /** Editorial red: kicker, current item, focus, destructive, error. Always paired with text or an icon. */
+    /** Deep teal: links, the current item, focus, progress. Always paired with text or an icon. */
     val accent: Color,
+    /** Errors and actions that destroy something. Always paired with text or an icon. */
+    val danger: Color,
     /** Type on [ink] or [accent] fills. */
     val onInk: Color,
     val warn: Color,
     val success: Color,
     val accentWash: Color,
+    val dangerWash: Color,
     val warnWash: Color,
     val hover: Color,
     val press: Color,
     val selection: Color,
     val scrim: Color,
+    /** The sky behind Home, top to bottom. [ink] reads on all of it. */
+    val sky: List<Color>,
+    /** A tool card on the sky, at its top and at its foot. */
+    val card: Color,
+    val cardFoot: Color,
+    /** The round buttons on the sky. */
+    val glass: Color,
+    /** The discs behind tool icons. */
+    val discs: List<Color>,
     val isDark: Boolean,
 )
 
-/** Day paper: the light edition. */
+/** The light theme. */
 val DayPaperColors = HeycamColors(
-    paper = Color(0xFFF4EFE4), sheet = Color(0xFFFBF8F1), canvas = Color(0xFFE9E3D6), checker = Color(0xFFE2DCCF),
-    ink = Color(0xFF141210), ink2 = Color(0xFF3B372F), muted = Color(0xFF625C51),
-    rule = Color(0xFFCFC7B6), line = Color(0xFF8B8374),
-    accent = Color(0xFFB4141B), onInk = Color(0xFFF4EFE4),
+    paper = Color(0xFFF8F7F4), sheet = Color(0xFFFFFFFF), canvas = Color(0xFFEFEDE8), checker = Color(0xFFE8E5DF),
+    ink = Color(0xFF0E0F11), ink2 = Color(0xFF34363A), muted = Color(0xFF5E5F63),
+    rule = Color(0xFFE4E1DA), line = Color(0xFF87868A),
+    accent = Color(0xFF0B666E), danger = Color(0xFFB3261E), onInk = Color(0xFFFFFFFF),
     warn = Color(0xFF8A5200), success = Color(0xFF2D6A3A),
-    accentWash = Color(0xFFEFDDD4), warnWash = Color(0xFFEAE1CF),
-    hover = Color(0xFF141210).copy(alpha = 0.06f), press = Color(0xFF141210).copy(alpha = 0.11f),
-    selection = Color(0xFFB4141B).copy(alpha = 0.22f), scrim = Color(0xFF141210).copy(alpha = 0.42f),
+    accentWash = Color(0xFFDDEFEF), dangerWash = Color(0xFFFBE7E4), warnWash = Color(0xFFF8EBD3),
+    hover = Color(0xFF0E0F11).copy(alpha = 0.06f), press = Color(0xFF0E0F11).copy(alpha = 0.11f),
+    selection = Color(0xFF0B666E).copy(alpha = 0.22f), scrim = Color(0xFF0E0F11).copy(alpha = 0.42f),
+    sky = listOf(Color(0xFFA5D7DB), Color(0xFFCBD3B2), Color(0xFFF4CB8C), Color(0xFFDDB7A0), Color(0xFFCBABB6)),
+    card = Color(0xFFFFFFFF), cardFoot = Color(0xFFFFF6EE).copy(alpha = 0.62f), glass = Color(0xFFFFFFFF).copy(alpha = 0.55f),
+    discs = listOf(Color(0xFFAEDCE0), Color(0xFFF4D7A1), Color(0xFFD5BECB), Color(0xFFC6DDB5), Color(0xFFF1C1AE), Color(0xFFC2CDEB)),
     isDark = false,
 )
 
-/** Night ink: the dark edition. */
+/** The dark theme. */
 val NightInkColors = HeycamColors(
-    paper = Color(0xFF141311), sheet = Color(0xFF1C1A17), canvas = Color(0xFF0D0C0B), checker = Color(0xFF24221E),
-    ink = Color(0xFFEFE9DC), ink2 = Color(0xFFD3CCBD), muted = Color(0xFFA49D8F),
-    rule = Color(0xFF38342E), line = Color(0xFF78705F),
-    accent = Color(0xFFFF5E52), onInk = Color(0xFF141311),
+    paper = Color(0xFF121316), sheet = Color(0xFF1D1F23), canvas = Color(0xFF0B0C0E), checker = Color(0xFF292B30),
+    ink = Color(0xFFF3F2EF), ink2 = Color(0xFFD2D2D4), muted = Color(0xFFA5A6AB),
+    rule = Color(0xFF303238), line = Color(0xFF777980),
+    accent = Color(0xFF86D3DA), danger = Color(0xFFFF8A7E), onInk = Color(0xFF121316),
     warn = Color(0xFFE7A94A), success = Color(0xFF7FC48B),
-    accentWash = Color(0xFF271916), warnWash = Color(0xFF272116),
-    hover = Color(0xFFEFE9DC).copy(alpha = 0.06f), press = Color(0xFFEFE9DC).copy(alpha = 0.11f),
-    selection = Color(0xFFFF5E52).copy(alpha = 0.30f), scrim = Color(0xFF000000).copy(alpha = 0.60f),
+    accentWash = Color(0xFF17323A), dangerWash = Color(0xFF3A1D1B), warnWash = Color(0xFF322814),
+    hover = Color(0xFFF3F2EF).copy(alpha = 0.06f), press = Color(0xFFF3F2EF).copy(alpha = 0.11f),
+    selection = Color(0xFF86D3DA).copy(alpha = 0.30f), scrim = Color(0xFF000000).copy(alpha = 0.60f),
+    sky = listOf(Color(0xFF173F46), Color(0xFF2C4038), Color(0xFF55401F), Color(0xFF452D29), Color(0xFF33242E)),
+    card = Color(0xFF2B2D32), cardFoot = Color(0xFF24252A).copy(alpha = 0.72f), glass = Color(0xFFFFFFFF).copy(alpha = 0.14f),
+    discs = listOf(Color(0xFF2F6E75), Color(0xFF7A5B22), Color(0xFF6A4B5E), Color(0xFF47663A), Color(0xFF80493A), Color(0xFF44527F)),
     isDark = true,
 )
 
@@ -95,7 +113,7 @@ fun HeycamColors.toColorScheme(): ColorScheme {
             background = paper, onBackground = ink,
             surface = paper, onSurface = ink, surfaceVariant = sheet, onSurfaceVariant = muted,
             surfaceTint = paper, inverseSurface = ink, inverseOnSurface = paper,
-            error = accent, onError = onInk, errorContainer = accentWash, onErrorContainer = ink,
+            error = danger, onError = onInk, errorContainer = dangerWash, onErrorContainer = ink,
             outline = line, outlineVariant = rule, scrim = Color.Black,
             surfaceBright = checker, surfaceDim = canvas,
             surfaceContainerLowest = canvas, surfaceContainerLow = paper, surfaceContainer = paper,
@@ -110,7 +128,7 @@ fun HeycamColors.toColorScheme(): ColorScheme {
             background = paper, onBackground = ink,
             surface = paper, onSurface = ink, surfaceVariant = canvas, onSurfaceVariant = muted,
             surfaceTint = paper, inverseSurface = ink, inverseOnSurface = paper,
-            error = accent, onError = onInk, errorContainer = accentWash, onErrorContainer = ink,
+            error = danger, onError = onInk, errorContainer = dangerWash, onErrorContainer = ink,
             outline = line, outlineVariant = rule, scrim = Color(0xFF141210),
             surfaceBright = sheet, surfaceDim = canvas,
             surfaceContainerLowest = sheet, surfaceContainerLow = paper, surfaceContainer = paper,

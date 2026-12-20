@@ -22,8 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -34,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import heycam.core.account.AuthError
 import heycam.core.designsystem.Heycam
+import heycam.core.designsystem.HeycamShapes
 import heycam.core.designsystem.HeycamSize
 import heycam.core.designsystem.LoadBar
 import heycam.core.designsystem.PasswordField
@@ -98,12 +98,8 @@ internal fun ReauthSheet(
             title = stringResource(R.string.account_reauth_title),
             modifier = Modifier
                 .widthIn(max = HeycamSize.maxContentWidth)
+                .clip(HeycamShapes.sheet)
                 .background(c.paper)
-                .drawWithContent {
-                    drawContent()
-                    val rule = HeycamSize.ruleThick.toPx()
-                    drawLine(c.ink, Offset(0f, rule / 2), Offset(size.width, rule / 2), rule)
-                }
                 .windowInsetsPadding(windowInsets.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
                 .verticalScroll(rememberScrollState()),
         ) {

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -31,7 +30,6 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -40,14 +38,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.intl.Locale
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.toUpperCase
 import androidx.compose.ui.unit.dp
 import heycam.core.designsystem.ActionBarItem
 import heycam.core.designsystem.DayPaperColors
 import heycam.core.designsystem.Heycam
+import heycam.core.designsystem.HeycamShapes
 import heycam.core.designsystem.NightInkColors
 import heycam.feature.document.R
 
@@ -59,6 +55,7 @@ internal object Paper {
     val ink: Color @Composable @ReadOnlyComposable get() = Heycam.colors.ink
     val onInk: Color @Composable @ReadOnlyComposable get() = Heycam.colors.onInk
     val accent: Color @Composable @ReadOnlyComposable get() = Heycam.colors.accent
+    val danger: Color @Composable @ReadOnlyComposable get() = Heycam.colors.danger
     val accentWash: Color @Composable @ReadOnlyComposable get() = Heycam.colors.accentWash
     val paper: Color @Composable @ReadOnlyComposable get() = Heycam.colors.paper
     val sheet: Color @Composable @ReadOnlyComposable get() = Heycam.colors.sheet
@@ -112,11 +109,11 @@ internal fun InkIconButton(
     }
 }
 
-/** Accent text with an underline; 48 dp tall. */
+/** Accent text; 48 dp tall. */
 @Composable
 internal fun InkTextButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    TextButton(onClick = onClick, enabled = enabled, shape = RoundedCornerShape(2.dp), modifier = modifier.heightIn(min = 48.dp)) {
-        Text(text, style = Type.button.copy(textDecoration = TextDecoration.Underline), color = if (enabled) Paper.accent else Paper.rule)
+    TextButton(onClick = onClick, enabled = enabled, shape = HeycamShapes.button, modifier = modifier.heightIn(min = 48.dp)) {
+        Text(text, style = Type.button, color = if (enabled) Paper.accent else Paper.rule)
     }
 }
 
@@ -151,7 +148,7 @@ internal fun ArticleTopBar(
                 if (kicker != null) {
                     // One line, so the bar keeps its height however long the title is; TalkBack hears all of it.
                     Text(
-                        kicker.toUpperCase(Locale.current),
+                        kicker,
                         style = Type.kicker,
                         color = Paper.accent,
                         maxLines = 1,
@@ -163,7 +160,7 @@ internal fun ArticleTopBar(
             }
             actions()
         }
-        HorizontalDivider(Modifier.align(Alignment.BottomStart), thickness = 1.dp, color = Paper.ink)
+        HorizontalDivider(Modifier.align(Alignment.BottomStart), thickness = 1.dp, color = Paper.rule)
     }
 }
 
@@ -188,7 +185,7 @@ internal fun LoadBar(progress: Float?, modifier: Modifier = Modifier) {
 @Composable
 internal fun InkSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
     SnackbarHost(state, modifier) { data ->
-        Snackbar(data, shape = RectangleShape, containerColor = Paper.ink, contentColor = Paper.onInk, actionColor = Paper.otherAccent)
+        Snackbar(data, shape = HeycamShapes.field, containerColor = Paper.ink, contentColor = Paper.onInk, actionColor = Paper.otherAccent)
     }
 }
 
@@ -203,7 +200,7 @@ internal fun ConfirmDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RectangleShape,
+        shape = HeycamShapes.dialog,
         containerColor = Paper.paper,
         title = { Text(title, style = Type.title, color = Paper.ink) },
         confirmButton = {

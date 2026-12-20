@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -31,12 +30,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.intl.Locale
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.toUpperCase
 import androidx.compose.ui.unit.dp
 import heycam.core.designsystem.Heycam
+import heycam.core.designsystem.HeycamShapes
 
 /*
  * The module's names for the Broadsheet roles of :core:designsystem, so every screen draws with the house palette
@@ -46,6 +43,7 @@ internal object Paper {
     val ink: Color @Composable @ReadOnlyComposable get() = Heycam.colors.ink
     val onInk: Color @Composable @ReadOnlyComposable get() = Heycam.colors.onInk
     val accent: Color @Composable @ReadOnlyComposable get() = Heycam.colors.accent
+    val danger: Color @Composable @ReadOnlyComposable get() = Heycam.colors.danger
     val accentWash: Color @Composable @ReadOnlyComposable get() = Heycam.colors.accentWash
     val paper: Color @Composable @ReadOnlyComposable get() = Heycam.colors.paper
     val canvas: Color @Composable @ReadOnlyComposable get() = Heycam.colors.canvas
@@ -79,11 +77,11 @@ internal val TopBarInsets: WindowInsets
 internal val BottomBarInsets: WindowInsets
     @Composable get() = ScreenInsets.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
 
-/** Accent text with an underline; 48 dp tall. */
+/** Accent text; 48 dp tall. */
 @Composable
 internal fun InkTextButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Paper.accent) {
-    TextButton(onClick = onClick, shape = RoundedCornerShape(2.dp), modifier = modifier.heightIn(min = 48.dp)) {
-        Text(text, style = Type.button.copy(textDecoration = TextDecoration.Underline), color = color)
+    TextButton(onClick = onClick, shape = HeycamShapes.button, modifier = modifier.heightIn(min = 48.dp)) {
+        Text(text, style = Type.button, color = color)
     }
 }
 
@@ -125,7 +123,7 @@ internal fun ArticleTopBar(
             }
             actions()
         }
-        HorizontalDivider(Modifier.align(Alignment.BottomStart), thickness = 1.dp, color = Paper.ink)
+        HorizontalDivider(Modifier.align(Alignment.BottomStart), thickness = 1.dp, color = Paper.rule)
     }
 }
 
@@ -133,7 +131,7 @@ internal fun ArticleTopBar(
 @Composable
 private fun TopBarKicker(text: String) {
     Text(
-        text.toUpperCase(Locale.current),
+        text,
         style = Type.kicker,
         color = Paper.accent,
         maxLines = 1,

@@ -1,5 +1,6 @@
 package heycam.feature.library
 
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
@@ -10,7 +11,7 @@ import heycam.feature.library.search.SearchDestination
 import heycam.feature.library.trash.TrashDestination
 import kotlinx.serialization.Serializable
 
-/** Home = masthead + dateline + tabs (Contents | Tools). Contents is ours; Tools is a slot filled by :feature:tools. */
+/** Home = a greeting and the tool wheel over the documents. The wheel is a slot filled by :feature:tools. */
 @Serializable data object HomeRoute
 @Serializable data class FolderRoute(val folderId: Long)
 @Serializable data class SearchRoute(val initialQuery: String? = null)
@@ -21,12 +22,12 @@ fun NavController.navigateToSearch(query: String? = null) = navigate(SearchRoute
 /**
  * Home, folders, search and trash.
  *
- * @param scanStatus shown under the dateline on Home: :feature:scan's scanner download / unavailable bar (S6).
+ * @param scanStatus shown at the top of Home: :feature:scan's scanner download / unavailable bar (S6).
  *   Defaults to nothing so the graph composes without the scan feature.
  */
 fun NavGraphBuilder.libraryGraph(
     navController: NavController,
-    toolsTab: @Composable () -> Unit,
+    toolWheel: @Composable (hub: @Composable BoxScope.() -> Unit) -> Unit,
     onOpenDocument: (documentId: Long, pageIndex: Int?, highlight: String?) -> Unit,
     onScan: () -> Unit,
     onImport: () -> Unit,
@@ -36,7 +37,7 @@ fun NavGraphBuilder.libraryGraph(
 ) {
     composable<HomeRoute> {
         HomeDestination(
-            toolsTab = toolsTab,
+            toolWheel = toolWheel,
             scanStatus = scanStatus,
             onSearch = { navController.navigateToSearch() },
             onSettings = onOpenSettings,

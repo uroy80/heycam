@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -63,12 +64,11 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.intl.Locale
-import androidx.compose.ui.text.toUpperCase
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import heycam.core.designsystem.HeycamShapes
 import heycam.core.model.Page
 import heycam.core.model.PageEdits
 import heycam.core.model.PageFilter
@@ -91,7 +91,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal typealias PagePreviewLoader = suspend (page: Page, edits: PageEdits, maxLongEdgePx: Int) -> Bitmap?
 
 /** The filters offered in MVP, in strip order (Whiteboard arrives in v1.1). */
-internal val ViewerFilters = listOf(PageFilter.ORIGINAL, PageFilter.AUTO, PageFilter.GRAYSCALE, PageFilter.BLACK_WHITE)
+internal val ViewerFilters = PageFilter.entries
 
 internal data class ViewerCallbacks(
     val onBack: () -> Unit = {},
@@ -187,7 +187,7 @@ internal fun PageViewerScreen(
         },
         bottomBar = {
             Column(Modifier.background(Paper.paper).windowInsetsPadding(BottomBarInsets)) {
-                HorizontalDivider(thickness = 1.dp, color = Paper.ink)
+                HorizontalDivider(thickness = 1.dp, color = Paper.rule)
                 if (filtersOpen && page != null) {
                     FilterStrip(page, preview, callbacks.onFilter, column)
                     if (state.pages.size > 1) {
@@ -281,20 +281,20 @@ private fun PagePicture(page: Page, edits: PageEdits, maxPx: Int, preview: PageP
                 bitmap,
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.fitInside(bitmap, maxWidth, maxHeight).border(1.dp, Paper.line),
+                modifier = Modifier.fitInside(bitmap, maxWidth, maxHeight).border(1.dp, Paper.rule),
             )
         }
     }
 }
 
-/** Original · Auto · Grey · B&W previews of the current page. */
+/** Original · Auto · Lighten · Grey · B&W · Whiteboard previews of the current page. */
 @Composable
 private fun FilterStrip(page: Page, preview: PagePreviewLoader, onFilter: (PageFilter) -> Unit, modifier: Modifier = Modifier) {
     val thumbPx = with(LocalDensity.current) { 76.dp.roundToPx() }
     Row(
         modifier.horizontalScroll(rememberScrollState()).selectableGroup().padding(horizontal = 12.dp, vertical = 8.dp),
         // Each choice is as wide as its name needs (never narrower than its picture), so names never run together.
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         ViewerFilters.forEach { filter ->
             val selected = page.edits.filter == filter
@@ -307,7 +307,9 @@ private fun FilterStrip(page: Page, preview: PagePreviewLoader, onFilter: (PageF
                     Modifier
                         .clearAndSetSemantics {}
                         .padding(4.dp)
-                        .then(if (selected) Modifier.border(2.dp, Paper.ink).padding(4.dp) else Modifier.padding(4.dp)),
+                        .then(if (selected) Modifier.border(2.dp, Paper.ink, HeycamShapes.field) else Modifier)
+                        .padding(6.dp)
+                        .clip(HeycamShapes.thumb),
                 ) {
                     PagePicture(page, page.edits.copy(filter = filter), thumbPx, preview, Modifier.size(56.dp, 76.dp))
                 }
@@ -317,7 +319,7 @@ private fun FilterStrip(page: Page, preview: PagePreviewLoader, onFilter: (PageF
                         Spacer(Modifier.width(2.dp))
                     }
                     Text(
-                        label.toUpperCase(Locale.current),
+                        label,
                         style = Type.kicker,
                         color = if (selected) Paper.accent else Paper.ink,
                         maxLines = 1,
@@ -333,6 +335,7 @@ internal val PageFilter.label: Int
     get() = when (this) {
         PageFilter.ORIGINAL -> R.string.document_filter_original
         PageFilter.AUTO -> R.string.document_filter_auto
+        PageFilter.LIGHTEN -> R.string.document_filter_lighten
         PageFilter.GRAYSCALE -> R.string.document_filter_grey
         PageFilter.BLACK_WHITE -> R.string.document_filter_bw
         PageFilter.WHITEBOARD -> R.string.document_filter_whiteboard

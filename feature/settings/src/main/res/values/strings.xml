@@ -9,13 +9,14 @@
     <string name="settings_appearance">Appearance</string>
     <string name="settings_theme">Theme</string>
     <string name="settings_theme_system">System</string>
-    <string name="settings_theme_day">Day paper</string>
-    <string name="settings_theme_night">Night ink</string>
+    <string name="settings_theme_day">Light</string>
+    <string name="settings_theme_night">Dark</string>
 
     <string name="settings_scanning">Scanning</string>
     <string name="settings_default_filter">Default filter</string>
     <string name="settings_filter_original">Original</string>
     <string name="settings_filter_auto">Auto</string>
+    <string name="settings_filter_lighten">Lighten</string>
     <string name="settings_filter_grey">Grey</string>
     <string name="settings_filter_bw">B&amp;W</string>
     <string name="settings_filter_whiteboard">Whiteboard</string>

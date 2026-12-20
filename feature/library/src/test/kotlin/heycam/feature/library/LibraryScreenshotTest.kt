@@ -1,13 +1,20 @@
 package heycam.feature.library
 
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import heycam.core.designsystem.HeycamIcons
 import heycam.core.designsystem.HeycamTheme
 import heycam.core.designsystem.ThemeMode
+import heycam.core.designsystem.ToolWheel
+import heycam.core.designsystem.WheelTool
 import heycam.core.domain.backup.BackupState
 import heycam.core.model.DocumentId
 import heycam.core.model.LibraryStats
@@ -50,18 +57,30 @@ class LibraryScreenshotTest {
         documents = listOf(summary(1, "Electricity bill, September", updated = 1_789_000, pages = 3)),
     )
 
+    /** The cards :feature:tools puts on the wheel. */
+    @Composable
+    private fun Wheel(hub: @Composable BoxScope.() -> Unit) = ToolWheel(
+        listOf(
+            WheelTool("Scan", HeycamIcons.Scanner) {}, WheelTool("Text", HeycamIcons.TextFile) {},
+            WheelTool("Compress", HeycamIcons.Pdf) {}, WheelTool("More", HeycamIcons.OpenExternal) {},
+            WheelTool("Print", HeycamIcons.Print) {}, WheelTool("Import", HeycamIcons.Gallery) {},
+        ),
+        hub = hub,
+    )
+
     @Before fun utc() = TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
 
     @After fun restoreZone() = TimeZone.setDefault(zone)
 
-    private fun capture(name: String, state: HomeUiState, fontScale: Float = 1f, mode: ThemeMode = ThemeMode.DayPaper) {
+    private fun capture(name: String, state: HomeUiState, fontScale: Float = 1f, mode: ThemeMode = ThemeMode.DayPaper, scrollTo: String? = null) {
         rule.setContent {
             HeycamTheme(mode) {
                 AtFontScale(fontScale) {
-                    HomeScreen(state, today, toolsTab = { Text("Tools") }, scanStatus = {}, snackbar = SnackbarHostState(), callbacks = HomeCallbacks())
+                    HomeScreen(state, today, toolWheel = { hub -> Wheel(hub) }, scanStatus = {}, snackbar = SnackbarHostState(), callbacks = HomeCallbacks())
                 }
             }
         }
+        if (scrollTo != null) rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasContentDescription(scrollTo, substring = true))
         rule.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     }
 
@@ -72,6 +91,14 @@ class LibraryScreenshotTest {
     @Test
     @Config(qualifiers = "w390dp-h844dp-xhdpi")
     fun firstRun() = capture("home_empty_day", HomeUiState(loaded = true))
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun homeAtNight() = capture("home_night", full, mode = ThemeMode.NightInk)
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun homeScrolled() = capture("home_scrolled", full, scrollTo = "Electricity")
 
     @Test
     @Config(qualifiers = "w360dp-h740dp-xhdpi")

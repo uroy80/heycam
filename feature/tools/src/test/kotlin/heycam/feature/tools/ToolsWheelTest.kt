@@ -4,12 +4,17 @@ import android.app.Application
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
@@ -24,35 +29,52 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w411dp-h891dp")
-class ToolsTabTest {
+class ToolsWheelTest {
     @get:Rule val rule = createComposeRule()
 
     private val picked = mutableListOf<Tool>()
 
-    private fun show() = rule.setContent { HeycamTheme(ThemeMode.DayPaper) { ToolsTab(onTool = { picked += it }) } }
+    private fun show() = rule.setContent { HeycamTheme(ThemeMode.DayPaper) { ToolsWheel(onTool = { picked += it }) } }
 
     @Test
-    fun everyWorkingToolIsATargetInOrder() {
+    fun everyWorkingToolIsATarget() {
         show()
-        val labels = listOf("Scan to PDF", "Import photos", "Compress a document", "Extract text", "Print")
-        labels.forEach { label ->
-            rule.onNode(hasText(label) and hasClickAction()).performScrollTo()
-                .assertHeightIsAtLeast(48.dp)
-                .performClick()
+        listOf("Scan", "Import", "Compress", "Text", "Print").forEach { label ->
+            rule.onNode(hasText(label) and hasClickAction()).assertHeightIsAtLeast(48.dp).performSemanticsAction(SemanticsActions.OnClick)
         }
         assertThat(picked).containsExactly(Tool.SCAN_TO_PDF, Tool.IMPORT_PHOTOS, Tool.COMPRESS, Tool.EXTRACT_TEXT, Tool.PRINT).inOrder()
     }
 
     @Test
-    fun rowNumbersAreNotReadAloud() {
+    fun scanIsOnTopAndATapRunsIt() {
         show()
-        rule.onNode(hasText("01")).assertDoesNotExist()
+        rule.onNodeWithText("Scan").assertIsDisplayed().performClick()
+        assertThat(picked).containsExactly(Tool.SCAN_TO_PDF)
+    }
+
+    @Test
+    fun turningTheWheelBringsTheNextToolOnTop() {
+        show()
+        rule.onNodeWithText("Scan").performTouchInput { down(center); repeat(8) { moveBy(Offset(-20.dp.toPx(), 0f)) }; advanceEventTime(400); up() }
+        rule.waitForIdle()
+        val middle = rule.onRoot().fetchSemanticsNode().boundsInRoot.center.x
+        assertThat(rule.onNodeWithText("Text").fetchSemanticsNode().boundsInRoot.center.x).isWithin(2f).of(middle)
+        assertThat(picked).isEmpty()
+    }
+
+    @Test
+    fun everyCardOffersAllToolsToTalkBack() {
+        show()
+        val actions = rule.onNodeWithText("Scan").fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        assertThat(actions.map { it.label }).containsExactly("Scan", "Text", "Compress", "More", "Print", "Import")
+        rule.runOnIdle { actions.first { it.label == "Print" }.action() }
+        assertThat(picked).containsExactly(Tool.PRINT)
     }
 
     @Test
     fun heypdfShowsTheDisclosureBeforeOpeningTheBrowser() {
         show()
-        rule.onNodeWithText("More PDF tools on heypdf.edgr.in").performScrollTo().performClick()
+        rule.onNodeWithText("More").performSemanticsAction(SemanticsActions.OnClick)
         rule.onNodeWithText("heypdf.edgr.in").assertExists()
         rule.onNodeWithText("Opens in your browser. Uploads go to heypdf's server.").assertExists()
         val app = ApplicationProvider.getApplicationContext<Application>()
@@ -71,7 +93,7 @@ class ToolsTabTest {
     @Test
     fun cancellingTheDisclosureOpensNothing() {
         show()
-        rule.onNodeWithText("More PDF tools on heypdf.edgr.in").performScrollTo().performClick()
+        rule.onNodeWithText("More").performSemanticsAction(SemanticsActions.OnClick)
         rule.onNodeWithText("Cancel").performClick()
         rule.onNodeWithText("Open").assertDoesNotExist()
         assertThat(shadowOf(ApplicationProvider.getApplicationContext<Application>()).nextStartedActivity).isNull()

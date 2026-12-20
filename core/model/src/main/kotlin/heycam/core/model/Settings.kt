@@ -6,7 +6,7 @@ data class Settings(
     val theme: ThemeSetting = ThemeSetting.SYSTEM,
     val ocrScript: OcrScript? = null,          // null = Auto (from device languages)
     val autoText: Boolean = true,              // read text right after saving
-    val defaultFilter: PageFilter = PageFilter.ORIGINAL,
+    val defaultFilter: PageFilter = PageFilter.AUTO,
     val exportDefaults: ExportOptions = ExportOptions(),
     val trashRetentionDays: Int = 30,
     val appLock: AppLockSettings = AppLockSettings(), // v1.1

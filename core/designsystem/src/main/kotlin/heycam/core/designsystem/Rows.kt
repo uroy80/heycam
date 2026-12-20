@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -28,6 +29,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -91,8 +93,6 @@ fun DocumentRow(
             .heightIn(min = HeycamSize.listRow)
             .background(if (selected) c.accentWash else c.paper)
             .drawBehind {
-                val hair = HeycamSize.hair.toPx()
-                drawLine(c.rule, Offset(0f, size.height - hair / 2), Offset(size.width, size.height - hair / 2), hair)
                 if (selected) {
                     val w = HeycamSize.ruleThick.toPx()
                     val x = if (layoutDirection == LayoutDirection.Ltr) w / 2 else size.width - w / 2
@@ -117,7 +117,7 @@ fun DocumentRow(
             Thumb(HeycamSize.thumbRow.width, HeycamSize.thumbRow.height, thumbnail)
             if (selected) {
                 Box(
-                    Modifier.align(Alignment.Center).size(24.dp).background(c.accent),
+                    Modifier.align(Alignment.Center).size(24.dp).background(c.accent, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) { Icon(HeycamIcons.Check, contentDescription = null, tint = c.onInk, modifier = Modifier.size(18.dp)) }
             }
@@ -149,8 +149,9 @@ internal fun Thumb(width: androidx.compose.ui.unit.Dp, height: androidx.compose.
     Box(
         Modifier
             .size(width, height)
+            .clip(HeycamShapes.thumb)
             .background(c.sheet)
-            .border(HeycamSize.hair, c.line),
+            .border(HeycamSize.hair, c.rule, HeycamShapes.thumb),
     ) {
         if (content != null) content() else PageSkeleton(Modifier.fillMaxSize())
     }
@@ -252,10 +253,6 @@ fun TextHitRow(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = HeycamSize.listRow)
-            .drawBehind {
-                val hair = HeycamSize.hair.toPx()
-                drawLine(c.rule, Offset(0f, size.height - hair / 2), Offset(size.width, size.height - hair / 2), hair)
-            }
             .focusRing()
             .clickable(onClick = onClick)
             .semantics { contentDescription = listOf(title, spokenPage, snippet).joinToString(", ") }
@@ -303,10 +300,6 @@ fun ValueRow(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = HeycamSize.settingsRow)
-            .drawBehind {
-                val hair = HeycamSize.hair.toPx()
-                drawLine(c.rule, Offset(0f, size.height - hair / 2), Offset(size.width, size.height - hair / 2), hair)
-            }
             .then(if (onClick != null) Modifier.focusRing().clickable(role = Role.Button, onClick = onClick) else Modifier)
             .semantics(mergeDescendants = true) { contentDescription = sentence }
             .padding(horizontal = HeycamSize.gutter, vertical = 10.dp),
@@ -357,10 +350,6 @@ fun ToolRow(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = HeycamSize.toolRow)
-            .drawBehind {
-                val hair = HeycamSize.hair.toPx()
-                drawLine(c.rule, Offset(0f, size.height - hair / 2), Offset(size.width, size.height - hair / 2), hair)
-            }
             .focusRing()
             .clickable(role = if (external) Role.Button else null, onClick = onClick)
             .semantics(mergeDescendants = true) {}
@@ -391,11 +380,10 @@ fun ToolRow(
 fun ToolsList(sections: List<ToolSection>, modifier: Modifier = Modifier, footer: (@Composable () -> Unit)? = null) {
     Column(modifier.fillMaxWidth()) {
         var number = 0
-        sections.forEachIndexed { s, section ->
+        sections.forEach { section ->
             if (section.title != null) {
                 SectionHeader(
                     section.title,
-                    opensWithRule = s > 0,
                     modifier = Modifier.padding(horizontal = HeycamSize.gutter),
                 )
             }

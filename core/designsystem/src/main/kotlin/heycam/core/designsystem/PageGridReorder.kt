@@ -425,13 +425,13 @@ fun PageReorderBar(state: PageReorderState, modifier: Modifier = Modifier) {
                     .width(120.dp)
                     .heightIn(min = HeycamSize.buttonLarge)
                     .onGloballyPositioned { state.deleteBounds = it.boundsInRoot() }
-                    .background(if (over) c.accent else c.accentWash)
-                    .border(HeycamSize.hair, c.accent)
+                    .background(if (over) c.danger else c.dangerWash)
+                    .border(HeycamSize.hair, c.danger)
                     .padding(4.dp)
                     .drawBehind {
                         val dash = 3.dp.toPx()
                         drawRect(
-                            color = if (over) c.onInk else c.accent,
+                            color = if (over) c.onInk else c.danger,
                             style = Stroke(HeycamSize.hair.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash))),
                         )
                     }
@@ -439,7 +439,7 @@ fun PageReorderBar(state: PageReorderState, modifier: Modifier = Modifier) {
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val tint = if (over) c.onInk else c.accent
+                val tint = if (over) c.onInk else c.danger
                 Icon(HeycamIcons.Delete, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.hc_delete), style = Heycam.type.button, color = tint)

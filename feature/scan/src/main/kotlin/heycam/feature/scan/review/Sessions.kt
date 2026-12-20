@@ -9,7 +9,7 @@ import heycam.core.model.StagedImage
 import heycam.core.model.StagedPage
 
 /** The filters Review offers in MVP, in strip order (Whiteboard arrives in v1.1). */
-internal val ReviewFilters = listOf(PageFilter.ORIGINAL, PageFilter.AUTO, PageFilter.GRAYSCALE, PageFilter.BLACK_WHITE)
+internal val ReviewFilters = PageFilter.entries
 
 /** Applies Settings' default filter to freshly staged pages; "as scanned" leaves them untouched. */
 internal fun ScanSession.withDefaultFilter(filter: PageFilter): ScanSession =

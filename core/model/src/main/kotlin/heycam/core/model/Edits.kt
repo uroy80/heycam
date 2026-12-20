@@ -20,8 +20,8 @@ enum class Rotation(val degrees: Int) {
     fun clockwise(): Rotation = entries[(ordinal + 1) % 4]
 }
 
-/** MVP: ORIGINAL ("as scanned"), AUTO, GRAYSCALE, BLACK_WHITE. WHITEBOARD ships in v1.1. */
-enum class PageFilter { ORIGINAL, AUTO, GRAYSCALE, BLACK_WHITE, WHITEBOARD }
+/** ORIGINAL is the page as scanned. Stored by name, so add and reorder freely but never rename. */
+enum class PageFilter { ORIGINAL, AUTO, LIGHTEN, GRAYSCALE, BLACK_WHITE, WHITEBOARD }
 
 /** Corners in [0,1] source-image coordinates, clockwise from top-left. */
 data class Quad(val topLeft: PointN, val topRight: PointN, val bottomRight: PointN, val bottomLeft: PointN)

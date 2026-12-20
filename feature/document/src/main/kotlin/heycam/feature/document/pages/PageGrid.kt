@@ -32,8 +32,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathEffect
@@ -61,6 +63,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import heycam.core.designsystem.Flag
+import heycam.core.designsystem.Heycam
+import heycam.core.designsystem.HeycamShapes
 import heycam.core.model.Page
 import heycam.core.model.PageId
 import heycam.core.model.TextStatus
@@ -251,8 +255,9 @@ private fun PageCell(
                     targetPx = thumbPx,
                     modifier = Modifier
                         .fillMaxSize()
-                        .then(if (highlighted) Modifier.border(2.dp, ink).padding(3.dp) else Modifier)
-                        .border(1.dp, rule),
+                        .then(if (highlighted) Modifier.border(2.dp, ink, HeycamShapes.thumb).padding(4.dp) else Modifier)
+                        .clip(HeycamShapes.thumb)
+                        .border(1.dp, rule, HeycamShapes.thumb),
                 )
                 if (page.textStatus == TextStatus.PENDING) {
                     Box(Modifier.align(Alignment.BottomCenter).clearAndSetSemantics {}) { LoadBar(progress = null) }
@@ -287,8 +292,9 @@ private fun LiftedPage(page: Page, index: Int, reorder: ReorderState, thumbPx: I
                 rotationZ = -3f
                 shadowElevation = 12.dp.toPx()
             }
+            .clip(HeycamShapes.thumb)
             .background(Paper.sheet)
-            .border(2.dp, Paper.ink)
+            .border(2.dp, Paper.ink, HeycamShapes.thumb)
             .clearAndSetSemantics {},
     ) {
         PageThumb(page.thumbPath, page.editsVersion, thumbPx, Modifier.fillMaxSize())
@@ -305,24 +311,25 @@ internal fun DragBar(reorder: ReorderState, modifier: Modifier = Modifier) {
             Modifier
                 .weight(1f)
                 .heightIn(min = 56.dp)
-                .background(Paper.ink)
+                .background(Paper.ink, HeycamShapes.field)
                 .padding(horizontal = 14.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite },
             contentAlignment = Alignment.CenterStart,
         ) {
             Text(moving, style = Type.kicker, color = Paper.onInk, maxLines = 1)
         }
-        val accent = Paper.accent
+        val danger = Paper.danger
         val over = reorder.overDelete
         Row(
             Modifier
                 .width(120.dp)
                 .heightIn(min = 56.dp)
                 .onGloballyPositioned { reorder.deleteBounds = it.boundsInRoot() }
-                .background(if (over) Paper.accentWash else Paper.paper)
+                .background(if (over) Heycam.colors.dangerWash else Paper.paper, HeycamShapes.field)
                 .drawBehind {
-                    drawRect(
-                        accent,
+                    drawRoundRect(
+                        danger,
+                        cornerRadius = CornerRadius(14.dp.toPx()),
                         style = Stroke(
                             if (over) 2.dp.toPx() else 1.dp.toPx(),
                             pathEffect = if (over) null else PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 3.dp.toPx())),
@@ -332,9 +339,9 @@ internal fun DragBar(reorder: ReorderState, modifier: Modifier = Modifier) {
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(painterResource(R.drawable.document_ic_delete), null, tint = accent, modifier = Modifier.size(20.dp))
+            Icon(painterResource(R.drawable.document_ic_delete), null, tint = danger, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(6.dp))
-            Text(stringResource(R.string.document_delete), style = Type.button, color = accent)
+            Text(stringResource(R.string.document_delete), style = Type.button, color = danger)
         }
     }
 }

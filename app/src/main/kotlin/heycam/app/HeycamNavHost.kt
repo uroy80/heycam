@@ -34,7 +34,7 @@ import heycam.feature.scan.ScannerStatusBar
 import heycam.feature.scan.scanGraph
 import heycam.feature.settings.SettingsRoute
 import heycam.feature.settings.settingsGraph
-import heycam.feature.tools.ToolsTab
+import heycam.feature.tools.ToolsWheel
 import heycam.feature.tools.toolsGraph
 
 /** The only place where routes of different features meet (PLAN §3.2, §4.12). */
@@ -48,7 +48,7 @@ fun HeycamNavHost(navController: NavHostController, scan: ScanEntry, modifier: M
 internal fun NavGraphBuilder.heycamGraph(navController: NavController, scan: ScanEntry) {
     libraryGraph(
         navController = navController,
-        toolsTab = { ToolsTab(onTool = { tool -> handleTool(tool, scan, navController) }) },
+        toolWheel = { hub -> ToolsWheel(onTool = { tool -> handleTool(tool, scan, navController) }, hub = hub) },
         onOpenDocument = { documentId, pageIndex, highlight ->
             navController.navigateToDocument(documentId, pageIndex, showText = highlight != null, highlight = highlight)
         },

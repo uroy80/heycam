@@ -8,7 +8,6 @@ import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
@@ -17,26 +16,9 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
 /*
- * Fonts in res/font (OFL-1.1; licences in assets/licences, fetched by fetch-fonts.sh):
- *   fraunces.ttf, fraunces_italic.ttf   Fraunces variable (SOFT, WONK, opsz, wght)
- *   libre_franklin.ttf                  Libre Franklin variable (wght)
- *   ibm_plex_mono_regular/medium.ttf    IBM Plex Mono (Reserved Font Name "Plex": shipped unmodified)
- * Variable fonts need API 26+; minSdk is 28, so there is no static fallback.
+ * One family, Libre Franklin (OFL-1.1; licence in assets/licences, fetched by fetch-fonts.sh): res/font/libre_franklin.ttf,
+ * variable (wght). Variable fonts need API 26+; minSdk is 28, so there is no static fallback.
  */
-
-/**
- * Fraunces is one variable file per style, and a FontFamily holds one (wght, opsz) instance, so each role gets its
- * own family. Both axes are always set because the file's defaults are wght 900 / opsz 9. SOFT and WONK stay at
- * the font's defaults, as on heyp's web.
- */
-private fun fraunces(weight: Int, opsz: Float, italic: Boolean = false) = FontFamily(
-    Font(
-        resId = if (italic) R.font.fraunces_italic else R.font.fraunces,
-        weight = FontWeight(weight),
-        style = if (italic) FontStyle.Italic else FontStyle.Normal,
-        variationSettings = FontVariation.Settings(FontVariation.weight(weight), FontVariation.Setting("opsz", opsz)),
-    ),
-)
 
 /** Libre Franklin is one variable file (wght 100–900); the roles use these weights. */
 private val LibreFranklin = FontFamily(
@@ -49,11 +31,6 @@ private val LibreFranklin = FontFamily(
     },
 )
 
-private val PlexMono = FontFamily(
-    Font(R.font.ibm_plex_mono_regular, FontWeight.Normal),
-    Font(R.font.ibm_plex_mono_medium, FontWeight.Medium),
-)
-
 private val Centred = LineHeightStyle(alignment = LineHeightStyle.Alignment.Center, trim = LineHeightStyle.Trim.None)
 
 private fun style(
@@ -62,12 +39,10 @@ private fun style(
     size: TextUnit,
     lineHeight: TextUnit,
     tracking: TextUnit = 0.em,
-    italic: Boolean = false,
     tabularFigures: Boolean = false,
 ) = TextStyle(
     fontFamily = family,
     fontWeight = FontWeight(weight),
-    fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal,
     fontSize = size,
     lineHeight = lineHeight,
     letterSpacing = tracking,
@@ -75,10 +50,7 @@ private fun style(
     lineHeightStyle = Centred,
 )
 
-/**
- * Editorial type roles (theme.json `typography.roles`). Composables apply colours. The caps roles (kicker,
- * sectionHead, dateline, modeLabel) are upper-cased on screen while TalkBack hears the sentence-case source.
- */
+/** Type roles by job. Composables apply colours. */
 @Immutable
 data class HeycamType(
     val nameplate: TextStyle,
@@ -106,28 +78,28 @@ data class HeycamType(
 )
 
 val BroadsheetType = HeycamType(
-    nameplate = style(fraunces(760, 144f), 760, 34.sp, 34.sp, (-0.035).em),
-    display = style(fraunces(600, 144f), 600, 40.sp, 42.sp, (-0.03).em),
-    headline = style(fraunces(600, 72f), 600, 28.sp, 31.sp, (-0.02).em),
-    title = style(fraunces(600, 48f), 600, 22.sp, 26.sp, (-0.01).em),
-    rowTitle = style(fraunces(400, 24f), 400, 18.sp, 23.sp, (-0.005).em),
-    tab = style(fraunces(400, 24f), 400, 17.sp, 22.sp),
-    tabSelected = style(fraunces(640, 30f, italic = true), 640, 17.sp, 22.sp, italic = true),
-    lede = style(fraunces(400, 18f, italic = true), 400, 16.sp, 23.sp, italic = true),
-    reading = style(fraunces(400, 14f), 400, 16.sp, 25.sp),
-    caption = style(fraunces(400, 14f, italic = true), 400, 14.sp, 19.sp, italic = true),
+    nameplate = style(LibreFranklin, 700, 22.sp, 26.sp, (-0.03).em),
+    display = style(LibreFranklin, 600, 40.sp, 44.sp, (-0.045).em),
+    headline = style(LibreFranklin, 600, 28.sp, 33.sp, (-0.03).em),
+    title = style(LibreFranklin, 600, 20.sp, 25.sp, (-0.02).em),
+    rowTitle = style(LibreFranklin, 500, 16.sp, 21.sp, (-0.01).em),
+    tab = style(LibreFranklin, 500, 16.sp, 22.sp),
+    tabSelected = style(LibreFranklin, 700, 16.sp, 22.sp),
+    lede = style(LibreFranklin, 400, 16.sp, 23.sp),
+    reading = style(LibreFranklin, 400, 16.sp, 25.sp),
+    caption = style(LibreFranklin, 400, 14.sp, 19.sp),
     body = style(LibreFranklin, 400, 15.sp, 22.sp),
     label = style(LibreFranklin, 500, 15.sp, 20.sp),
-    button = style(LibreFranklin, 600, 15.sp, 20.sp, 0.01.em),
+    button = style(LibreFranklin, 600, 15.sp, 20.sp),
     hint = style(LibreFranklin, 400, 13.sp, 18.sp),
-    kicker = style(LibreFranklin, 700, 11.sp, 13.sp, 0.14.em),
-    sectionHead = style(LibreFranklin, 700, 11.sp, 13.sp, 0.14.em),
-    dateline = style(LibreFranklin, 600, 10.5.sp, 12.sp, 0.12.em),
-    figure = style(PlexMono, 400, 12.5.sp, 17.sp, 0.02.em, tabularFigures = true),
-    figureStrong = style(PlexMono, 500, 12.5.sp, 17.sp, 0.02.em, tabularFigures = true),
-    folio = style(PlexMono, 500, 16.sp, 18.sp, tabularFigures = true),
-    frameNo = style(PlexMono, 400, 11.sp, 12.sp, 0.04.em, tabularFigures = true),
-    modeLabel = style(LibreFranklin, 700, 12.sp, 14.sp, 0.12.em),
+    kicker = style(LibreFranklin, 600, 12.sp, 15.sp),
+    sectionHead = style(LibreFranklin, 600, 15.sp, 20.sp, (-0.01).em),
+    dateline = style(LibreFranklin, 500, 13.sp, 17.sp),
+    figure = style(LibreFranklin, 400, 13.sp, 17.sp, tabularFigures = true),
+    figureStrong = style(LibreFranklin, 600, 13.sp, 17.sp, tabularFigures = true),
+    folio = style(LibreFranklin, 600, 15.sp, 18.sp, tabularFigures = true),
+    frameNo = style(LibreFranklin, 500, 12.sp, 14.sp, tabularFigures = true),
+    modeLabel = style(LibreFranklin, 600, 12.sp, 15.sp),
 )
 
 /** Stock Material 3 components inherit the house style through this mapping (theme.json `materialTypography`). */

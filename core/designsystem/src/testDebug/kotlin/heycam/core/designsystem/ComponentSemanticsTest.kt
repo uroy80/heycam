@@ -68,9 +68,9 @@ class ComponentSemanticsTest {
     private val isHeading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
 
     @Test
-    fun kickerPrintsCapsButReadsSentenceCase() {
+    fun kickerPrintsItsTextAsWritten() {
         show { Kicker("Nothing scanned yet") }
-        compose.onNodeWithText("NOTHING SCANNED YET").assertIsDisplayed()
+        compose.onNodeWithText("Nothing scanned yet").assertIsDisplayed()
         compose.onNodeWithContentDescription("Nothing scanned yet").assertIsDisplayed()
     }
 

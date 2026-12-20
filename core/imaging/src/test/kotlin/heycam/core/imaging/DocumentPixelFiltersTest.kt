@@ -49,7 +49,6 @@ class DocumentPixelFiltersTest {
         assertThat(share(px, page, ink = false, test = { it == -0x1 }, columns = shadowSide)).isAtLeast(0.99)
     }
 
-    /** AUTO and GRAYSCALE are global, like the plan says: they fix the paper colour and range, not uneven light. */
     private val evenlyLit = SyntheticPage(width = 600, height = 800, shadow = 0f)
 
     @Test
@@ -117,7 +116,7 @@ class DocumentPixelFiltersTest {
     @Test
     fun blankPageStaysCleanUnderEveryFilter() {
         val blank = SyntheticPage(width = 300, height = 400, paper = rgb(242, 242, 240), shadow = 0f, noise = 3, withText = false)
-        for (filter in listOf(PageFilter.AUTO, PageFilter.GRAYSCALE, PageFilter.BLACK_WHITE, PageFilter.WHITEBOARD)) {
+        for (filter in listOf(PageFilter.AUTO, PageFilter.LIGHTEN, PageFilter.GRAYSCALE, PageFilter.BLACK_WHITE, PageFilter.WHITEBOARD)) {
             val px = filtered(filter, blank)
             assertWithMessage("$filter darkest pixel").that(px.minOf { luma(it) }).isAtLeast(200)
         }
@@ -167,14 +166,15 @@ class DocumentPixelFiltersTest {
     @Test
     fun goldenSummaries() {
         val golden = mapOf(
-            PageFilter.AUTO to Summary(meanLuma = 160.696, darkShare = 0.19501),
-            PageFilter.GRAYSCALE to Summary(meanLuma = 157.897, darkShare = 0.19979),
+            PageFilter.AUTO to Summary(meanLuma = 206.775, darkShare = 0.19319),
+            PageFilter.GRAYSCALE to Summary(meanLuma = 206.775, darkShare = 0.19319),
             PageFilter.BLACK_WHITE to Summary(meanLuma = 205.736, darkShare = 0.19319),
-            PageFilter.WHITEBOARD to Summary(meanLuma = 203.211, darkShare = 0.19319),
+            PageFilter.WHITEBOARD to Summary(meanLuma = 206.639, darkShare = 0.19319),
         )
+        val measured = golden.keys.associateWith { Summary.of(filtered(it)) }
         for ((filter, expected) in golden) {
-            val actual = Summary.of(filtered(filter))
-            assertWithMessage("$filter mean luma, actual $actual").that(actual.meanLuma).isWithin(0.5).of(expected.meanLuma)
+            val actual = measured.getValue(filter)
+            assertWithMessage("$filter mean luma, measured $measured").that(actual.meanLuma).isWithin(0.5).of(expected.meanLuma)
             assertWithMessage("$filter dark share, actual $actual").that(actual.darkShare).isWithin(0.002).of(expected.darkShare)
         }
     }

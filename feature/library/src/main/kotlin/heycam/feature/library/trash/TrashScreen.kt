@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import heycam.core.designsystem.HeycamShapes
 import heycam.core.model.DocumentId
 import heycam.core.model.DocumentSummary
 import heycam.feature.library.R
@@ -228,7 +229,7 @@ private fun TrashRow(
             Box {
                 Thumb(doc.coverThumbPath, doc.updatedAt, 44.dp, 60.dp)
                 if (selected) {
-                    Box(Modifier.size(44.dp, 60.dp).background(Paper.ink.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(44.dp, 60.dp).background(Paper.ink.copy(alpha = 0.55f), HeycamShapes.thumb), contentAlignment = Alignment.Center) {
                         Icon(painterResource(R.drawable.library_ic_check), null, tint = Paper.onInk, modifier = Modifier.size(24.dp))
                     }
                 }

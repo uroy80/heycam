@@ -44,7 +44,7 @@ fun BottomActionBar(
         modifier = modifier
             .fillMaxWidth()
             .background(c.paper)
-            .drawBehind { drawLine(c.ink, Offset(0f, 0f), Offset(size.width, 0f), HeycamSize.hair.toPx()) }
+            .drawBehind { drawLine(c.rule, Offset(0f, 0f), Offset(size.width, 0f), HeycamSize.hair.toPx()) }
             .windowInsetsPadding(windowInsets)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(HeycamSize.touchSpacing / 2),
@@ -55,7 +55,7 @@ fun BottomActionBar(
 
 /**
  * One action in a [BottomActionBar]: a 24 dp icon over a one-word label, at least 56 dp tall and sharing the row
- * width with its siblings. [destructive] prints it in accent (Delete); the label always says what it does.
+ * width with its siblings. [destructive] prints it in danger (Delete); the label always says what it does.
  */
 @Composable
 fun RowScope.ActionBarItem(
@@ -69,7 +69,7 @@ fun RowScope.ActionBarItem(
     val c = Heycam.colors
     val tint = when {
         !enabled -> c.line
-        destructive -> c.accent
+        destructive -> c.danger
         else -> c.ink
     }
     Column(

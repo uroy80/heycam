@@ -193,10 +193,6 @@ fun ArticleTopBar(
             .fillMaxWidth()
             .background(c.paper)
             .windowInsetsPadding(windowInsets)
-            .drawBehind {
-                val hair = HeycamSize.hair.toPx()
-                drawLine(c.ink, Offset(0f, size.height - hair / 2), Offset(size.width, size.height - hair / 2), hair)
-            }
             .heightIn(min = if (kicker != null) HeycamSize.appBarWithKicker else HeycamSize.appBar)
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,

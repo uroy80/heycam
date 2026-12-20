@@ -37,12 +37,10 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -66,8 +64,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -81,15 +79,14 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.toUpperCase
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import heycam.core.designsystem.HeycamMenu
+import heycam.core.designsystem.HeycamShapes
 import heycam.core.designsystem.ReportBottomBar
 import heycam.core.model.DocumentId
 import heycam.core.model.PageEdits
@@ -246,7 +243,7 @@ internal fun ReviewScreen(
                 }
             },
             snackbarHost = {
-                SnackbarHost(snackbar) { Snackbar(it, shape = RectangleShape, containerColor = Paper.ink, contentColor = Paper.onInk) }
+                SnackbarHost(snackbar) { Snackbar(it, shape = HeycamShapes.field, containerColor = Paper.ink, contentColor = Paper.onInk) }
             },
         ) { inner ->
             if (sideBySide) {
@@ -270,12 +267,12 @@ internal fun ReviewScreen(
     if (confirmDiscard) {
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
-            shape = RectangleShape,
+            shape = HeycamShapes.dialog,
             containerColor = Paper.paper,
             title = { Text(pluralStringResource(R.plurals.scan_discard_title, pages.size, pages.size), style = Type.title, color = Paper.ink) },
             confirmButton = {
                 TextButton(onClick = { confirmDiscard = false; callbacks.onDiscard() }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.scan_discard), color = Paper.accent)
+                    Text(stringResource(R.string.scan_discard), color = Paper.danger)
                 }
             },
             dismissButton = {
@@ -288,7 +285,7 @@ internal fun ReviewScreen(
     if (showTip) {
         AlertDialog(
             onDismissRequest = { showTip = false },
-            shape = RectangleShape,
+            shape = HeycamShapes.dialog,
             containerColor = Paper.paper,
             text = { Text(stringResource(R.string.scan_photo_tip), style = Type.body, color = Paper.ink) },
             confirmButton = {
@@ -369,13 +366,13 @@ private fun PagePreview(page: StagedPage, edits: PageEdits, maxPx: Int, preview:
                 bitmap,
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.fitInside(bitmap, maxWidth, maxHeight).border(1.dp, Paper.line),
+                modifier = Modifier.fitInside(bitmap, maxWidth, maxHeight).border(1.dp, Paper.rule),
             )
         }
     }
 }
 
-/** Original · Auto · Grey · B&W, each a live preview of the current page. */
+/** Original · Auto · Lighten · Grey · B&W · Whiteboard, each a live preview of the current page. */
 @Composable
 private fun FilterStrip(
     page: StagedPage,
@@ -391,7 +388,7 @@ private fun FilterStrip(
             .selectableGroup()
             .padding(horizontal = 12.dp, vertical = 8.dp),
         // Each choice is as wide as its name needs (never narrower than its picture), so names never run together.
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         ReviewFilters.forEach { filter ->
             val selected = page.edits.filter == filter
@@ -406,7 +403,9 @@ private fun FilterStrip(
                     Modifier
                         .clearAndSetSemantics {}
                         .padding(4.dp)
-                        .then(if (selected) Modifier.border(2.dp, Paper.ink).padding(4.dp) else Modifier.padding(4.dp)),
+                        .then(if (selected) Modifier.border(2.dp, Paper.ink, HeycamShapes.field) else Modifier)
+                        .padding(6.dp)
+                        .clip(HeycamShapes.thumb),
                 ) {
                     PagePreview(page, page.edits.copy(filter = filter), thumbPx, preview, Modifier.size(56.dp, FILTER_THUMB_HEIGHT))
                 }
@@ -416,7 +415,7 @@ private fun FilterStrip(
                         Spacer(Modifier.width(2.dp))
                     }
                     Text(
-                        label.toUpperCase(Locale.current),
+                        label,
                         style = Type.modeLabel,
                         color = if (selected) Paper.accent else Paper.ink,
                         maxLines = 1,
@@ -475,7 +474,7 @@ private fun AddPageButton(state: ReviewUiState, callbacks: ReviewCallbacks, fill
         OutlinedButton(
             onClick = { addOpen = true },
             enabled = idle,
-            shape = RoundedCornerShape(2.dp),
+            shape = HeycamShapes.button,
             border = BorderStroke(1.dp, if (idle) Paper.ink else Paper.rule),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = Paper.ink),
             modifier = width.heightIn(min = 56.dp),
@@ -504,7 +503,7 @@ private fun SaveButton(state: ReviewUiState, callbacks: ReviewCallbacks, modifie
     Button(
         onClick = callbacks.onSave,
         enabled = state.busy == ReviewBusy.IDLE && state.pages.isNotEmpty(),
-        shape = RoundedCornerShape(2.dp),
+        shape = HeycamShapes.button,
         colors = ButtonDefaults.buttonColors(containerColor = Paper.ink, contentColor = Paper.onInk),
         modifier = modifier.heightIn(min = 56.dp),
     ) {
@@ -522,6 +521,7 @@ internal val PageFilter.label: Int
     get() = when (this) {
         PageFilter.ORIGINAL -> R.string.scan_filter_original
         PageFilter.AUTO -> R.string.scan_filter_auto
+        PageFilter.LIGHTEN -> R.string.scan_filter_lighten
         PageFilter.GRAYSCALE -> R.string.scan_filter_grey
         PageFilter.BLACK_WHITE -> R.string.scan_filter_bw
         PageFilter.WHITEBOARD -> R.string.scan_filter_whiteboard

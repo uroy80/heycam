@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
@@ -53,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import heycam.core.designsystem.HeycamShapes
 import heycam.core.designsystem.SectionHeader
 import heycam.core.model.DocumentId
 import heycam.core.model.SearchHit
@@ -111,7 +111,7 @@ internal fun SearchScreen(
                         trailingIcon = if (query.isNotEmpty()) {
                             { InkIconButton(R.drawable.library_ic_close, stringResource(R.string.library_clear), { onQueryChange("") }) }
                         } else null,
-                        shape = RoundedCornerShape(2.dp),
+                        shape = HeycamShapes.field,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = Paper.ink,
                             unfocusedBorderColor = Paper.line,
@@ -122,7 +122,7 @@ internal fun SearchScreen(
                         modifier = Modifier.weight(1f).focusRequester(focus),
                     )
                 }
-                HorizontalDivider(thickness = 1.dp, color = Paper.ink)
+                HorizontalDivider(thickness = 1.dp, color = Paper.rule)
             }
         },
     ) { inner ->

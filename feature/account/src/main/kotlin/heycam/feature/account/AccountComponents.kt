@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
@@ -43,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import heycam.core.common.SiteLinks
 import heycam.core.designsystem.Heycam
 import heycam.core.designsystem.HeycamIcons
+import heycam.core.designsystem.HeycamShapes
 import heycam.core.designsystem.HeycamSize
 import heycam.core.designsystem.focusRing
 
@@ -63,7 +63,7 @@ internal fun GoogleButton(onClick: () -> Unit, modifier: Modifier = Modifier, en
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(4.dp),
+        shape = HeycamShapes.button,
         border = BorderStroke(1.dp, outline),
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = fill,
@@ -123,13 +123,13 @@ internal fun ErrorLine(text: String, modifier: Modifier = Modifier) {
     val firstLine = with(LocalDensity.current) { style.lineHeight.toDp() }
     Row(modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.Top) {
         Box(Modifier.height(firstLine), contentAlignment = Alignment.Center) {
-            Icon(HeycamIcons.Error, contentDescription = null, tint = c.accent, modifier = Modifier.size(16.dp))
+            Icon(HeycamIcons.Error, contentDescription = null, tint = c.danger, modifier = Modifier.size(16.dp))
         }
         Spacer(Modifier.width(8.dp))
         Text(
             text,
             style = style,
-            color = c.accent,
+            color = c.danger,
             modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
         )
     }

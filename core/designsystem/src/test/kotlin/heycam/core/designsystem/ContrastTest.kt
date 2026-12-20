@@ -1,6 +1,7 @@
 package heycam.core.designsystem
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
@@ -33,16 +34,24 @@ class ContrastTest {
                 check(c, "ink2 on $ground", c.ink2, bg, 4.5)
                 check(c, "muted on $ground", c.muted, bg, 4.5)
                 check(c, "accent on $ground", c.accent, bg, 4.5)
+                check(c, "danger on $ground", c.danger, bg, 4.5)
             }
             check(c, "onInk on ink (primary button, snackbar, reversed segment)", c.onInk, c.ink, 4.5)
-            check(c, "onInk on accent (pressed button, delete target)", c.onInk, c.accent, 4.5)
-            check(c, "ink on accentWash (error banner, selected row)", c.ink, c.accentWash, 4.5)
-            check(c, "accent on accentWash (Retry in an error banner)", c.accent, c.accentWash, 4.5)
+            check(c, "onInk on accent (check of a selected row)", c.onInk, c.accent, 4.5)
+            check(c, "onInk on danger (destructive button, delete target)", c.onInk, c.danger, 4.5)
+            check(c, "danger on dangerWash (Retry in an error banner)", c.danger, c.dangerWash, 4.5)
+            check(c, "ink on dangerWash (error banner)", c.ink, c.dangerWash, 4.5)
+            c.sky.forEachIndexed { i, sky -> check(c, "ink on the sky, colour $i", c.ink, sky, 4.5) }
+            c.sky.forEachIndexed { i, sky -> check(c, "ink on a card's foot over the sky, colour $i", c.ink, c.cardFoot.compositeOver(sky), 4.5) }
+            c.discs.forEachIndexed { i, disc -> check(c, "icon on disc $i", c.ink, disc, 3.0) }
+            check(c, "ink on accentWash (selected row)", c.ink, c.accentWash, 4.5)
+            check(c, "accent on accentWash", c.accent, c.accentWash, 4.5)
             check(c, "muted on accentWash (meta line of a selected row)", c.muted, c.accentWash, 4.5)
             check(c, "warn on paper", c.warn, c.paper, 4.5)
             check(c, "warn on warnWash", c.warn, c.warnWash, 4.5)
             check(c, "success on paper", c.success, c.paper, 4.5)
             val inverseAccent = if (c.isDark) DayPaperColors.accent else NightInkColors.accent
+            check(c, "the other theme's danger on ink (error snackbar)", if (c.isDark) DayPaperColors.danger else NightInkColors.danger, c.ink, 3.0)
             check(c, "the other edition's accent on ink (snackbar action)", inverseAccent, c.ink, 4.5)
         }
     }

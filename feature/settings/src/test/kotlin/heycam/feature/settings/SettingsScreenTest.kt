@@ -167,8 +167,8 @@ class SettingsScreenTest {
     fun themeIsARadioGroup() {
         show(loaded)
         radio("System").assertIsSelected()
-        radio("Night ink").performClick()
-        radio("Night ink").assertIsSelected()
+        radio("Dark").performClick()
+        radio("Dark").assertIsSelected()
         radio("System").assertIsNotSelected()
         assertThat(calls).containsExactly("theme NIGHT_INK")
     }
@@ -176,7 +176,7 @@ class SettingsScreenTest {
     @Test
     fun scanningChoices() {
         show(loaded)
-        rule.onAllNodes(isRadio("Original"))[0].assertIsSelected() // the filter; the size row has one too
+        rule.onAllNodes(isRadio("Auto"))[0].assertIsSelected()
         radio("B&W").performClick()
         rule.onNodeWithText("Read text automatically").performScrollTo()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))

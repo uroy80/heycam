@@ -6,36 +6,43 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Scaffold
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -48,6 +55,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import heycam.core.designsystem.Flag
+import heycam.core.designsystem.Heycam
+import heycam.core.designsystem.HeycamShapes
 import heycam.core.designsystem.Kicker
 import heycam.core.designsystem.SectionHeader
 import heycam.core.model.DocumentId
@@ -67,11 +76,13 @@ import heycam.feature.library.contents.RowActions
 import heycam.feature.library.contents.SelectionBar
 import heycam.feature.library.contents.rememberContentsDialogs
 import heycam.feature.library.contents.rowDescription
+import heycam.feature.library.ui.BottomBarInsets
 import heycam.feature.library.ui.InkTextButton
 import heycam.feature.library.ui.LibraryFormat
 import heycam.feature.library.ui.Paper
 import heycam.feature.library.ui.ScreenInsets
 import heycam.feature.library.ui.Thumb
+import heycam.feature.library.ui.TopBarInsets
 import heycam.feature.library.ui.Type
 import java.time.LocalDate
 
@@ -100,7 +111,7 @@ internal data class HomeCallbacks(
 
 @Composable
 internal fun HomeDestination(
-    toolsTab: @Composable () -> Unit,
+    toolWheel: @Composable (hub: @Composable BoxScope.() -> Unit) -> Unit,
     scanStatus: @Composable () -> Unit,
     onSearch: () -> Unit,
     onSettings: () -> Unit,
@@ -118,7 +129,7 @@ internal fun HomeDestination(
     HomeScreen(
         state = state,
         today = LocalDate.now(),
-        toolsTab = toolsTab,
+        toolWheel = toolWheel,
         scanStatus = scanStatus,
         snackbar = snackbar,
         callbacks = HomeCallbacks(
@@ -144,15 +155,21 @@ internal fun HomeDestination(
     )
 }
 
-/** Below this window height (a phone on its side) the masthead, dateline and tabs scroll away with the contents. */
+/** Below this window height (a phone on its side) the greeting and the wheel stand side by side. */
 internal val CompactHeight = 480.dp
 
-/** Home / Contents (S1) and its first-run state (S2). */
+/** With documents, the sky takes this share of the window and the sheet shows under it; without, all of it. */
+private const val SKY_SHARE = 0.66f
+
+/**
+ * Home: a greeting and the tool wheel on a pastel sky (S1), and the documents on a sheet that scrolls up over it.
+ * Without documents the sky fills the window (S2). [toolWheel] is drawn by :feature:tools around our search hub.
+ */
 @Composable
 internal fun HomeScreen(
     state: HomeUiState,
     today: LocalDate,
-    toolsTab: @Composable () -> Unit,
+    toolWheel: @Composable (hub: @Composable BoxScope.() -> Unit) -> Unit,
     scanStatus: @Composable () -> Unit,
     snackbar: SnackbarHostState,
     callbacks: HomeCallbacks,
@@ -160,10 +177,8 @@ internal fun HomeScreen(
 ) {
     val context = LocalContext.current
     val format = remember(context) { LibraryFormat(context) }
-    var tab by rememberSaveable { mutableStateOf(HomeTab.CONTENTS) }
     val selecting = state.selection.isNotEmpty()
     BackHandler(enabled = selecting) { callbacks.onClearSelection() }
-    BackHandler(enabled = !selecting && tab == HomeTab.TOOLS) { tab = HomeTab.CONTENTS }
 
     val rowActions = RowActions(
         onOpen = { callbacks.onOpenDocument(it.id) },
@@ -173,71 +188,76 @@ internal fun HomeScreen(
         onRename = { dialogs.rename(it) },
         onDelete = { callbacks.onTrash(listOf(it.id)) },
     )
-    val column = Modifier.fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 640.dp)
+    val list = rememberLazyListState()
+    val colors = Heycam.colors
+    val corner = with(LocalDensity.current) { 28.dp.toPx() }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(colors.paper)) {
         val compact = maxHeight < CompactHeight
-        // Masthead, dateline, tabs and the scanner bar: pinned on top, or in a short window the head of the list.
-        val chrome: @Composable () -> Unit = {
-            if (compact && !selecting) {
-                Masthead(callbacks.onSearch, callbacks.onSettings, column, padForBars = false)
-                Dateline(state.stats, format.dateline(today), format.datelineSpoken(today), column, backup = state.backup)
+        val skyHeight = if (state.isEmpty || !state.loaded || compact) maxHeight else maxHeight * SKY_SHARE
+        val scrolledPastSky by remember(list) { derivedStateOf { list.firstVisibleItemIndex > 0 } }
+        LazyColumn(
+            state = list,
+            contentPadding = PaddingValues(bottom = if (state.isEmpty) 0.dp else 100.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                // The sky stays put; the sheet is drawn under the rows, from wherever the sky's item ends.
+                .drawBehind {
+                    val sky = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }
+                    val edge = sky?.let { (it.offset + it.size).toFloat() } ?: 0f
+                    if (sky == null) return@drawBehind
+                    drawRect(Brush.linearGradient(colors.sky, Offset(size.width * 0.1f, 0f), Offset(size.width * 0.3f, sky.size.toFloat())))
+                    if (!state.isEmpty && state.loaded) {
+                        drawRoundRect(colors.paper, Offset(0f, edge), Size(size.width, size.height + corner), CornerRadius(corner))
+                    }
+                },
+        ) {
+            item(key = "sky") {
+                Sky(
+                    compact = compact,
+                    toolWheel = toolWheel,
+                    scanStatus = scanStatus,
+                    callbacks = callbacks,
+                    padForNavigation = state.isEmpty || !state.loaded,
+                    modifier = Modifier.heightIn(min = skyHeight),
+                )
             }
-            if (!selecting) {
-                HomeTabs(tab, { tab = it }, column) {
-                    if (tab == HomeTab.CONTENTS) {
-                        if (!state.isEmpty) SortControl(state.sort, callbacks.onSort)
-                        ContentsMenu(onNewFolder = { dialogs.newFolder = true }, onTrash = callbacks.onOpenTrash)
+            if (state.loaded && !state.isEmpty) {
+                item(key = "header") {
+                    Column(Column640) {
+                        LibraryHeader(
+                            stats = state.stats,
+                            backup = state.backup,
+                            sort = state.sort,
+                            onSort = callbacks.onSort,
+                            onNewFolder = { dialogs.newFolder = true },
+                            onTrash = callbacks.onOpenTrash,
+                        )
                     }
                 }
+                contents(state, format, today, rowActions, callbacks.onOpenFolder)
             }
-            Box(column) { scanStatus() }
         }
-        val chromeScrolls = compact && tab == HomeTab.CONTENTS && state.loaded
-
-        Scaffold(
-            containerColor = Paper.paper,
-            contentWindowInsets = ScreenInsets,
-            topBar = {
-                if (selecting) {
-                    SelectionBar(
-                        selected = state.selected,
-                        onClose = callbacks.onClearSelection,
-                        onPin = { callbacks.onTogglePinned(state.selected) },
-                        onMove = { dialogs.move(state.selection) },
-                        onShare = { callbacks.onExport(state.selection.toList()) },
-                        onDelete = { callbacks.onTrash(state.selection.toList()) },
-                    )
-                } else if (!compact) {
-                    Column(Modifier.background(Paper.paper)) {
-                        Masthead(callbacks.onSearch, callbacks.onSettings, column)
-                        Dateline(state.stats, format.dateline(today), format.datelineSpoken(today), column, backup = state.backup)
-                    }
-                }
-            },
-            bottomBar = { if (state.loaded && !state.isEmpty && !selecting) ScanBar(callbacks.onImport, callbacks.onScan, column) },
-            snackbarHost = { LibrarySnackbarHost(snackbar) },
-        ) { inner ->
-            Column(Modifier.padding(inner).consumeWindowInsets(inner).fillMaxSize()) {
-                if (!chromeScrolls) chrome()
-                when {
-                    tab == HomeTab.TOOLS -> Box(Modifier.weight(1f).then(column)) { toolsTab() }
-                    !state.loaded -> Spacer(Modifier.weight(1f))
-                    state.isEmpty -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                        if (chromeScrolls) chrome()
-                        FirstRun(callbacks.onScan, callbacks.onImport, column)
-                    }
-                    else -> ContentsList(
-                        state = state,
-                        format = format,
-                        today = today,
-                        actions = rowActions,
-                        onOpenFolder = callbacks.onOpenFolder,
-                        header = if (chromeScrolls) chrome else null,
-                        modifier = Modifier.weight(1f).then(column),
-                    )
-                }
-            }
+        if (scrolledPastSky) {
+            // Rows scroll under the status bar without running into its clock.
+            Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(ScreenInsets).background(colors.paper))
+        }
+        if (selecting) {
+            SelectionBar(
+                selected = state.selected,
+                onClose = callbacks.onClearSelection,
+                onPin = { callbacks.onTogglePinned(state.selected) },
+                onMove = { dialogs.move(state.selection) },
+                onShare = { callbacks.onExport(state.selection.toList()) },
+                onDelete = { callbacks.onTrash(state.selection.toList()) },
+            )
+        }
+        Column(
+            Modifier.align(Alignment.BottomCenter).windowInsetsPadding(BottomBarInsets),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            LibrarySnackbarHost(snackbar)
+            if (scrolledPastSky && !selecting && !state.isEmpty) ScanButton(callbacks.onScan)
         }
     }
     ContentsDialogs(
@@ -250,35 +270,72 @@ internal fun HomeScreen(
     )
 }
 
+/** The content column: the whole width on phones, 640 dp in the middle of wide screens. */
+private val Column640 = Modifier.fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 640.dp)
+
 @Composable
-private fun ContentsList(
+private fun Sky(
+    compact: Boolean,
+    toolWheel: @Composable (hub: @Composable BoxScope.() -> Unit) -> Unit,
+    scanStatus: @Composable () -> Unit,
+    callbacks: HomeCallbacks,
+    padForNavigation: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val hub: @Composable BoxScope.() -> Unit = { SearchHub(callbacks.onSearch) }
+    Column(
+        modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(if (padForNavigation) ScreenInsets else TopBarInsets),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column {
+            HomeHeader(callbacks.onSettings)
+            Box(Column640.padding(horizontal = 16.dp)) { scanStatus() }
+        }
+        if (compact) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Greeting(Modifier.weight(1f).padding(horizontal = 16.dp))
+                Box(Modifier.weight(1.2f)) { toolWheel(hub) }
+            }
+        } else {
+            Greeting(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp))
+            toolWheel(hub)
+        }
+    }
+}
+
+/** The latest scan as a lead, then pinned documents, folders as sections, and loose documents. */
+private fun LazyListScope.contents(
     state: HomeUiState,
     format: LibraryFormat,
     today: LocalDate,
     actions: RowActions,
     onOpenFolder: (FolderId) -> Unit,
-    header: (@Composable () -> Unit)?,
-    modifier: Modifier,
 ) {
     val selecting = state.selection.isNotEmpty()
-    val sectionPadding = Modifier.padding(horizontal = 16.dp)
-    LazyColumn(modifier, contentPadding = PaddingValues(bottom = 16.dp)) {
-        if (header != null) item(key = "chrome") { Column { header() } }
-        state.latest?.let { latest ->
-            item(key = "lead") {
+    val sectionPadding = Modifier.padding(start = 20.dp, end = 16.dp, top = 10.dp)
+    fun rows(documents: List<DocumentSummary>) = items(documents, key = { "d${it.id.value}" }) {
+        Column(Column640) {
+            DocumentRow(it, format, today, it.id in state.selection, selecting, actions, notBackedUp = it.id in state.notBackedUp)
+        }
+    }
+    state.latest?.let { latest ->
+        item(key = "lead") {
+            Column(Column640) {
                 LeadStory(latest, state.latestFolder, format, today, latest.id in state.selection, selecting, actions, latest.id in state.notBackedUp)
             }
         }
-        if (state.pinned.isNotEmpty()) {
-            item(key = "pinned") {
-                SectionHeader(stringResource(R.string.library_pinned), sectionPadding, count = state.pinned.size)
-            }
-            items(state.pinned, key = { "d${it.id.value}" }) {
-                DocumentRow(it, format, today, it.id in state.selection, selecting, actions, notBackedUp = it.id in state.notBackedUp)
-            }
+    }
+    if (state.pinned.isNotEmpty()) {
+        item(key = "pinned") {
+            Column(Column640) { SectionHeader(stringResource(R.string.library_pinned), sectionPadding, count = state.pinned.size) }
         }
-        state.sections.forEach { section ->
-            item(key = "f${section.folder.id.value}") {
+        rows(state.pinned)
+    }
+    state.sections.forEach { section ->
+        item(key = "f${section.folder.id.value}") {
+            Column(Column640) {
                 SectionHeader(
                     text = section.folder.name,
                     modifier = sectionPadding,
@@ -288,25 +345,21 @@ private fun ContentsList(
                     onClick = { onOpenFolder(section.folder.id) },
                 )
             }
-            items(section.preview, key = { "d${it.id.value}" }) {
-                DocumentRow(it, format, today, it.id in state.selection, selecting, actions, notBackedUp = it.id in state.notBackedUp)
+        }
+        rows(section.preview)
+    }
+    if (state.documents.isNotEmpty()) {
+        if (state.pinned.isNotEmpty() || state.sections.isNotEmpty()) {
+            item(key = "loose") {
+                Column(Column640) { SectionHeader(stringResource(R.string.library_other_documents), sectionPadding, count = state.documents.size) }
             }
         }
-        if (state.documents.isNotEmpty()) {
-            if (state.pinned.isNotEmpty() || state.sections.isNotEmpty()) {
-                item(key = "loose") {
-                    SectionHeader(stringResource(R.string.library_documents), sectionPadding, count = state.documents.size)
-                }
-            }
-            items(state.documents, key = { "d${it.id.value}" }) {
-                DocumentRow(it, format, today, it.id in state.selection, selecting, actions, notBackedUp = it.id in state.notBackedUp)
-            }
-        }
+        rows(state.documents)
     }
 }
 
 /**
- * The newest document as the front-page lead: kicker, big thumb, serif headline, Open · Share. TalkBack hears the
+ * The newest document on a card of its own: label, big picture, title, Open · Share. TalkBack hears the
  * story once, as one node with the row actions; Open and Share stay their own buttons.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -330,7 +383,9 @@ private fun LeadStory(
     Column(
         Modifier
             .fillMaxWidth()
-            .background(if (selected) Paper.accentWash else Paper.paper)
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .clip(HeycamShapes.card)
+            .background(if (selected) Paper.accentWash else Heycam.colors.sheet)
             .combinedClickable(
                 onClickLabel = stringResource(R.string.library_open),
                 onLongClickLabel = selectLabel,
@@ -361,7 +416,7 @@ private fun LeadStory(
                     Spacer(Modifier.height(6.dp))
                     Text(
                         listOf(
-                            stringResource(R.string.library_pp_short, doc.pageCount),
+                            format.pages(doc.pageCount),
                             format.stamp(doc.updatedAt, today),
                             format.size(doc.storedBytes),
                         ).joinToString(" · "),

@@ -35,6 +35,7 @@
     <string name="scan_next_page">Next page</string>
     <string name="scan_filter_original">Original</string>
     <string name="scan_filter_auto">Auto</string>
+    <string name="scan_filter_lighten">Lighten</string>
     <string name="scan_filter_grey">Grey</string>
     <string name="scan_filter_bw">B&amp;W</string>
     <string name="scan_filter_whiteboard">Whiteboard</string>

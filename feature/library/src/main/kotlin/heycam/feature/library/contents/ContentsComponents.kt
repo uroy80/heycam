@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +47,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import heycam.core.designsystem.Flag
+import heycam.core.designsystem.HeycamShapes
 import heycam.core.model.DocumentId
 import heycam.core.model.DocumentSummary
 import heycam.core.model.Folder
@@ -131,7 +131,7 @@ internal fun DocumentRow(
             Box {
                 Thumb(doc.coverThumbPath, doc.updatedAt, 44.dp, 60.dp)
                 if (selected) {
-                    Box(Modifier.size(44.dp, 60.dp).background(Paper.ink.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(44.dp, 60.dp).background(Paper.ink.copy(alpha = 0.55f), HeycamShapes.thumb), contentAlignment = Alignment.Center) {
                         Icon(painterResource(R.drawable.library_ic_check), null, tint = Paper.onInk, modifier = Modifier.size(24.dp))
                     }
                 }
@@ -162,10 +162,9 @@ internal fun DocumentRow(
             Spacer(Modifier.width(12.dp))
             Column(horizontalAlignment = Alignment.End) {
                 Text("${doc.pageCount}", style = Type.folio, color = Paper.ink)
-                Text(stringResource(R.string.library_pp), style = Type.kicker, color = Paper.muted)
+                Text(pluralStringResource(R.plurals.library_pages_unit, doc.pageCount), style = Type.kicker, color = Paper.muted)
             }
         }
-        HorizontalDivider(thickness = 1.dp, color = Paper.rule)
     }
 }
 
@@ -189,7 +188,6 @@ internal fun FolderRow(folder: Folder, onOpen: (Folder) -> Unit, modifier: Modif
             Text("${folder.documentCount}", style = Type.figure, color = Paper.muted)
             Icon(painterResource(R.drawable.library_ic_chevron_right), null, tint = Paper.muted, modifier = Modifier.padding(start = 4.dp).size(20.dp))
         }
-        HorizontalDivider(thickness = 1.dp, color = Paper.rule)
     }
 }
 
@@ -219,9 +217,9 @@ internal fun SelectionBar(
             InkIconButton(R.drawable.library_ic_pin, stringResource(if (unpin) R.string.library_unpin else R.string.library_pin), onPin)
             InkIconButton(R.drawable.library_ic_move, stringResource(R.string.library_move), onMove)
             InkIconButton(R.drawable.library_ic_share, stringResource(R.string.library_share), onShare)
-            InkIconButton(R.drawable.library_ic_delete, stringResource(R.string.library_delete), onDelete, tint = Paper.accent)
+            InkIconButton(R.drawable.library_ic_delete, stringResource(R.string.library_delete), onDelete, tint = Paper.danger)
         }
-        HorizontalDivider(thickness = 1.dp, color = Paper.ink)
+        HorizontalDivider(thickness = 1.dp, color = Paper.rule)
     }
 }
 
@@ -231,7 +229,7 @@ internal fun LibrarySnackbarHost(state: SnackbarHostState, modifier: Modifier = 
     SnackbarHost(state, modifier.widthIn(max = 640.dp)) { data ->
         Snackbar(
             data,
-            shape = RectangleShape,
+            shape = HeycamShapes.field,
             containerColor = Paper.ink,
             contentColor = Paper.onInk,
             actionColor = MaterialTheme.colorScheme.inversePrimary,

@@ -24,16 +24,10 @@
         <item quantity="one">%d doc</item>
         <item quantity="other">%d docs</item>
     </plurals>
-    <plurals name="library_pp">
-        <item quantity="one">%d pp</item>
-        <item quantity="other">%d pp</item>
-    </plurals>
     <plurals name="library_documents_spoken">
         <item quantity="one">%d document</item>
         <item quantity="other">%d documents</item>
     </plurals>
-    <string name="library_tab_contents">Contents</string>
-    <string name="library_tab_tools">Tools</string>
 
     <!-- Sort and menus -->
     <string name="library_sort_recent">Recent</string>
@@ -49,6 +43,8 @@
     <string name="library_latest">Latest</string>
     <string name="library_pinned">Pinned</string>
     <string name="library_documents">Documents</string>
+    <string name="library_other_documents">Everything else</string>
+    <string name="library_greeting">Hi there, what are we scanning today?</string>
     <string name="library_contents">Contents</string>
     <string name="library_open">Open</string>
     <string name="library_open_folder">Open folder</string>
@@ -70,8 +66,10 @@
     <string name="library_flag_text">Text</string>
     <!-- A document with pages the full backup cannot take (account-sync design §5.9). -->
     <string name="library_flag_not_backed_up">Not backed up</string>
-    <string name="library_pp">pp</string>
-    <string name="library_pp_short">%1$d pp</string>
+    <plurals name="library_pages_unit">
+        <item quantity="one">page</item>
+        <item quantity="other">pages</item>
+    </plurals>
     <plurals name="library_pages">
         <item quantity="one">%d page</item>
         <item quantity="other">%d pages</item>

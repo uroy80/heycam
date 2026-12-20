@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -42,11 +43,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -121,7 +122,8 @@ internal fun HeycamSnackbar(data: SnackbarData) {
     val c = Heycam.colors
     val visuals = data.visuals
     val isError = (visuals as? HeycamSnackbarVisuals)?.isError == true
-    // The action uses the other edition's red, which reads on ink in both themes.
+    // The other theme's colours read on ink in both themes.
+    val inverseDanger = if (c.isDark) DayPaperColors.danger else NightInkColors.danger
     val inverseAccent = if (c.isDark) DayPaperColors.accent else NightInkColors.accent
     Row(
         Modifier
@@ -129,12 +131,13 @@ internal fun HeycamSnackbar(data: SnackbarData) {
             .widthIn(max = HeycamSize.maxContentWidth)
             .fillMaxWidth()
             .heightIn(min = HeycamSize.buttonLarge)
+            .clip(HeycamShapes.field)
             .background(c.ink)
             .drawBehind {
                 if (isError) {
                     val w = 4.dp.toPx()
                     val x = if (layoutDirection == LayoutDirection.Ltr) w / 2 else size.width - w / 2
-                    drawLine(inverseAccent, Offset(x, 0f), Offset(x, size.height), w)
+                    drawLine(inverseDanger, Offset(x, 0f), Offset(x, size.height), w)
                 }
             }
             .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
@@ -152,7 +155,7 @@ internal fun HeycamSnackbar(data: SnackbarData) {
 /* ───────────────────────────── dialog and sheets ───────────────────────────── */
 
 /**
- * A square dialog with a 3 dp ink rule on top: serif title, optional one-line [text] or [content], then a dismiss
+ * A rounded dialog: title, optional one-line [text] or [content], then a dismiss
  * TextButton and a confirm PrimaryButton. The dismiss button calls [onDismiss] when it is an answer of its own
  * ("Export without text" beside "Wait"); otherwise it does what Back and a tap outside do, [onDismissRequest]. The
  * buttons wrap onto a second line when they do not fit side by side.
@@ -191,9 +194,7 @@ internal fun DialogCard(
         modifier
             .widthIn(max = 560.dp)
             .fillMaxWidth()
-            .background(c.paper)
-            .border(HeycamSize.hair, c.ink)
-            .drawBehind { topRule(c.ink) }
+            .background(c.paper, HeycamShapes.dialog)
             .semantics { paneTitle = title }
             .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 16.dp),
     ) {
@@ -219,13 +220,8 @@ internal fun DialogCard(
     }
 }
 
-private fun DrawScope.topRule(color: Color) {
-    val w = HeycamSize.ruleThick.toPx()
-    drawLine(color, Offset(0f, w / 2), Offset(size.width, w / 2), w)
-}
-
 /**
- * The inside of a sheet: square paper with a 3 dp ink rule on top, a 32 x 4 dp ink handle, an optional kicker and a
+ * The inside of a sheet: rounded paper, a 32 x 4 dp handle, an optional kicker and a
  * serif title. Use it in [HeycamBottomSheet] or in a dialog destination anchored to the bottom.
  */
 @Composable
@@ -240,8 +236,7 @@ fun SheetFrame(
     Column(
         modifier
             .fillMaxWidth()
-            .background(c.paper)
-            .drawBehind { topRule(c.ink) }
+            .background(c.paper, HeycamShapes.sheet)
             .semantics { paneTitle = title },
     ) {
         if (showHandle) SheetHandle(Modifier.align(Alignment.CenterHorizontally))
@@ -268,7 +263,7 @@ private fun SheetHandle(modifier: Modifier = Modifier) {
         modifier
             .padding(top = 8.dp, bottom = 8.dp)
             .size(32.dp, 4.dp)
-            .background(Heycam.colors.ink)
+            .background(Heycam.colors.line, CircleShape)
             .clearAndSetSemantics {},
     )
 }
@@ -288,7 +283,7 @@ fun HeycamBottomSheet(
         onDismissRequest = onDismissRequest,
         modifier = modifier,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        shape = RectangleShape,
+        shape = HeycamShapes.sheet,
         containerColor = c.paper,
         contentColor = c.ink,
         scrimColor = c.scrim,
@@ -360,7 +355,7 @@ fun LoadBar(modifier: Modifier = Modifier, progress: Float? = null, contentDescr
 /**
  * One short status line on sheet stock: the scanner or text models downloading, text being read, or an error with
  * a way out. [busy] adds the sliding [LoadBar]; a [progress] (0..1) fills it and prints the percentage in mono. An
- * error gets the accent wash, an error icon and a 3 dp accent bar at the start edge. Changes are announced politely.
+ * error gets the danger wash, outline and icon. Changes are announced politely.
  * When the action would leave the line less than half the banner, or more than two lines (large text, a long label),
  * the action moves under the line instead of squeezing it into a narrow column.
  */
@@ -381,15 +376,9 @@ fun StatusBanner(
     Column(
         modifier
             .fillMaxWidth()
-            .background(if (isError) c.accentWash else c.sheet)
-            .border(HeycamSize.hair, if (isError) c.accent else c.rule)
-            .drawBehind {
-                if (isError) {
-                    val w = HeycamSize.ruleThick.toPx()
-                    val x = if (layoutDirection == LayoutDirection.Ltr) w / 2 else size.width - w / 2
-                    drawLine(c.accent, Offset(x, 0f), Offset(x, size.height), w)
-                }
-            },
+            .clip(HeycamShapes.field)
+            .background(if (isError) c.dangerWash else c.sheet)
+            .border(HeycamSize.hair, if (isError) c.danger else c.rule, HeycamShapes.field),
     ) {
         val line = @Composable { withAction: Boolean ->
             Row(
@@ -400,7 +389,7 @@ fun StatusBanner(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (glyph != null) {
-                    Icon(glyph, contentDescription = null, tint = if (isError) c.accent else c.ink, modifier = Modifier.size(20.dp))
+                    Icon(glyph, contentDescription = null, tint = if (isError) c.danger else c.ink, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(10.dp))
                 }
                 Text(
@@ -423,7 +412,7 @@ fun StatusBanner(
                 }
                 if (withAction && actionLabel != null && onAction != null) {
                     Spacer(Modifier.width(8.dp))
-                    TextButton(actionLabel, onAction, color = if (isError) c.accent else c.ink)
+                    TextButton(actionLabel, onAction, color = if (isError) c.danger else c.accent)
                 }
             }
         }
@@ -447,7 +436,7 @@ fun StatusBanner(
                             actionLabel,
                             onAction,
                             modifier = Modifier.align(Alignment.End).padding(end = 8.dp),
-                            color = if (isError) c.accent else c.ink,
+                            color = if (isError) c.danger else c.accent,
                         )
                     }
                 }
@@ -527,9 +516,9 @@ fun EmptyState(
             Spacer(Modifier.height(28.dp))
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            HorizontalDivider(Modifier.weight(1f), thickness = HeycamSize.hair, color = c.ink)
+            HorizontalDivider(Modifier.weight(1f), thickness = HeycamSize.hair, color = c.rule)
             Kicker(kicker, Modifier.padding(horizontal = 12.dp))
-            HorizontalDivider(Modifier.weight(1f), thickness = HeycamSize.hair, color = c.ink)
+            HorizontalDivider(Modifier.weight(1f), thickness = HeycamSize.hair, color = c.rule)
         }
         Spacer(Modifier.height(14.dp))
         Text(

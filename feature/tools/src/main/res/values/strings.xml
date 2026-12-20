@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="tools_scan_to_pdf">Scan to PDF</string>
-    <string name="tools_import_photos">Import photos</string>
-    <string name="tools_compress">Compress a document</string>
-    <string name="tools_extract_text">Extract text</string>
+    <string name="tools_scan_to_pdf">Scan</string>
+    <string name="tools_import_photos">Import</string>
+    <string name="tools_compress">Compress</string>
+    <string name="tools_extract_text">Text</string>
     <string name="tools_print">Print</string>
 
-    <string name="tools_heypdf">More PDF tools on heypdf.edgr.in</string>
+    <string name="tools_heypdf">More</string>
     <string name="tools_heypdf_title" translatable="false">heypdf.edgr.in</string>
     <!-- PLAN P9: the disclosure before the heypdf link opens an outside website (its title is the address). -->
     <string name="tools_heypdf_disclosure" tools:ignore="Typos">Opens in your browser. Uploads go to heypdf\'s server.</string>

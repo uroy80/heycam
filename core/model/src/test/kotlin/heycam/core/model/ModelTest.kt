@@ -63,7 +63,7 @@ class ModelTest {
     fun defaultsMatchThePlan() {
         val settings = Settings()
         assertThat(settings.trashRetentionDays).isEqualTo(30)
-        assertThat(settings.defaultFilter).isEqualTo(PageFilter.ORIGINAL)
+        assertThat(settings.defaultFilter).isEqualTo(PageFilter.AUTO)
         assertThat(settings.exportDefaults).isEqualTo(ExportOptions())
         assertThat(ExportOptions().size).isEqualTo(SizePreset.STANDARD)
         assertThat(ExportOptions().searchable).isTrue()

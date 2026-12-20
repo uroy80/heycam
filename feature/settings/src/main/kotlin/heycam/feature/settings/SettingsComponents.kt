@@ -27,8 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.intl.Locale
-import androidx.compose.ui.text.toUpperCase
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import heycam.core.designsystem.ArticleTopBar
@@ -78,7 +76,7 @@ internal fun SettingsPage(
 internal fun SectionHead(text: String) {
     val c = Heycam.colors
     Text(
-        text = text.toUpperCase(Locale.current),
+        text = text,
         style = Heycam.type.sectionHead,
         color = c.ink,
         modifier = Modifier
@@ -90,7 +88,7 @@ internal fun SectionHead(text: String) {
             }
             .padding(bottom = 10.dp),
     )
-    HorizontalDivider(thickness = HeycamSize.hair, color = c.ink)
+    HorizontalDivider(thickness = HeycamSize.hair, color = c.rule)
 }
 
 @Composable

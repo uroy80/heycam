@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -41,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -101,14 +104,14 @@ fun PrintedSwitchRow(
         Box(
             Modifier
                 .size(width = 44.dp, height = 26.dp)
-                .background(if (checked) c.ink else c.sheet)
-                .border(1.5.dp, if (enabled) c.ink else c.line),
+                .background(if (checked) c.ink else c.canvas, CircleShape)
+                .border(1.5.dp, if (checked && enabled) c.ink else c.line, CircleShape),
         ) {
             Box(
                 Modifier
                     .offset { IntOffset(thumbX.roundToPx(), 5.dp.roundToPx()) }
                     .size(16.dp)
-                    .background(if (checked) c.onInk else c.muted),
+                    .background(if (checked) c.onInk else c.muted, CircleShape),
             )
         }
     }
@@ -160,7 +163,8 @@ fun SegmentedRow(
                 )
         }
         fun cellModifier(i: Int, on: Boolean): Modifier = Modifier
-            .background(if (on) c.ink else c.sheet)
+            .clip(RoundedCornerShape(11.dp))
+            .background(if (on) c.ink else Color.Transparent)
             .focusRing()
             .selectable(selected = on, enabled = enabled, role = Role.RadioButton, onClick = { onSelect(i) })
             .then(spoken?.get(i)?.let { said -> Modifier.semantics { contentDescription = said } } ?: Modifier)
@@ -174,7 +178,7 @@ fun SegmentedRow(
             Text(options[i], style = if (on) strong else base, color = ink, textAlign = align, maxLines = 2)
         }
         if (stacked) {
-            Column(Modifier.fillMaxWidth().border(HeycamSize.hair, c.line).selectableGroup()) {
+            Column(Modifier.fillMaxWidth().clip(HeycamShapes.field).border(HeycamSize.hair, c.rule, HeycamShapes.field).selectableGroup()) {
                 options.indices.forEach { i ->
                     val on = i == selected
                     val ink = segmentInk(on, enabled)
@@ -198,13 +202,14 @@ fun SegmentedRow(
                 Modifier
                     .fillMaxWidth()
                     .height(IntrinsicSize.Min)
-                    .border(HeycamSize.hair, c.line)
+                    .clip(HeycamShapes.field)
+                    .background(c.canvas)
+                    .padding(3.dp)
                     .selectableGroup(),
             ) {
                 options.indices.forEach { i ->
                     val on = i == selected
                     val ink = segmentInk(on, enabled)
-                    if (i > 0) VerticalDivider(thickness = HeycamSize.hair, color = c.line)
                     Column(
                         cellModifier(i, on)
                             .weight(1f)
@@ -321,7 +326,7 @@ private fun TextFieldBox(
                 }
                 val borderWidth = if (focused || error != null) 2.dp else HeycamSize.hair
                 val borderColor = when {
-                    error != null -> c.accent
+                    error != null -> c.danger
                     focused -> c.ink
                     else -> c.line
                 }
@@ -329,13 +334,13 @@ private fun TextFieldBox(
                     Modifier
                         .fillMaxWidth()
                         .heightIn(min = HeycamSize.textField)
-                        .background(if (error != null) c.accentWash else c.sheet, BroadsheetShapes.extraSmall)
-                        .border(borderWidth, borderColor, BroadsheetShapes.extraSmall)
+                        .background(if (error != null) c.dangerWash else c.sheet, HeycamShapes.field)
+                        .border(borderWidth, borderColor, HeycamShapes.field)
                         .drawBehind {
                             if (error != null) {
                                 val w = HeycamSize.ruleThick.toPx()
                                 val x = if (layoutDirection == LayoutDirection.Ltr) w / 2 else size.width - w / 2
-                                drawLine(c.accent, Offset(x, 0f), Offset(x, size.height), w)
+                                drawLine(Color.Transparent, Offset(x, 0f), Offset(x, size.height), w)
                             }
                         }
                         .padding(horizontal = 14.dp, vertical = if (compactTrailing) 0.dp else 12.dp),
@@ -361,9 +366,9 @@ private fun TextFieldBox(
                 }
                 if (error != null) {
                     Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(HeycamIcons.Error, contentDescription = null, tint = c.accent, modifier = Modifier.size(16.dp))
+                        Icon(HeycamIcons.Error, contentDescription = null, tint = c.danger, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(error, style = Heycam.type.hint, color = c.accent)
+                        Text(error, style = Heycam.type.hint, color = c.danger)
                     }
                 } else if (hint != null) {
                     Text(hint, style = Heycam.type.hint, color = c.muted, modifier = Modifier.padding(top = 6.dp))
@@ -451,8 +456,8 @@ fun PrintedCheckboxRow(
         Box(
             Modifier
                 .size(20.dp)
-                .background(if (checked) c.ink else c.sheet)
-                .border(1.5.dp, if (enabled) c.ink else c.line),
+                .background(if (checked) c.ink else c.sheet, RoundedCornerShape(6.dp))
+                .border(1.5.dp, if (enabled) c.ink else c.line, RoundedCornerShape(6.dp)),
             contentAlignment = Alignment.Center,
         ) {
             if (checked) Icon(HeycamIcons.Check, contentDescription = null, tint = c.onInk, modifier = Modifier.size(16.dp))
@@ -497,7 +502,7 @@ fun FindBar(
                     Text(
                         text = "${if (total == 0) 0 else current} / $total",
                         style = Heycam.type.figure,
-                        color = if (total == 0) c.accent else c.muted,
+                        color = if (total == 0) c.danger else c.muted,
                         modifier = Modifier.semantics {
                             contentDescription = counterDescription
                             liveRegion = LiveRegionMode.Polite

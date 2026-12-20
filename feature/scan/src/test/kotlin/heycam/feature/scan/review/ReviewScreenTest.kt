@@ -16,6 +16,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -144,7 +145,9 @@ class ReviewScreenTest {
         show(state())
         rule.onNodeWithContentDescription("Page 1 of 3, Original").assertHeightIsAtLeast(200.dp)
         rule.onNodeWithText("Save 3 pages").assertIsDisplayed()
-        rule.onNodeWithContentDescription("B&W").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Auto").assertIsDisplayed()
+        // The last filters wait to the side of the strip.
+        rule.onNodeWithContentDescription("Whiteboard").performScrollTo().assertIsDisplayed()
     }
 
     @Test

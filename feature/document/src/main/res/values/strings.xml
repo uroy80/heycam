@@ -122,6 +122,7 @@
     <string name="document_retake">Retake</string>
     <string name="document_filter_original">Original</string>
     <string name="document_filter_auto">Auto</string>
+    <string name="document_filter_lighten">Lighten</string>
     <string name="document_filter_grey">Grey</string>
     <string name="document_filter_bw">B&amp;W</string>
     <string name="document_filter_whiteboard">Whiteboard</string>

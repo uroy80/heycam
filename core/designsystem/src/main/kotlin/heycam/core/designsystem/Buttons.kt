@@ -38,21 +38,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val ButtonShape = BroadsheetShapes.extraSmall
+private val ButtonShape = HeycamShapes.button
 private val ButtonPadding = PaddingValues(horizontal = 18.dp)
 
 /**
- * Ink block with paper type; turns editorial red while pressed (heyp's primary button). [destructive] prints it in
- * editorial red, turning ink while pressed, for an action that cannot be undone (Delete account).
+ * An ink pill, a shade lighter while pressed. [destructive] makes it red, for an action that cannot be undone (Delete account).
  */
 @Composable
 fun PrimaryButton(
@@ -72,7 +69,11 @@ fun PrimaryButton(
         interactionSource = source,
         shape = ButtonShape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = if (pressed != destructive) c.accent else c.ink,
+            containerColor = when {
+                pressed -> c.ink2
+                destructive -> c.danger
+                else -> c.ink
+            },
             contentColor = c.onInk,
             disabledContainerColor = c.rule,
             disabledContentColor = c.muted,
@@ -142,7 +143,7 @@ private fun ButtonLabel(text: String, icon: ImageVector?, large: Boolean) {
     Text(text, style = if (large) style.copy(fontSize = 16.sp) else style, maxLines = 2, overflow = TextOverflow.Ellipsis)
 }
 
-/** An underlined accent link-button (theme.json TextButton): 48 dp tall, underline 3 dp under the baseline. */
+/** An accent text button, 48 dp tall. */
 @Composable
 fun TextButton(
     text: String,
@@ -152,7 +153,6 @@ fun TextButton(
     color: Color = Heycam.colors.accent,
 ) {
     val tint = if (enabled) color else Heycam.colors.muted
-    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     Box(
         modifier = modifier
             .focusRing()
@@ -165,15 +165,6 @@ fun TextButton(
             text = text,
             style = Heycam.type.button.copy(fontSize = 14.sp),
             color = tint,
-            onTextLayout = { layout = it },
-            modifier = Modifier.drawBehind {
-                val l = layout ?: return@drawBehind
-                val stroke = HeycamSize.hair.toPx()
-                for (line in 0 until l.lineCount) {
-                    val y = l.getLineBaseline(line) + 3.dp.toPx()
-                    drawLine(tint, Offset(l.getLineLeft(line), y), Offset(l.getLineRight(line), y), stroke)
-                }
-            },
         )
     }
 }
@@ -275,7 +266,7 @@ fun ScanBar(
         modifier = modifier
             .fillMaxWidth()
             .background(c.paper)
-            .drawBehind { drawLine(c.ink, Offset(0f, 0f), Offset(size.width, 0f), HeycamSize.hair.toPx()) }
+            .drawBehind { drawLine(c.rule, Offset(0f, 0f), Offset(size.width, 0f), HeycamSize.hair.toPx()) }
             .windowInsetsPadding(windowInsets)
             .padding(horizontal = HeycamSize.gutter, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -285,7 +276,7 @@ fun ScanBar(
             modifier = Modifier
                 .focusRing()
                 .size(HeycamSize.scanBar)
-                .border(HeycamSize.hair, c.ink, RectangleShape)
+                .border(HeycamSize.hair, c.ink, HeycamShapes.button)
                 .clickable(role = Role.Button, onClick = onImport),
             contentAlignment = Alignment.Center,
         ) {

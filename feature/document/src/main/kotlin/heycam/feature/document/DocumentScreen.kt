@@ -36,11 +36,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -61,6 +59,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -83,6 +83,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import heycam.core.designsystem.Flag
 import heycam.core.designsystem.HeycamMenu
+import heycam.core.designsystem.HeycamShapes
 import heycam.core.designsystem.Kicker
 import heycam.core.designsystem.ReportBottomBar
 import heycam.core.export.ExportFailure
@@ -390,7 +391,7 @@ internal fun DocumentScreen(
                     // Its height reaches the app shell, so a scan message prints above the bar, not over it.
                     ReportBottomBar {
                         Column(Modifier.background(Paper.paper).windowInsetsPadding(BottomBarInsets)) {
-                            HorizontalDivider(thickness = 1.dp, color = Paper.ink)
+                            HorizontalDivider(thickness = 1.dp, color = Paper.rule)
                             actions(column)
                         }
                     }
@@ -441,7 +442,7 @@ internal fun DocumentScreen(
                         Row(Modifier.fillMaxSize()) {
                             Column(Modifier.width(railWidth).fillMaxHeight().verticalScroll(rememberScrollState())) {
                                 DocumentHeader(state, tab, callbacks, Modifier.fillMaxWidth())
-                                HorizontalDivider(thickness = 1.dp, color = Paper.ink)
+                                HorizontalDivider(thickness = 1.dp, color = Paper.rule)
                                 actions(Modifier.fillMaxWidth())
                             }
                             VerticalDivider(thickness = 1.dp, color = Paper.rule)
@@ -583,17 +584,18 @@ private fun ModelsBanner(models: ModuleState?, onRetry: () -> Unit, modifier: Mo
     }
 }
 
-/** Pages | Text, printed in reverse when chosen. */
+/** Pages | Text; the chosen one is an ink pill. */
 @Composable
 private fun Tabs(tab: DocumentTab, onTab: (DocumentTab) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).border(1.dp, Paper.ink).selectableGroup()) {
+    Row(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clip(HeycamShapes.button).background(Paper.canvas).padding(3.dp).selectableGroup()) {
         DocumentTab.entries.forEach { option ->
             val selected = option == tab
             Row(
                 Modifier
                     .weight(1f)
                     .heightIn(min = 48.dp)
-                    .background(if (selected) Paper.ink else Paper.sheet)
+                    .clip(HeycamShapes.button)
+                    .background(if (selected) Paper.ink else Color.Transparent)
                     .selectable(selected = selected, role = Role.Tab, onClick = { onTab(option) }),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
@@ -637,14 +639,14 @@ private fun DocumentMenu(
             MenuItem(if (pinned) R.string.document_unpin else R.string.document_pin, R.drawable.document_ic_pin) { open = false; onTogglePinned() }
             MenuItem(R.string.document_export, R.drawable.document_ic_share) { open = false; onExport() }
             MenuItem(R.string.document_read_again, R.drawable.document_ic_language) { open = false; onReadAgain() }
-            MenuItem(R.string.document_trash, R.drawable.document_ic_delete, accent = true) { open = false; onTrash() }
+            MenuItem(R.string.document_trash, R.drawable.document_ic_delete, danger = true) { open = false; onTrash() }
         }
     }
 }
 
 @Composable
-private fun MenuItem(label: Int, icon: Int, accent: Boolean = false, onClick: () -> Unit) {
-    val color = if (accent) Paper.accent else Paper.ink
+private fun MenuItem(label: Int, icon: Int, danger: Boolean = false, onClick: () -> Unit) {
+    val color = if (danger) Paper.danger else Paper.ink
     DropdownMenuItem(
         text = { Text(stringResource(label), color = color) },
         leadingIcon = { Icon(painterResource(icon), null, tint = color) },
@@ -678,7 +680,7 @@ private fun AddPageButton(callbacks: DocumentCallbacks, fillWidth: Boolean) {
     Box(width) {
         OutlinedButton(
             onClick = { addOpen = true },
-            shape = RoundedCornerShape(2.dp),
+            shape = HeycamShapes.button,
             border = BorderStroke(1.dp, Paper.ink),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = Paper.ink),
             modifier = width.heightIn(min = 56.dp),
@@ -698,7 +700,7 @@ private fun AddPageButton(callbacks: DocumentCallbacks, fillWidth: Boolean) {
 private fun ExportButton(onExport: () -> Unit, modifier: Modifier) {
     Button(
         onClick = onExport,
-        shape = RoundedCornerShape(2.dp),
+        shape = HeycamShapes.button,
         colors = ButtonDefaults.buttonColors(containerColor = Paper.ink, contentColor = Paper.onInk),
         modifier = modifier.heightIn(min = 56.dp),
     ) {
@@ -748,7 +750,7 @@ private fun CopyAllButton(onCopyAll: () -> Unit, enabled: Boolean, modifier: Mod
     Button(
         onClick = onCopyAll,
         enabled = enabled,
-        shape = RoundedCornerShape(2.dp),
+        shape = HeycamShapes.button,
         colors = ButtonDefaults.buttonColors(containerColor = Paper.ink, contentColor = Paper.onInk),
         modifier = modifier.heightIn(min = 56.dp),
     ) {

@@ -1,5 +1,6 @@
 package heycam.feature.library.home
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -10,11 +11,8 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
@@ -64,10 +62,14 @@ class HomeScreenTest {
         rule.setContent {
             MaterialTheme {
                 AtFontScale(fontScale) {
-                    HomeScreen(state, today, toolsTab = { Text("Tools go here") }, scanStatus = {}, snackbar = SnackbarHostState(), callbacks = callbacks)
+                    HomeScreen(state, today, toolWheel = { hub -> Box { Text("Wheel"); hub() } }, scanStatus = {}, snackbar = SnackbarHostState(), callbacks = callbacks)
                 }
             }
         }
+    }
+
+    private fun scrollTo(description: String) {
+        rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasContentDescription(description, substring = true))
     }
 
     private fun customAction(label: String) = SemanticsMatcher("has custom action $label") { node ->
@@ -75,26 +77,22 @@ class HomeScreenTest {
     }
 
     @Test
-    fun firstRunOffersScanAndImport() {
-        var scanned = false
-        var imported = false
-        show(HomeUiState(loaded = true), HomeCallbacks(onScan = { scanned = true }, onImport = { imported = true }))
-        rule.onNodeWithText("Scan your first page.").assertIsDisplayed()
-        rule.onNodeWithText("Scans stay on this phone").assertDoesNotExist() // owner's copy rule, 2026-10-29
-        rule.onNodeWithText("Scan a document").performClick()
-        rule.onNodeWithText("Import photos").performClick()
-        assertThat(scanned).isTrue()
-        assertThat(imported).isTrue()
-        rule.onNodeWithText("Scan").assertDoesNotExist() // the scan bar waits until there is something to show
+    fun withoutDocumentsTheSkyFillsTheWindow() {
+        show(HomeUiState(loaded = true))
+        rule.onNodeWithText("Hi there,", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Wheel").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Search").assertIsDisplayed()
+        rule.onNodeWithText("Documents").assertDoesNotExist()
+        rule.onNodeWithText("Scan").assertDoesNotExist() // the wheel has it; the floating button waits for a scroll
     }
 
     @Test
-    fun mastheadAndDateline() {
+    fun headerAndHub() {
         var searched = false
         var settings = false
         show(full, HomeCallbacks(onSearch = { searched = true }, onSettings = { settings = true }))
         rule.onNodeWithContentDescription("heycam").assertIsDisplayed()
-        rule.onNodeWithContentDescription("3 documents, 7 pages, Tuesday", substring = true).assertIsDisplayed()
+        rule.onNodeWithContentDescription("3 documents, 7 pages").assertIsDisplayed()
         rule.onNodeWithContentDescription("Search").performClick()
         rule.onNodeWithContentDescription("Settings").performClick()
         assertThat(searched).isTrue()
@@ -102,19 +100,13 @@ class HomeScreenTest {
     }
 
     @Test
-    fun datelineIsSpokenInWords() {
-        show(full.copy(stats = LibraryStats(1, 1, 1_000)))
-        val spoken = rule.onNodeWithContentDescription("1 document, 1 page, ", substring = true)
-            .fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
-        assertThat(spoken).startsWith("1 document, 1 page, ") // no "On this phone" (owner's copy rule, 2026-10-29)
-        assertThat(spoken).doesNotContain("pp")
-        assertThat(spoken).doesNotContain("docs")
-    }
-
-    @Test
-    fun datelineFollowsTheBackup() {
-        show(full.copy(stats = LibraryStats(1, 1, 1_000), backup = BackupState.Working(left = 12)))
-        rule.onNodeWithContentDescription("Backing up · 12 left, 1 document, 1 page", substring = true).assertIsDisplayed()
+    fun scanFloatsOverTheDocumentsOnceTheWheelIsGone() {
+        var scanned = false
+        show(full.copy(documents = (20L..50L).map { summary(it, "Paper $it") }), HomeCallbacks(onScan = { scanned = true }))
+        rule.onNodeWithText("Scan").assertDoesNotExist()
+        scrollTo("Paper 45")
+        rule.onNodeWithText("Scan").performClick()
+        assertThat(scanned).isTrue()
     }
 
     @Test
@@ -124,8 +116,11 @@ class HomeScreenTest {
         val flagged = SemanticsMatcher("ends Not backed up") { node ->
             node.config[SemanticsProperties.ContentDescription].first().endsWith(", Not backed up")
         }
+        scrollTo("Latest: Receipt")
         rule.onNodeWithContentDescription("Latest: Receipt", substring = true).assert(flagged)
+        scrollTo("Old lease")
         rule.onNodeWithContentDescription("Old lease", substring = true).assert(flagged)
+        scrollTo("Passport copy")
         rule.onNodeWithContentDescription("Passport copy", substring = true)
             .assert(SemanticsMatcher("not flagged") { node ->
                 node.config[SemanticsProperties.ContentDescription].none { it.contains("Not backed up") }
@@ -137,12 +132,16 @@ class HomeScreenTest {
         var opened: DocumentId? = null
         var folderOpened = false
         show(full, HomeCallbacks(onOpenDocument = { opened = it }, onOpenFolder = { folderOpened = true }))
+        scrollTo("Latest: Receipt")
         rule.onNodeWithContentDescription("Latest: Receipt", substring = true).assertIsDisplayed()
+        scrollTo("Pinned")
         rule.onNodeWithContentDescription("Pinned").assertIsDisplayed()
+        scrollTo("Bank")
         rule.onNodeWithContentDescription("Bank")
             .assert(SemanticsMatcher("open folder label") { it.config[SemanticsActions.OnClick].label == "Open folder" })
             .performClick()
         assertThat(folderOpened).isTrue()
+        scrollTo("Old lease")
         rule.onNodeWithContentDescription("Old lease", substring = true).performClick()
         assertThat(opened).isEqualTo(DocumentId(1))
     }
@@ -155,10 +154,12 @@ class HomeScreenTest {
         // The title, meta line, flag and kicker are read once, by the story node.
         rule.onAllNodes(hasText("Receipt") or hasContentDescription("Receipt", substring = true)).assertCountEquals(1)
         rule.onAllNodes(hasText("Latest") or hasContentDescription("Latest")).assertCountEquals(0)
+        scrollTo("Latest: Receipt")
         rule.onNodeWithContentDescription("Latest: Receipt", substring = true)
             .assert(customAction("Select")).assert(customAction("Move")).assert(customAction("Rename")).assert(customAction("Delete"))
             .performClick()
         assertThat(opened).isEqualTo(DocumentId(4))
+        scrollTo("Latest: Receipt")
         rule.onNodeWithText("Share").performClick()
         assertThat(shared).containsExactly(DocumentId(4))
     }
@@ -167,6 +168,7 @@ class HomeScreenTest {
     fun rowsCarryTalkBackActions() {
         var trashed: List<DocumentId>? = null
         show(full, HomeCallbacks(onTrash = { trashed = it }))
+        scrollTo("Old lease")
         val row = rule.onNodeWithContentDescription("Old lease", substring = true)
         row.assert(customAction("Select")).assert(customAction("Share")).assert(customAction("Move"))
             .assert(customAction("Rename")).assert(customAction("Delete"))
@@ -179,6 +181,7 @@ class HomeScreenTest {
     fun longPressSelects() {
         var toggled: DocumentId? = null
         show(full, HomeCallbacks(onToggleSelect = { toggled = it }))
+        scrollTo("Old lease")
         rule.onNodeWithContentDescription("Old lease", substring = true).performTouchInput { longClick() }
         assertThat(toggled).isEqualTo(DocumentId(1))
     }
@@ -190,6 +193,7 @@ class HomeScreenTest {
         val selected = full.copy(selection = setOf(DocumentId(1), DocumentId(4)))
         show(selected, HomeCallbacks(onExport = { exported = it }, onClearSelection = { cleared = true }))
         rule.onNodeWithText("2 selected").assertIsDisplayed()
+        scrollTo("Old lease")
         rule.onNodeWithContentDescription("Old lease", substring = true)
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
         rule.onNodeWithContentDescription("Share").performClick()
@@ -199,21 +203,19 @@ class HomeScreenTest {
     }
 
     @Test
-    fun sortMenuAndTools() {
+    fun sortMenu() {
         var sort: SortOrder? = null
         show(full, HomeCallbacks(onSort = { sort = it }))
         rule.onNodeWithContentDescription("Sort: Recent").performClick()
         rule.onNodeWithText("Name").performClick()
         assertThat(sort).isEqualTo(SortOrder.TITLE_ASC)
-        rule.onNodeWithText("Tools").performClick()
-        rule.onNodeWithText("Tools").assertIsSelected()
-        rule.onNodeWithText("Tools go here").assertIsDisplayed()
     }
 
     @Test
     fun overflowOpensTrash() {
         var trash = false
         show(full, HomeCallbacks(onOpenTrash = { trash = true }))
+        scrollTo("More options")
         rule.onNodeWithContentDescription("More options").performClick()
         rule.onNodeWithText("Trash").performClick()
         assertThat(trash).isTrue()
@@ -225,6 +227,7 @@ class HomeScreenTest {
     fun newFolderRefusesANameInUse() {
         var created: String? = null
         show(full, HomeCallbacks(onCreateFolder = { created = it }, loadFolderNames = { setOf("bank") }))
+        scrollTo("More options")
         rule.onNodeWithContentDescription("More options").performClick()
         rule.onNodeWithText("New folder").performClick()
         rule.onNodeWithText("Name").performTextReplacement("BANK")
@@ -244,11 +247,12 @@ class HomeScreenTest {
         rule.setContent {
             HeycamTheme(ThemeMode.NightInk) {
                 HomeScreen(
-                    full, today, toolsTab = {}, scanStatus = {}, snackbar = SnackbarHostState(),
+                    full, today, toolWheel = {}, scanStatus = {}, snackbar = SnackbarHostState(),
                     callbacks = HomeCallbacks(onOpenTrash = { trash = true }, onCreateFolder = { folder = true }),
                 )
             }
         }
+        scrollTo("More options")
         rule.onNodeWithContentDescription("More options").performClick()
         rule.onNodeWithText("New folder").assertIsDisplayed().assertHasClickAction()
         rule.onNodeWithText("Trash").assertIsDisplayed().performClick()
@@ -259,11 +263,10 @@ class HomeScreenTest {
 
     @Test
     @Config(qualifiers = "w308dp-h640dp")
-    fun theLargestDisplaySizeKeepsBothTabsWhole() {
+    fun theLargestDisplaySizeShowsSortAsItsIcon() {
         show(full)
-        val tools = rule.onNodeWithText("Tools").getUnclippedBoundsInRoot()
-        val sort = rule.onNodeWithContentDescription("Sort: Recent").assertWidthIsAtLeast(48.dp).getUnclippedBoundsInRoot()
-        assertThat(tools.right).isAtMost(sort.left)
+        scrollTo("Sort: Recent")
+        rule.onNodeWithContentDescription("Sort: Recent").assertWidthIsAtLeast(48.dp)
         rule.onNodeWithText("Recent").assertDoesNotExist() // the icon alone
     }
 
@@ -271,18 +274,20 @@ class HomeScreenTest {
     @Config(qualifiers = "w360dp-h740dp")
     fun largeFontKeepsTheOverflowMenuAndSort() {
         show(full, fontScale = 2f)
+        scrollTo("More options")
         rule.onNodeWithContentDescription("More options").assertIsDisplayed().assertWidthIsAtLeast(48.dp)
         rule.onNodeWithContentDescription("Sort: Recent").assertIsDisplayed().assertWidthIsAtLeast(48.dp)
-        rule.onNodeWithText("Contents").assertIsDisplayed()
+        rule.onNodeWithText("Documents").assertIsDisplayed()
     }
 
     @Test
     @Config(qualifiers = "w891dp-h411dp-land")
-    fun landscapeScrollsTheMastheadAwayWithTheContents() {
+    fun landscapeScrollsTheSkyAwayWithTheContents() {
         show(full)
         rule.onNodeWithContentDescription("Search").assertIsDisplayed()
         rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasContentDescription("Old lease", substring = true))
+        scrollTo("Old lease")
         rule.onNodeWithContentDescription("Old lease", substring = true).assertIsDisplayed()
-        rule.onNodeWithContentDescription("Search").assertIsNotDisplayed()
+        rule.onNodeWithContentDescription("Search").assertDoesNotExist()
     }
 }

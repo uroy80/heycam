@@ -74,7 +74,7 @@ fun OcrText(
                 if (kicker != null) Kicker(kicker, Modifier.weight(1f))
                 if (figure != null) Text(figure, style = Heycam.type.figure, color = c.muted)
             }
-            HorizontalDivider(thickness = HeycamSize.hair, color = c.ink)
+            HorizontalDivider(thickness = HeycamSize.hair, color = c.rule)
             Spacer(Modifier.height(14.dp))
         }
         SelectionContainer {

@@ -25,14 +25,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.toUpperCase
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Upper-cases for print; TalkBack still gets the sentence-case [text]. */
+/** A small label. TalkBack hears all of it, also when it is cut short. */
 @Composable
 internal fun CapsText(
     text: String,
@@ -42,7 +40,7 @@ internal fun CapsText(
     maxLines: Int = Int.MAX_VALUE,
 ) {
     Text(
-        text = text.toUpperCase(Locale.current),
+        text = text,
         style = style,
         color = color,
         maxLines = maxLines,
@@ -51,7 +49,7 @@ internal fun CapsText(
     )
 }
 
-/** Red letter-spaced caps above a headline. Past [maxLines] it ends in an ellipsis; TalkBack still hears it all. */
+/** A small label above a headline. Past [maxLines] it ends in an ellipsis; TalkBack still hears it all. */
 @Composable
 fun Kicker(text: String, modifier: Modifier = Modifier, color: Color = Heycam.colors.accent, maxLines: Int = Int.MAX_VALUE) {
     CapsText(text, Heycam.type.kicker, color, modifier, maxLines)
@@ -67,7 +65,6 @@ fun SectionHeader(
     text: String,
     modifier: Modifier = Modifier,
     count: Int? = null,
-    opensWithRule: Boolean = true,
     onClickLabel: String? = null,
     onClick: (() -> Unit)? = null,
 ) {
@@ -81,12 +78,6 @@ fun SectionHeader(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = if (onClick != null) HeycamSize.touch else 40.dp)
-            .drawBehind {
-                if (opensWithRule) {
-                    val w = HeycamSize.ruleMedium.toPx()
-                    drawLine(c.ink, Offset(0f, w / 2), Offset(size.width, w / 2), strokeWidth = w)
-                }
-            }
             .semantics(mergeDescendants = true) { heading() }
             .then(action),
         verticalAlignment = Alignment.CenterVertically,
@@ -94,7 +85,6 @@ fun SectionHeader(
         // The name takes what it needs (two lines at most) and the hairline runs on to the count or the end edge.
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             CapsText(text, Heycam.type.sectionHead, c.ink, maxLines = 2)
-            HorizontalDivider(Modifier.weight(1f).padding(horizontal = 10.dp), thickness = HeycamSize.hair, color = c.rule)
         }
         if (count != null) Text("$count", style = Heycam.type.figure, color = c.muted)
         if (onClick != null) {
@@ -125,9 +115,9 @@ fun Flag(text: String, modifier: Modifier = Modifier, outlined: Boolean = false)
     val c = Heycam.colors
     Box(
         modifier
-            .then(if (outlined) Modifier.border(HeycamSize.hair, c.ink) else Modifier.background(c.ink))
-            .padding(horizontal = 6.dp, vertical = 4.dp),
+            .then(if (outlined) Modifier.border(HeycamSize.hair, c.line, HeycamShapes.thumb) else Modifier.background(c.accentWash, HeycamShapes.thumb))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
     ) {
-        CapsText(text, Heycam.type.kicker.copy(fontSize = 10.sp, lineHeight = 12.sp), if (outlined) c.ink else c.onInk, maxLines = 1)
+        CapsText(text, Heycam.type.kicker.copy(fontSize = 11.sp, lineHeight = 13.sp), c.ink, maxLines = 1)
     }
 }

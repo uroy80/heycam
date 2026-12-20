@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -44,8 +45,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -66,6 +66,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import heycam.core.designsystem.Heycam
 import heycam.core.designsystem.HeycamDialog
 import heycam.core.designsystem.HeycamIcons
+import heycam.core.designsystem.HeycamShapes
 import heycam.core.designsystem.HeycamSize
 import heycam.core.designsystem.HeycamTextField
 import heycam.core.designsystem.Kicker
@@ -201,11 +202,8 @@ internal fun ExportSheet(
                 Modifier
                     .widthIn(max = HeycamSize.maxContentWidth)
                     .fillMaxWidth()
+                    .clip(HeycamShapes.sheet)
                     .background(c.paper)
-                    .drawBehind {
-                        val rule = HeycamSize.ruleThick.toPx()
-                        drawLine(c.ink, Offset(0f, rule / 2), Offset(size.width, rule / 2), rule)
-                    }
                     .pointerInput(Unit) { detectTapGestures { } } // taps on the sheet never reach the scrim
                     .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
                     .verticalScroll(rememberScrollState())
@@ -262,7 +260,7 @@ private fun SheetHandle(onDismiss: () -> Unit) {
                 .semantics { contentDescription = close },
             contentAlignment = Alignment.Center,
         ) {
-            Box(Modifier.size(width = 32.dp, height = 4.dp).background(Heycam.colors.ink))
+            Box(Modifier.size(width = 32.dp, height = 4.dp).background(Heycam.colors.line, CircleShape))
         }
     }
 }
