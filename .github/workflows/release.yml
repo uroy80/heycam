@@ -117,6 +117,8 @@ jobs:
           ./gradlew --no-daemon
           -Pheycam.versionCode="$VERSION_CODE"
           -Pheycam.versionName="$VERSION_NAME"
+          -Pheycam.accountsEnabled=true
+          -Pheycam.backupEnabled=false
           testDebugUnitTest :app:lintRelease
           checkImports checkModuleGraph :app:checkPermissions
           :app:bundleRelease

@@ -6,10 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/**
- * The account binding until Firebase arrives (wave 3): always signed out, and nothing can sign in. [isAvailable]
- * follows the build flag, so debug builds show the account screens while release builds show none.
- */
+/** The account of a build without sign-in (`heycam.accountsEnabled` off): always signed out, and nothing can sign in. */
 class UnavailableAccountRepository(override val isAvailable: Boolean) : AccountRepository {
     override val state: StateFlow<AccountState> = MutableStateFlow(AccountState.SignedOut).asStateFlow()
 
@@ -38,7 +35,7 @@ class UnavailableAccountRepository(override val isAvailable: Boolean) : AccountR
     private val unavailable = AuthResult.Failed(AuthError.Unavailable)
 }
 
-/** The entitlement binding until Firebase arrives: nobody is signed in, so there is nothing to read. */
+/** The entitlement binding until backup arrives: there is no plan to read. */
 class UnavailableEntitlementRepository : EntitlementRepository {
     override suspend fun read(): Entitlement? = null
 }

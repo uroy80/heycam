@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The test app only: the Auth emulator speaks plain HTTP, on what Android 17 counts as the local network. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <application android:usesCleartextTraffic="true" />
+</manifest>

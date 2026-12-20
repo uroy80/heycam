@@ -50,6 +50,7 @@ object OpenSourceLicences {
         OpenSourceComponent("Protocol Buffers", "Google LLC", "BSD-3-Clause", LicenceText.Asset(PROTOBUF_ASSET)),
         OpenSourceComponent("SQLite", "The SQLite authors", "Public domain", LicenceText.Web(SQLITE_URL)),
         OpenSourceComponent("Credential Manager and WorkManager", "The Android Open Source Project", APACHE_2, apache),
+        OpenSourceComponent("Firebase Android SDK", "Google LLC", APACHE_2, apache),
         OpenSourceComponent("Tink", "Google LLC", APACHE_2, apache),
         OpenSourceComponent("Gson", "Google LLC", APACHE_2, apache),
         OpenSourceComponent("Error Prone annotations", "The Error Prone Authors", APACHE_2, apache),

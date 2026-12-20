@@ -75,6 +75,7 @@ https://www.apache.org/licenses/LICENSE-2.0
   javax.inject (The JSR-330 Expert Group)
   Coil (Coil Contributors)
   Okio (Square, Inc.)
+  Firebase Android SDK (com.google.firebase, Google LLC)
   Tink (com.google.crypto.tink:tink-android, Google LLC)
   Gson (com.google.code.gson:gson, Google LLC)
   Error Prone annotations (com.google.errorprone:error_prone_annotations, The Error Prone Authors)

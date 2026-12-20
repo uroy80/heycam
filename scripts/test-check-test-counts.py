@@ -47,13 +47,14 @@ class CheckTestCountsTest(unittest.TestCase):
         self.write("core/ocr", "debug", passed=2)
         self.write("core/imaging", "debug", passed=1)
         self.write("core/crypto", "debug", passed=2)
+        self.write("core/account", "debug", passed=5)
         self.write("core/pdf", "debug")  # modules without device tests report an empty suite
 
     def test_a_full_run_passes(self):
         self.full_debug_run()
         status, printed = self.run_check("debug")
         self.assertEqual(status, 0, printed)
-        self.assertIn("23 passed", printed)
+        self.assertIn("28 passed", printed)
 
     def test_an_app_that_crashed_at_startup_fails_although_gradle_passed(self):
         self.full_debug_run()

@@ -17,6 +17,9 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" tools:node="remove" />
     <uses-permission android:name="android.permission.USE_FINGERPRINT" tools:node="remove" />
 
+    <!-- firebase-auth brings it; heycam reads nothing from Google Services Framework (account-sync design §3.3). -->
+    <uses-permission android:name="com.google.android.providers.gsf.permission.READ_GSERVICES" tools:node="remove" />
+
     <!-- D9: scans stay out of Google cloud backup but move with phone-to-phone transfer (rules live in :core:data). -->
     <application
         android:name=".HeycamApplication"
@@ -68,6 +71,16 @@
         </service>
 
         <!-- P6: the applicationId + ".exports" FileProvider (cacheDir/exports/ only) is declared by :core:export. -->
+
+        <!--
+            Firebase would start here with every launch. heycam starts it only for a sign-in or a signed-in phone
+            (:core:account's FirebaseBootstrap).
+        -->
+        <provider
+            android:name="com.google.firebase.provider.FirebaseInitProvider"
+            android:authorities="${applicationId}.firebaseinitprovider"
+            tools:ignore="MissingClass"
+            tools:node="remove" />
 
         <!--
             WorkManager is started by :core:sync's SyncBootstrap (HeycamApplication.onCreate) with heycam's

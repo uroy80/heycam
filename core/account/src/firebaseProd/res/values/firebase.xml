@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The real project, edgr-accounts: release builds.
+    Identifiers, not secrets: every copy of the app carries them (account-sync design §3.4).
+-->
+<resources>
+    <string name="google_app_id" translatable="false">1:1040066580543:android:3e154162d986629973a88a</string>
+    <string name="google_api_key" translatable="false">AIzaSyDckk_wPsZ4Bs8r0K3Hxwno7RZZA70GwcM</string>
+    <string name="project_id" translatable="false">edgr-accounts</string>
+    <string name="gcm_defaultSenderId" translatable="false">1040066580543</string>
+    <string name="google_storage_bucket" translatable="false">edgr-accounts.firebasestorage.app</string>
+    <string name="default_web_client_id" translatable="false">1040066580543-mfj4qjkqjs6k0cppp0fc1i1cpol5ejr9.apps.googleusercontent.com</string>
+</resources>

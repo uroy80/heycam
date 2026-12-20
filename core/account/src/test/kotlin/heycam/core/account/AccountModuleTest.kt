@@ -1,6 +1,9 @@
 package heycam.core.account
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import com.google.firebase.FirebaseApp
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
@@ -16,8 +19,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * The production Hilt graph of :core:account (design §3.6) before Firebase: one signed-out account that cannot sign
- * in, shown only where the build flag says so, and the same object behind :core:domain's AccountSummary.
+ * The production Hilt graph of :core:account (design §3.6): the account the build flag asks for, the same object behind
+ * :core:domain's AccountSummary, and no Firebase until someone signs in.
  */
 @HiltAndroidTest
 @RunWith(RobolectricTestRunner::class)
@@ -33,11 +36,21 @@ class AccountModuleTest {
     @Before fun inject() = hilt.inject()
 
     @Test
-    fun signedOutAndUnableToSignIn() = runTest {
-        assertThat(repository).isInstanceOf(UnavailableAccountRepository::class.java)
+    fun signedOutWithoutStartingFirebase() = runTest {
+        val expected = if (BuildConfig.ACCOUNTS_ENABLED) FirebaseAccountRepository::class.java else UnavailableAccountRepository::class.java
+        assertThat(repository).isInstanceOf(expected)
         assertThat(summary).isSameInstanceAs(repository)
         assertThat(repository.isAvailable).isEqualTo(BuildConfig.ACCOUNTS_ENABLED)
         assertThat(repository.state.value).isEqualTo(AccountState.SignedOut)
+        repository.signOut()
+        assertThat(repository.state.value).isEqualTo(AccountState.SignedOut)
+        assertThat(entitlements.read()).isNull()
+        assertThat(FirebaseApp.getApps(ApplicationProvider.getApplicationContext())).isEmpty()
+    }
+
+    @Test
+    fun aBuildWithoutSignInRefusesEveryCall() = runTest {
+        val repository = UnavailableAccountRepository(isAvailable = false)
         val token = GoogleIdToken("token", "ada@gmail.com")
         listOf(
             repository.signInWithGoogle(token), repository.createAccount("ada@example.com", "correct horse"),
@@ -46,14 +59,13 @@ class AccountModuleTest {
             repository.reauthenticateWithPassword("correct horse"), repository.reauthenticateWithGoogle(token),
             repository.deleteAccount(),
         ).forEach { assertThat(it).isEqualTo(AuthResult.Failed(AuthError.Unavailable)) }
-        repository.signOut()
         assertThat(repository.state.value).isEqualTo(AccountState.SignedOut)
-        assertThat(entitlements.read()).isNull()
     }
 
     @Test
-    fun googleIsOffWithoutAClientId() {
+    fun googleNeedsAClientId() {
         assertThat(credentials).isInstanceOf(CredentialManagerPhoneCredentials::class.java)
-        assertThat(credentials.isGoogleAvailable()).isFalse()
+        val clientId = ApplicationProvider.getApplicationContext<Context>().getString(R.string.default_web_client_id)
+        assertThat(credentials.isGoogleAvailable()).isEqualTo(clientId.isNotBlank())
     }
 }

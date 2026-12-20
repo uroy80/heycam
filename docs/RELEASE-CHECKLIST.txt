@@ -29,10 +29,12 @@ Run for every release candidate (vX.Y.Z tag). Attach the results to the release 
    [ ] Device tests on the API 37 16 KB emulator (system image android-37.0 google_apis_playstore_ps16k, AVD
        heycam_integrate_api37), online. A test APK that crashes at startup still "passes" in Gradle with 0 tests,
        so each connected run ends with its module's count check (check<Debug|Release>DeviceTestCount, which fails
-       the build). The script prints the whole run:
+       the build). core/account signs in on the Auth emulator of this computer, never on a real project; start it
+       first in another terminal: (cd firebase && npx --no firebase emulators:start --only auth --project demo-heycam)
+       The script prints the whole run:
          ./gradlew connectedDebugAndroidTest
-         python3 -I scripts/check-test-counts.py debug      expect 23: app 16, core/data 2, core/ocr 2, core/imaging 1,
-                                                            core/crypto 2
+         python3 -I scripts/check-test-counts.py debug      expect 28: app 16, core/data 2, core/ocr 2, core/imaging 1,
+                                                            core/crypto 2, core/account 5
          ./gradlew -Pheycam.testBuildType=release :app:connectedReleaseAndroidTest
          python3 -I scripts/check-test-counts.py release    expect app 16, on the R8 build
        The release run first runs scripts/check-test-apk.py, which prints any rule app/r8-test-entrypoints.pro needs.
@@ -148,7 +150,7 @@ Run for every release candidate (vX.Y.Z tag). Attach the results to the release 
          -Pheycam.accountsEnabled=true -Pheycam.backupEnabled=false
        (check the :app:bundleRelease command line in the run's log). Unset, both flags are off in a release build
        (build-logic AccountFlags), which then has no sign-in while the Play forms below declare it, and review
-       fails. release.yml passes neither today: wave 3 (M1, which owns the flags) adds them before the v0.2.0 tag.
+       fails. release.yml passes both since 2026-12-20.
    [ ] Play Console → Test and release → App bundle explorer, the v0.2.0 bundle: its permissions are exactly
        config/permissions-allowlist.txt. WAKE_LOCK and RECEIVE_BOOT_COMPLETED are new to users (WorkManager, in
        every build since the account modules): the listing's permission details show "prevent phone from sleeping"
