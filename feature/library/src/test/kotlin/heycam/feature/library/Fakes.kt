@@ -4,6 +4,8 @@ import heycam.core.data.DocumentRepository
 import heycam.core.data.FolderRepository
 import heycam.core.data.NewPage
 import heycam.core.domain.PageProcessor
+import heycam.core.domain.account.AccountState
+import heycam.core.domain.account.AccountSummary
 import heycam.core.domain.backup.BackupState
 import heycam.core.domain.backup.BackupStatus
 import heycam.core.domain.ProcessorState
@@ -164,6 +166,10 @@ class FakePageProcessor : PageProcessor {
 }
 
 /** The backup as Home and folders read it; this build has none unless [isAvailable]. */
+class FakeAccountSummary(override val isAvailable: Boolean = true, initial: AccountState = AccountState.SignedOut) : AccountSummary {
+    override val state = MutableStateFlow(initial)
+}
+
 class FakeBackupStatus(override val isAvailable: Boolean = false, initial: BackupState = BackupState.Off) : BackupStatus {
     override val state = MutableStateFlow(initial)
     override val notBackedUp = MutableStateFlow<Set<DocumentId>>(emptySet())

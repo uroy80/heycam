@@ -3,10 +3,14 @@ package heycam.feature.library.home
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import heycam.core.domain.account.Account
+import heycam.core.domain.account.AccountState
+import heycam.core.domain.account.SignInMethod
 import heycam.core.domain.backup.BackupState
 import heycam.core.model.DocumentId
 import heycam.core.model.FolderId
 import heycam.core.model.SortOrder
+import heycam.feature.library.FakeAccountSummary
 import heycam.feature.library.FakeBackupStatus
 import heycam.feature.library.FakeLibrary
 import heycam.feature.library.FakePageProcessor
@@ -39,9 +43,10 @@ class HomeViewModelTest {
     )
     private val processor = FakePageProcessor()
     private var backup = FakeBackupStatus()
+    private val account = FakeAccountSummary()
 
     private fun TestScope.viewModel(handle: SavedStateHandle = SavedStateHandle()): HomeViewModel {
-        val vm = HomeViewModel(library, library, processor, backup, handle)
+        val vm = HomeViewModel(library, library, processor, backup, account, handle)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
         return vm
     }
@@ -53,6 +58,27 @@ class HomeViewModelTest {
         val state = viewModel().state.value
         assertThat(state.loaded).isTrue()
         assertThat(state.isEmpty).isTrue()
+    }
+
+    @Test
+    fun greetsTheSignedInPersonByFirstName() = runTest {
+        val vm = viewModel()
+        assertThat(vm.state.value.firstName).isNull()
+
+        val ada = Account("uid-ada", "ada@gmail.com", emailVerified = true, methods = setOf(SignInMethod.GOOGLE), name = "Ada Lovelace")
+        account.state.value = AccountState.SignedIn(ada)
+        assertThat(vm.state.value.firstName).isEqualTo("Ada")
+        assertThat(ada.toString()).doesNotContain("Ada") // names stay out of the log
+
+        account.state.value = AccountState.SignedIn(ada.copy(name = null)) // an email account
+        assertThat(vm.state.value.firstName).isNull()
+
+        account.state.value = AccountState.SignedIn(ada.copy(name = " "))
+        assertThat(vm.state.value.firstName).isNull()
+
+        account.state.value = AccountState.SignedIn(ada)
+        account.state.value = AccountState.SignedOut
+        assertThat(vm.state.value.firstName).isNull()
     }
 
     @Test

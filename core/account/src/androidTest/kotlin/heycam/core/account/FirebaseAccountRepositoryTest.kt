@@ -115,6 +115,7 @@ class FirebaseAccountRepositoryTest {
         val account = repository.signInWithGoogle(google("g1", "ada@gmail.com")).account()
         assertThat(account.emailVerified).isTrue()
         assertThat(account.methods).containsExactly(SignInMethod.GOOGLE)
+        assertThat(account.name).isEqualTo("Ada Lovelace")
         assertThat(repository.reauthenticateWithGoogle(google("g2", "eve@gmail.com")))
             .isEqualTo(AuthResult.Failed(AuthError.WrongAccount("ada@gmail.com")))
         assertThat(repository.reauthenticateWithGoogle(google("g1", "ada@gmail.com"))).isEqualTo(AuthResult.Done(Unit))
@@ -124,7 +125,9 @@ class FirebaseAccountRepositoryTest {
     fun googleConnectsToAPasswordAccount() = runBlocking<Unit> {
         val repository = repository()
         repository.createAccount(EMAIL, PASSWORD).account()
-        assertThat(repository.linkGoogle(google("g1", EMAIL)).account().methods).containsExactly(SignInMethod.PASSWORD, SignInMethod.GOOGLE)
+        val linked = repository.linkGoogle(google("g1", EMAIL)).account()
+        assertThat(linked.methods).containsExactly(SignInMethod.PASSWORD, SignInMethod.GOOGLE)
+        assertThat(linked.name).isEqualTo("Ada Lovelace")
     }
 
     @Test
@@ -151,7 +154,7 @@ class FirebaseAccountRepositoryTest {
     }
 
     /** The emulator takes a Google token as its plain claims. */
-    private fun google(id: String, email: String) = GoogleIdToken("""{"sub":"$id","email":"$email","email_verified":true}""", email)
+    private fun google(id: String, email: String) = GoogleIdToken("""{"sub":"$id","email":"$email","email_verified":true,"name":"Ada Lovelace"}""", email)
 
     private fun openLink(type: String) {
         val codes = request("GET", "emulator/v1/projects/$PROJECT/oobCodes")

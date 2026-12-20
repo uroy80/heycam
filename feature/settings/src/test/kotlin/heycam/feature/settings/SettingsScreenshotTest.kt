@@ -130,6 +130,7 @@ class SettingsAccountScreenshotTest(private val case: String, private val mode: 
         val sections = mapOf(
             "signed_out" to AccountSection.SignedOut,
             "signed_in" to AccountSection.SignedIn("ada.lovelace@example.com", verified = true, backupOn = null),
+            "signed_in_name" to AccountSection.SignedIn("ada.lovelace@gmail.com", verified = true, backupOn = null, name = "Ada Lovelace"),
             "unverified" to AccountSection.SignedIn("ada.lovelace@example.com", verified = false, backupOn = null),
         )
 

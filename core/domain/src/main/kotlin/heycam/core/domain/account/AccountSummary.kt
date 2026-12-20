@@ -25,9 +25,19 @@ sealed interface AccountState {
 /**
  * A signed-in account. [uid] is the only id heycam stores or shares across products (design §9.1); [email] is for
  * display and re-authentication only. Google accounts arrive verified; email accounts after the link (design §4.3).
+ * [name] is the one on the Google account, for display only; email accounts have none.
  */
-data class Account(val uid: String, val email: String?, val emailVerified: Boolean, val methods: Set<SignInMethod>) {
-    /** Never the email (PLAN P3): ids in logs are cut short. */
+data class Account(
+    val uid: String,
+    val email: String?,
+    val emailVerified: Boolean,
+    val methods: Set<SignInMethod>,
+    val name: String? = null,
+) {
+    /** "Ada" of "Ada Lovelace", for the greeting. */
+    val firstName: String? get() = name?.trim()?.substringBefore(' ')?.ifEmpty { null }
+
+    /** Never the email or the name (PLAN P3): ids in logs are cut short. */
     override fun toString() = "Account(uid=${uid.take(6)}…, emailVerified=$emailVerified, methods=$methods)"
 }
 

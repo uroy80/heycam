@@ -206,7 +206,7 @@ private fun AccountRows(section: AccountSection, onOpenAccount: () -> Unit) {
             is AccountSection.SignedIn -> {
                 val email = section.email
                 if (section.verified && email != null) {
-                    AccountLinkRow(email, onOpenAccount)
+                    AccountLinkRow(section.name, email, onOpenAccount)
                 } else {
                     LinkRow(
                         label = stringResource(R.string.settings_account),
@@ -234,11 +234,11 @@ private fun AccountRows(section: AccountSection, onOpenAccount: () -> Unit) {
 }
 
 /**
- * "Account" with the address under it in mono (design §4.6): a long address wraps on its own line instead of
- * squeezing the label. One TalkBack node, "Account, ada@example.com".
+ * The name (or "Account" without one) with the address under it in mono (design §4.6): a long address wraps on its own line instead of
+ * squeezing the label. One TalkBack node, "Ada Lovelace, ada@example.com".
  */
 @Composable
-private fun AccountLinkRow(email: String, onClick: () -> Unit) {
+private fun AccountLinkRow(name: String?, email: String, onClick: () -> Unit) {
     val c = Heycam.colors
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -251,7 +251,7 @@ private fun AccountLinkRow(email: String, onClick: () -> Unit) {
             .padding(vertical = 12.dp),
     ) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(stringResource(R.string.settings_account), style = Heycam.type.label, color = c.ink)
+            Text(name ?: stringResource(R.string.settings_account), style = Heycam.type.label, color = c.ink)
             Text(email, style = Heycam.type.figureStrong, color = c.muted, modifier = Modifier.padding(top = 2.dp))
         }
         Icon(HeycamIcons.ChevronEnd, contentDescription = null, tint = c.muted, modifier = Modifier.size(20.dp))

@@ -201,6 +201,8 @@ private fun FirebaseUser.toAccount() = Account(
             else -> null
         }
     },
+    // An email account that connected Google later has the name only under its Google entry.
+    name = (listOf(displayName) + providerData.map { it.displayName }).firstOrNull { !it.isNullOrBlank() }?.trim(),
 )
 
 /** Subclasses first: a weak password is also an invalid credential. */

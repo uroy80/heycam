@@ -51,7 +51,14 @@ sealed interface AccountSection {
     data object SignedOut : AccountSection
 
     /** [backupOn] is null when this build has no backup: no Backup row. [backupFull]: the row reads "Full" (design §5.9). */
-    data class SignedIn(val email: String?, val verified: Boolean, val backupOn: Boolean?, val backupFull: Boolean = false) : AccountSection
+    data class SignedIn(
+        val email: String?,
+        val verified: Boolean,
+        val backupOn: Boolean?,
+        val backupFull: Boolean = false,
+        /** The name on the Google account; null for an email account. */
+        val name: String? = null,
+    ) : AccountSection
 }
 
 data class SettingsUiState(
@@ -120,6 +127,7 @@ class SettingsViewModel @Inject constructor(
                 verified = account.account.emailVerified,
                 backupOn = if (backupStatus.isAvailable) backup.isOn else null,
                 backupFull = backupStatus.isAvailable && backup is BackupState.Full,
+                name = account.account.name,
             )
         }
     }

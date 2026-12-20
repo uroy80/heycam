@@ -92,6 +92,13 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun theAccountSectionHasTheName() = runTest {
+        account = FakeAccountSummary(isAvailable = true, initial = AccountState.SignedIn(verified.copy(name = "Ada Lovelace")))
+        assertThat(viewModel().uiState.value.account)
+            .isEqualTo(AccountSection.SignedIn("ada@example.com", verified = true, backupOn = null, name = "Ada Lovelace"))
+    }
+
+    @Test
     fun backupRowOnlyInABuildWithBackup() = runTest {
         account = FakeAccountSummary(isAvailable = true, initial = AccountState.SignedIn(verified))
         backup = FakeBackupStatus(isAvailable = true, initial = BackupState.UpToDate(Instant.EPOCH))

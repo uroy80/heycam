@@ -141,6 +141,12 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun aGoogleAccountShowsItsName() {
+        show(loaded.copy(account = AccountSection.SignedIn("ada@gmail.com", verified = true, backupOn = null, name = "Ada Lovelace")))
+        rule.onNode(hasText("Ada Lovelace") and hasText("ada@gmail.com") and hasClickAction()).assertIsDisplayed()
+    }
+
+    @Test
     fun aFullBackupSaysSo() {
         show(loaded.copy(account = AccountSection.SignedIn("ada@example.com", verified = true, backupOn = true, backupFull = true)))
         rule.onNodeWithText("Full").assertIsDisplayed()

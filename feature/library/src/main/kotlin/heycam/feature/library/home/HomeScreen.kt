@@ -214,6 +214,7 @@ internal fun HomeScreen(
         ) {
             item(key = "sky") {
                 Sky(
+                    firstName = state.firstName,
                     compact = compact,
                     toolWheel = toolWheel,
                     scanStatus = scanStatus,
@@ -275,6 +276,7 @@ private val Column640 = Modifier.fillMaxWidth().wrapContentWidth(Alignment.Cente
 
 @Composable
 private fun Sky(
+    firstName: String?,
     compact: Boolean,
     toolWheel: @Composable (hub: @Composable BoxScope.() -> Unit) -> Unit,
     scanStatus: @Composable () -> Unit,
@@ -295,11 +297,11 @@ private fun Sky(
         }
         if (compact) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Greeting(Modifier.weight(1f).padding(horizontal = 16.dp))
+                Greeting(firstName, Modifier.weight(1f).padding(horizontal = 16.dp))
                 Box(Modifier.weight(1.2f)) { toolWheel(hub) }
             }
         } else {
-            Greeting(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp))
+            Greeting(firstName, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp))
             toolWheel(hub)
         }
     }

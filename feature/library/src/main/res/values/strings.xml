@@ -45,6 +45,7 @@
     <string name="library_documents">Documents</string>
     <string name="library_other_documents">Everything else</string>
     <string name="library_greeting">Hi there, what are we scanning today?</string>
+    <string name="library_greeting_name">Hi %1$s, what are we scanning today?</string>
     <string name="library_contents">Contents</string>
     <string name="library_open">Open</string>
     <string name="library_open_folder">Open folder</string>

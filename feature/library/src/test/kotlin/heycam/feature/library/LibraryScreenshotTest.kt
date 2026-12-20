@@ -94,6 +94,10 @@ class LibraryScreenshotTest {
 
     @Test
     @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun homeSignedIn() = capture("home_signed_in_day", full.copy(firstName = "Ada"))
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-xhdpi")
     fun homeAtNight() = capture("home_night", full, mode = ThemeMode.NightInk)
 
     @Test

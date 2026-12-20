@@ -4,6 +4,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -84,6 +87,19 @@ class HomeScreenTest {
         rule.onNodeWithContentDescription("Search").assertIsDisplayed()
         rule.onNodeWithText("Documents").assertDoesNotExist()
         rule.onNodeWithText("Scan").assertDoesNotExist() // the wheel has it; the floating button waits for a scroll
+    }
+
+    @Test
+    fun greetsByNameUnlessItIsTooLongForTheLine() {
+        var state by mutableStateOf(HomeUiState(loaded = true, firstName = "Ada"))
+        rule.setContent {
+            MaterialTheme {
+                HomeScreen(state, today, toolWheel = {}, scanStatus = {}, snackbar = SnackbarHostState(), callbacks = HomeCallbacks())
+            }
+        }
+        rule.onNodeWithText("Hi Ada, what are we scanning today?").assertIsDisplayed()
+        state = state.copy(firstName = "Wolfeschlegelstein")
+        rule.onNodeWithText("Hi there, what are we scanning today?").assertIsDisplayed()
     }
 
     @Test

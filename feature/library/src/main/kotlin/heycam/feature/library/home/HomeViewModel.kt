@@ -6,6 +6,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import heycam.core.data.DocumentRepository
 import heycam.core.data.FolderRepository
 import heycam.core.domain.PageProcessor
+import heycam.core.domain.account.AccountState
+import heycam.core.domain.account.AccountSummary
 import heycam.core.domain.backup.BackupState
 import heycam.core.domain.backup.BackupStatus
 import heycam.core.model.DocumentId
@@ -43,6 +45,8 @@ internal data class HomeUiState(
     val backup: BackupState? = null,
     /** Documents with pages the full backup cannot take: flagged "Not backed up" (design §5.9). */
     val notBackedUp: Set<DocumentId> = emptySet(),
+    /** Who the greeting greets: the first name on the Google account, or null. */
+    val firstName: String? = null,
 ) {
     val isEmpty: Boolean get() = loaded && latest == null && pinned.isEmpty() && sections.isEmpty() && documents.isEmpty()
     val visible: List<DocumentSummary> get() = listOfNotNull(latest) + pinned + sections.flatMap { it.preview } + documents
@@ -56,6 +60,7 @@ internal class HomeViewModel @Inject constructor(
     folders: FolderRepository,
     processor: PageProcessor,
     backupStatus: BackupStatus,
+    accountSummary: AccountSummary,
     private val savedState: SavedStateHandle,
 ) : ContentsViewModel(documents, folders, processor) {
 
@@ -96,12 +101,16 @@ internal class HomeViewModel @Inject constructor(
         draft.copy(selection = pruneSelection(draft.visible))
     }
 
+    private val greeted: Flow<HomeUiState> = combine(library, accountSummary.state) { home, account ->
+        home.copy(firstName = (account as? AccountState.SignedIn)?.account?.firstName)
+    }
+
     val state: StateFlow<HomeUiState> = if (backupStatus.isAvailable) {
-        combine(library, backupStatus.state, backupStatus.notBackedUp) { home, backup, flagged ->
+        combine(greeted, backupStatus.state, backupStatus.notBackedUp) { home, backup, flagged ->
             home.copy(backup = backup, notBackedUp = flagged)
         }
     } else {
-        library
+        greeted
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
     fun setSort(order: SortOrder) { savedState[KEY_SORT] = order }

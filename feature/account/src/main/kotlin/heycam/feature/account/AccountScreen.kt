@@ -143,6 +143,7 @@ internal fun AccountScreen(
                 AccountState.Loading -> LoadBar(Modifier.padding(vertical = 24.dp))
                 AccountState.SignedOut -> SignedOut(state, actions)
                 is AccountState.SignedIn -> SignedIn(
+                    name = account.account.name,
                     email = account.account.email.orEmpty(),
                     unverified = !account.account.emailVerified,
                     state = state,
@@ -192,6 +193,7 @@ private fun ColumnScope.SignedOut(state: AccountUiState, actions: AccountActions
 
 @Composable
 private fun ColumnScope.SignedIn(
+    name: String?,
     email: String,
     unverified: Boolean,
     state: AccountUiState,
@@ -217,7 +219,12 @@ private fun ColumnScope.SignedIn(
         if (state.notVerifiedYet) ErrorLine(stringResource(R.string.account_verify_not_yet))
     }
     Spacer(Modifier.height(12.dp))
-    RowCard { StackedRow(stringResource(R.string.account_signed_in_as)) { AddressText(email) } }
+    RowCard {
+        StackedRow(stringResource(R.string.account_signed_in_as)) {
+            if (name != null) Text(name, style = Heycam.type.title, color = c.ink, modifier = Modifier.padding(bottom = 4.dp))
+            AddressText(email)
+        }
+    }
     Spacer(Modifier.height(12.dp))
     if (withBackup) BackupContent(backup, backupActions, enabled = !state.busy)
     Status(state)

@@ -88,12 +88,19 @@ internal fun HomeHeader(onSettings: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-/** The big line over the wheel. */
+/** A longer first name would break in the middle of the word: the greeting leaves it out. */
+private const val GREETED_NAME_MAX = 12
+
+/** The big line over the wheel, to [firstName] when someone with a name is signed in. */
 @Composable
-internal fun Greeting(modifier: Modifier = Modifier) {
+internal fun Greeting(firstName: String?, modifier: Modifier = Modifier) {
     CappedFontScale {
         Text(
-            stringResource(R.string.library_greeting),
+            if (firstName != null && firstName.length <= GREETED_NAME_MAX) {
+                stringResource(R.string.library_greeting_name, firstName)
+            } else {
+                stringResource(R.string.library_greeting)
+            },
             // Even lines: "Hi there, / what are we / scanning today?"
             style = Heycam.type.display.copy(lineBreak = LineBreak.Heading),
             color = Paper.ink,

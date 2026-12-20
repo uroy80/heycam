@@ -84,6 +84,10 @@ private val screens: Map<String, @Composable (WindowInsets) -> Unit> = mapOf(
     },
     "account_unverified" to { AccountSample(AccountUiState(account = unverified, resendIn = 42, notVerifiedYet = true), it) },
     "account_signed_in" to { AccountSample(AccountUiState(account = signedIn), it) },
+    "account_signed_in_name" to {
+        val google = ada.copy(email = "ada.lovelace@gmail.com", methods = setOf(SignInMethod.GOOGLE), name = "Ada Lovelace")
+        AccountSample(AccountUiState(account = AccountState.SignedIn(google)), it)
+    },
     // Gate B: the whole page with backup on, and with a banner and the rows that wait for the key.
     "account_signed_in_backup" to { AccountSample(AccountUiState(account = signedIn, backupAvailable = true), it, backupOn) },
     "account_signed_in_backup_key_changed" to {
