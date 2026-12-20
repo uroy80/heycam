@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    The test project, edgr-dev: debug builds. Google sign-in is off here while default_web_client_id is empty.
+    The test project, edgr-dev: debug builds.
     Identifiers, not secrets: every copy of the app carries them (account-sync design §3.4).
 -->
 <resources>
@@ -9,5 +9,5 @@
     <string name="project_id" translatable="false">edgr-dev</string>
     <string name="gcm_defaultSenderId" translatable="false">1061448094078</string>
     <string name="google_storage_bucket" translatable="false">edgr-dev.firebasestorage.app</string>
-    <string name="default_web_client_id" translatable="false"></string>
+    <string name="default_web_client_id" translatable="false">1061448094078-sjpmir0o7htc1hnspavq84phgvfulb34.apps.googleusercontent.com</string>
 </resources>

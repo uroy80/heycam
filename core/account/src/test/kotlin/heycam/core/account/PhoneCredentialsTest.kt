@@ -96,9 +96,11 @@ class PhoneCredentialsTest {
     }
 
     @Test
-    fun theBuildCarriesNoClientIdYet() {
-        // Wave 3 brings the Firebase configuration; until then Google sign-in stays off in every build.
-        assertThat(context.getString(R.string.default_web_client_id)).isEmpty()
+    fun debugBuildsAskGoogleForTheTestProject() {
+        // A client ID starts with its project's number: edgr-dev here, never the real project.
+        val project = context.getString(R.string.gcm_defaultSenderId)
+        assertThat(project).isEqualTo("1061448094078")
+        assertThat(context.getString(R.string.default_web_client_id)).startsWith("$project-")
     }
 
     private fun googleCredential(id: String, idToken: String) = CustomCredential(
