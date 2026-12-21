@@ -5,7 +5,7 @@
 agp = "9.5.1"                       # 2026-09-18
 kotlin = "2.4.20"                   # 2026-09-07 (KGP on root buildscript classpath; compose compiler plugin same version)
 ksp = "2.3.12"                      # 2026-09-09
-composeBom = "2026.09.00"           # ui 1.12.1, material3 1.4.0, adaptive 1.3.0
+composeBom = "2026.12.00"           # ui 1.12.1, material3 1.4.0, adaptive 1.3.0
 coreKtx = "1.19.1"
 activity = "1.13.0"
 lifecycle = "2.11.0"
@@ -37,7 +37,7 @@ googleid = "1.2.1"                  # 2026-09-16
 work = "2.12.0"                     # 2026-09-23; brings androidx.room:room-runtime 2.7 for WorkManager's own database
 # v1.1 (declared now so versions are reviewed once)
 gmsCodeScanner = "16.1.0"
-biometric = "1.1.0"                 # re-check 1.4.0 stability at v1.1
+biometric = "1.4.0"                 # re-check 1.4.0 stability at v1.1
 glance = "1.2.0"
 # tests
 junit = "4.13.2"
@@ -47,7 +47,7 @@ androidxTestRunner = "1.7.0"
 androidxTestRules = "1.7.0"
 androidxTestExtJunit = "1.3.0"
 espresso = "3.7.0"
-uiautomator = "2.4.0"
+uiautomator = "2.4.1"
 turbine = "1.2.1"
 truth = "1.4.5"
 roborazzi = "1.81.0"                # 2026-09-29; gate G4
