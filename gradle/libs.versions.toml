@@ -25,7 +25,7 @@ pdfboxAndroid = "2.0.27.0"          # unmaintained since 2023; BouncyCastle excl
 # ML Kit
 mlkitDocScanner = "16.0.0"
 mlkitTextUnbundledLatin = "19.0.1"
-mlkitTextUnbundledScripts = "16.0.1"
+mlkitTextUnbundledScripts = "16.0.2"
 mlkitTextBundled = "16.0.1"         # fallback only if gate G1 fails
 # Backup encryption (account-sync design §3.2, checked 2026-10-27; same 14-day rule)
 tink = "1.23.0"                     # 2026-07-09 (1.24.0, 2026-10-16, is eligible from 2026-10-30)
