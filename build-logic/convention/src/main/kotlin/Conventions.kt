@@ -26,6 +26,7 @@ import org.gradle.kotlin.dsl.withType
 internal const val MIN_SDK = 28
 internal const val TARGET_SDK = 37
 internal const val COMPILE_SDK = 37
+internal const val COMPILE_SDK_MINOR = 1
 
 internal val Project.libs: VersionCatalog
     get() = extensions.getByType<VersionCatalogsExtension>().named("libs")
@@ -115,7 +116,7 @@ class AndroidLibraryConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) = with(target) {
         pluginManager.apply("com.android.library") // AGP 9: Kotlin is built in, no kotlin-android plugin
         extensions.configure<LibraryExtension> {
-            compileSdk { version = release(COMPILE_SDK) }
+            compileSdk { version = release(COMPILE_SDK) { minorApiLevel = COMPILE_SDK_MINOR } }
             defaultConfig {
                 minSdk = MIN_SDK
                 testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -197,7 +198,7 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
         pluginManager.apply("org.jetbrains.kotlin.plugin.compose")
         pluginManager.apply("org.jetbrains.kotlin.plugin.serialization")
         extensions.configure<ApplicationExtension> {
-            compileSdk { version = release(COMPILE_SDK) }
+            compileSdk { version = release(COMPILE_SDK) { minorApiLevel = COMPILE_SDK_MINOR } }
             defaultConfig {
                 minSdk = MIN_SDK
                 targetSdk = TARGET_SDK

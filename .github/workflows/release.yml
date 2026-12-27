@@ -97,9 +97,9 @@ jobs:
       # compileSdk 37 is newer than the runner image's SDK (see ci.yml).
       - name: Android SDK platform 37
         run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0" | tr '\r' '\n' | grep -v '^\[' || true
-          if [[ ! -f "$ANDROID_HOME/platforms/android-37.0/android.jar" ]]; then
-            echo "::error::platforms;android-37.0 did not install (sdkmanager output above; a licence not yet accepted on the runner shows there)"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.1" | tr '\r' '\n' | grep -v '^\[' || true
+          if [[ ! -f "$ANDROID_HOME/platforms/android-37.1/android.jar" ]]; then
+            echo "::error::platforms;android-37.1 did not install (sdkmanager output above; a licence not yet accepted on the runner shows there)"
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --version
             exit 1
           fi

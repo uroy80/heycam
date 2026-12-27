@@ -11,7 +11,7 @@ needed, no ads.
 
 ## Build
 
-Needs JDK 21 and the Android SDK (platform 37).
+Needs JDK 21 and the Android SDK (platform 37.1).
 
 ```sh
 ./gradlew assembleDebug                 # debug app
