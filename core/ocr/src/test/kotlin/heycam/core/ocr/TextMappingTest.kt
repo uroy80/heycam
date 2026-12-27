@@ -75,6 +75,6 @@ class TextMappingTest {
     @Test
     fun engineNamesTheArtifactVersion() {
         assertThat(MlKitOcrEngine.engine(heycam.core.model.OcrScript.LATIN)).isEqualTo("mlkit-text-v2/19.0.1")
-        assertThat(MlKitOcrEngine.engine(heycam.core.model.OcrScript.KOREAN)).isEqualTo("mlkit-text-v2/16.0.1")
+        assertThat(MlKitOcrEngine.engine(heycam.core.model.OcrScript.KOREAN)).isEqualTo("mlkit-text-v2/16.0.2")
     }
 }
