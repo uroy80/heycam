@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>heycam</title>
+<link rel="stylesheet" href="/assets/auth.css">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<script src="/assets/action.js" defer></script>
+</head>
+<body>
+<main class="stage">
+  <a class="brand" href="https://heycam.edgr.in/">
+    <img src="/assets/favicon.svg" alt="" width="56" height="56">
+    <span>heycam <span aria-hidden="true">:)</span></span>
+  </a>
+
+  <section class="card" aria-live="polite">
+    <div class="badge" data-tone="wait" id="badge" aria-hidden="true">
+      <svg class="i-wait" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /></svg>
+      <svg class="i-ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+      <svg class="i-bad" viewBox="0 0 24 24"><path d="M12 7v6M12 16.5v.5" /></svg>
+      <svg class="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4" /><path d="M11 12l8-8M16 7l2 2M14 9l2 2" /></svg>
+    </div>
+
+    <h1 id="title">One moment…</h1>
+    <p class="lede" id="lede"></p>
+
+    <form id="reset" hidden novalidate>
+      <label for="password">New password</label>
+      <div class="field">
+        <input id="password" name="password" type="password" autocomplete="new-password" minlength="10"
+               maxlength="4096" required aria-describedby="hint">
+        <button type="button" class="peek" id="peek" aria-controls="password" aria-pressed="false">Show</button>
+      </div>
+      <p class="hint" id="hint">At least 10 characters.</p>
+      <button type="submit" class="primary" id="save">Save password</button>
+    </form>
+
+    <p class="next" id="next" hidden><a class="primary" href="https://heycam.edgr.in/">Open heycam.edgr.in</a></p>
+  </section>
+
+  <p class="foot">Need help? <a href="mailto:support@edgr.in">support@edgr.in</a></p>
+</main>
+<noscript><p class="foot">This page needs JavaScript to finish.</p></noscript>
+</body>
+</html>

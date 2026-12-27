@@ -141,6 +141,22 @@ recent (Cloud Scheduler → `gc` → **Force run** if not). A backlog that is go
 node admin/set-config.mjs --project prod --init      # { syncEnabled: true, minVersionCode: 1, serverEpoch: 1 }
 ```
 
+## Email link page (auth.edgr.in)
+
+`auth-site/` is the page behind the links in heycam's account emails (verify email, reset password, change or
+restore email), on Firebase Hosting's default site with the custom domain `auth.edgr.in` (Cloudflare CNAME to
+`edgr-accounts.web.app`, DNS only). The three email templates in Authentication → Templates use the action URL
+`https://auth.edgr.in/action`. The page calls only the Identity Toolkit API (strict CSP in `firebase.json`), needs no
+Firebase SDK, removes the code from the address bar, and works only with edgr-accounts' API key (`KEY_SHA256` in
+`auth-site/assets/action.js`). `/` redirects to heycam.edgr.in.
+
+```sh
+npx --no firebase deploy --only hosting --project prod
+```
+
+Rollback: Firebase console → Hosting → Release history → the previous release → Rollback. If the page itself is
+broken, set the templates' action URL back to the default (`https://edgr-accounts.firebaseapp.com/__/auth/action`).
+
 ## Rollback
 
 - **Rules:** Firebase console → Firestore → Rules (and Storage → Rules) → the history list → the previous version

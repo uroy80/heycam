@@ -1,0 +1,124 @@
+/*
+ * auth.edgr.in: heycam's email link page (verify email, reset password, change or restore email).
+ * Tokens mirror docs/assets/broadsheet.css and core/designsystem (Color.kt). Libre Franklin: OFL-1.1, licence in fonts/.
+ */
+
+@font-face { font-family: "Libre Franklin"; src: url("fonts/libre-franklin-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+
+:root {
+  --paper: #f8f7f4;
+  --sheet: #ffffff;
+  --ink: #0e0f11;
+  --ink-2: #34363a;
+  --muted: #5e5f63;
+  --rule: #e4e1da;
+  --accent: #0b666e;
+  --accent-wash: #ddefef;
+  --bad: #a3361f;
+  --bad-wash: #f8e1d9;
+  --sans: "Libre Franklin", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --sky: radial-gradient(circle at 96% 0, rgb(255 255 255 / 0.45), transparent 60%), linear-gradient(168deg, #a5d7db, #cbd3b2 30%, #f4cb8c 58%, #ddb7a0 80%, #cbabb6);
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #121316;
+    --sheet: #1d1f23;
+    --ink: #f3f2ef;
+    --ink-2: #d2d2d4;
+    --muted: #a5a6ab;
+    --rule: #303238;
+    --accent: #86d3da;
+    --accent-wash: #17323a;
+    --bad: #f1a08a;
+    --bad-wash: #3d231c;
+    --sky: radial-gradient(circle at 96% 0, rgb(255 255 255 / 0.1), transparent 60%), linear-gradient(168deg, #17434b, #28454f 30%, #4a4250 58%, #56394a 80%, #32243a);
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--sky) fixed;
+  color: var(--ink);
+  font: 400 1.0625rem/1.55 var(--sans);
+}
+
+a { color: var(--accent); text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.stage {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 40px 16px;
+}
+
+.brand { display: flex; align-items: center; gap: 12px; color: var(--ink); text-decoration: none; font: 650 1.5rem/1 var(--sans); letter-spacing: -0.04em; }
+.brand img { border-radius: 14px; box-shadow: 0 8px 20px rgb(60 35 30 / 0.22); }
+
+.card {
+  width: min(100%, 26rem);
+  padding: 36px 28px 30px;
+  background: var(--paper);
+  border-radius: 28px;
+  box-shadow: 0 24px 60px rgb(60 35 30 / 0.22);
+  text-align: center;
+  animation: rise 0.35s ease-out both;
+}
+
+h1 { margin: 18px 0 8px; font: 650 1.75rem/1.15 var(--sans); letter-spacing: -0.03em; text-wrap: balance; }
+.lede { margin: 0; color: var(--ink-2); text-wrap: pretty; overflow-wrap: anywhere; }
+.lede:empty { display: none; }
+
+/* The round mark at the top of the card: waiting, done, a problem, or a key for the password form. */
+.badge { width: 64px; height: 64px; margin: 0 auto; display: grid; place-items: center; border-radius: 50%; background: var(--accent-wash); color: var(--accent); }
+.badge svg { display: none; width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.badge[data-tone="wait"] .i-wait, .badge[data-tone="ok"] .i-ok, .badge[data-tone="bad"] .i-bad, .badge[data-tone="key"] .i-key { display: block; }
+.badge[data-tone="wait"] .i-wait { stroke-dasharray: 40 20; animation: spin 1s linear infinite; transform-origin: center; }
+.badge[data-tone="ok"] .i-ok { stroke-dasharray: 22; animation: draw 0.4s 0.1s ease-out both; }
+.badge[data-tone="bad"] { background: var(--bad-wash); color: var(--bad); }
+
+form { margin-top: 24px; text-align: left; }
+label { display: block; margin-bottom: 6px; font-weight: 600; font-size: 0.9375rem; }
+.field { display: flex; align-items: center; background: var(--sheet); border: 1.5px solid var(--rule); border-radius: 16px; }
+.field:focus-within { border-color: var(--accent); }
+.field input { flex: 1; min-width: 0; padding: 14px 16px; border: 0; background: none; color: inherit; font: inherit; outline: none; }
+.peek { margin-right: 6px; padding: 8px 12px; border: 0; border-radius: 12px; background: none; color: var(--accent); font: 600 0.875rem var(--sans); cursor: pointer; }
+.hint { margin: 8px 2px 20px; color: var(--muted); font-size: 0.875rem; }
+.hint.bad { color: var(--bad); }
+
+.primary {
+  display: block;
+  width: 100%;
+  padding: 15px 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 600 1rem var(--sans);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.primary:disabled { opacity: 0.55; cursor: progress; }
+.next { margin: 24px 0 0; }
+
+.foot { margin: 0; color: var(--ink); font-size: 0.875rem; }
+.foot a { color: inherit; }
+
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes draw { from { stroke-dashoffset: 22; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; }
+}
