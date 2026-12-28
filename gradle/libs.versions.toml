@@ -50,7 +50,7 @@ espresso = "3.7.0"
 uiautomator = "2.4.1"
 turbine = "1.2.1"
 truth = "1.4.5"
-roborazzi = "1.81.0"                # 2026-09-29; gate G4
+roborazzi = "1.82.0"                # 2026-09-29; gate G4
 
 [libraries]
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
