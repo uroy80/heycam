@@ -2,7 +2,7 @@
 # taken from research/toolchain/versions.json unless noted. Dependabot (14-day cooldown) moves it later.
 
 [versions]
-agp = "9.5.1"                       # 2026-09-18
+agp = "9.5.3"                       # 2026-09-18
 kotlin = "2.4.20"                   # 2026-09-07 (KGP on root buildscript classpath; compose compiler plugin same version)
 ksp = "2.3.12"                      # 2026-09-09
 composeBom = "2026.12.00"           # ui 1.12.1, material3 1.4.0, adaptive 1.3.0
@@ -32,7 +32,7 @@ tink = "1.24.0"                     # 2026-07-09 (1.24.0, 2026-10-16, is eligibl
 blockstore = "16.4.0"               # 2024-07-25 (already transitive through androidx.credentials 1.6.0)
 # Sign-in and background sync (account-sync design §3.2, checked 2026-10-27; same 14-day rule)
 credentials = "1.6.0"               # 2026-04-08 (1.7.0 is alpha); pulls play-services-auth 21.1.1
-firebaseBom = "35.2.0"             # 2026-11-11; firebase-auth 25.0.0
+firebaseBom = "35.3.0"             # 2026-11-11; firebase-auth 25.0.0
 googleid = "1.2.1"                  # 2026-09-16
 work = "2.12.0"                     # 2026-09-23; brings androidx.room:room-runtime 2.7 for WorkManager's own database
 # v1.1 (declared now so versions are reviewed once)
@@ -50,7 +50,7 @@ espresso = "3.7.0"
 uiautomator = "2.4.1"
 turbine = "1.2.1"
 truth = "1.4.5"
-roborazzi = "1.81.0"                # 2026-09-29; gate G4
+roborazzi = "1.82.0"                # 2026-09-29; gate G4
 
 [libraries]
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
