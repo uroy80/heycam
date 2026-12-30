@@ -66,7 +66,7 @@ data class ImageInfo(
     val mime: String,                 // image/jpeg (pages are always stored as JPEG)
 )
 
-enum class PageOrigin { SCANNER, PHOTO_PICKER, SHARE, PDF_IMPORT }
+enum class PageOrigin { SCANNER, PHOTO_PICKER, SHARE, PDF_IMPORT, ID_CARD }
 
 data class LibraryStats(val documents: Int, val pages: Int, val storedBytes: Long)
 

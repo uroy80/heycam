@@ -39,10 +39,10 @@ class ToolsWheelTest {
     @Test
     fun everyWorkingToolIsATarget() {
         show()
-        listOf("Scan", "Import", "Compress", "Text", "Print").forEach { label ->
+        listOf("Scan", "ID Card", "Import", "Compress", "Text", "Print").forEach { label ->
             rule.onNode(hasText(label) and hasClickAction()).assertHeightIsAtLeast(48.dp).performSemanticsAction(SemanticsActions.OnClick)
         }
-        assertThat(picked).containsExactly(Tool.SCAN_TO_PDF, Tool.IMPORT_PHOTOS, Tool.COMPRESS, Tool.EXTRACT_TEXT, Tool.PRINT).inOrder()
+        assertThat(picked).containsExactly(Tool.SCAN_TO_PDF, Tool.ID_CARD, Tool.IMPORT_PHOTOS, Tool.COMPRESS, Tool.EXTRACT_TEXT, Tool.PRINT).inOrder()
     }
 
     @Test
@@ -66,7 +66,7 @@ class ToolsWheelTest {
     fun everyCardOffersAllToolsToTalkBack() {
         show()
         val actions = rule.onNodeWithText("Scan").fetchSemanticsNode().config[SemanticsActions.CustomActions]
-        assertThat(actions.map { it.label }).containsExactly("Scan", "Text", "Compress", "More", "Print", "Import")
+        assertThat(actions.map { it.label }).containsExactly("Scan", "Text", "ID Card", "Compress", "More", "Print", "Import")
         rule.runOnIdle { actions.first { it.label == "Print" }.action() }
         assertThat(picked).containsExactly(Tool.PRINT)
     }

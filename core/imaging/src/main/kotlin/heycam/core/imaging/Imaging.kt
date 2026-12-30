@@ -34,6 +34,16 @@ data class RenderSpec(val maxLongEdgePx: Int?, val format: ImageFormat = ImageFo
 
 enum class ImageFormat(val mime: String, val extension: String) { JPEG("image/jpeg", "jpg"), PNG("image/png", "png") }
 
+/** Composes front and back ID card scans stacked onto a single white A4 sheet (ISO/IEC 7810 ID-1 card proportions). */
+interface IdCardComposer {
+    suspend fun compose(
+        front: ImageInfo,
+        back: ImageInfo,
+        out: File,
+        drawBorder: Boolean = true,
+    ): ImageInfo
+}
+
 /** Pure-Kotlin pixel filters on ARGB_8888 IntArrays so they unit-test on the JVM without Robolectric. In place. */
 interface PixelFilters {
     fun apply(argb: IntArray, width: Int, height: Int, filter: PageFilter, adjust: Adjustments = Adjustments.NONE)

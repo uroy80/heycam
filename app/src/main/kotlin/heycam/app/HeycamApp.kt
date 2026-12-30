@@ -95,6 +95,7 @@ internal fun handleLaunch(action: LaunchAction, scan: ScanEntry, navController: 
 internal fun handleTool(tool: Tool, scan: ScanEntry, navController: NavController) {
     when (tool) {
         Tool.SCAN_TO_PDF -> scan.scan(ImportTarget.NewDocument())
+        Tool.ID_CARD -> scan.scanIdCard(ImportTarget.NewDocument())
         Tool.IMPORT_PHOTOS -> scan.importPhotos(ImportTarget.NewDocument())
         Tool.COMPRESS -> navController.navigate(PickDocumentRoute(DocumentTool.COMPRESS))
         Tool.EXTRACT_TEXT -> navController.navigate(PickDocumentRoute(DocumentTool.EXTRACT_TEXT))

@@ -25,6 +25,7 @@ internal const val MAX_PICK = 50
 /** The real [ScanEntry]: forwards to the activity-scoped view model whose events [ScanEntryEffects] carries out. */
 internal class HostedScanEntry(val viewModel: ScanEntryViewModel) : ScanEntry {
     override fun scan(target: ImportTarget, request: ScanRequest) = viewModel.scan(target, request)
+    override fun scanIdCard(target: ImportTarget) = viewModel.scanIdCard(target)
     override fun importPhotos(target: ImportTarget) = viewModel.importPhotos(target)
     override fun importShared(uris: List<Uri>) = viewModel.importShared(uris)
 }

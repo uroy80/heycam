@@ -118,11 +118,13 @@ class AppNavigationTest {
     fun captureToolsStartANewDocument() {
         rule.runOnIdle {
             handleTool(Tool.SCAN_TO_PDF, scan, nav)
+            handleTool(Tool.ID_CARD, scan, nav)
             handleTool(Tool.IMPORT_PHOTOS, scan, nav)
             handleTool(Tool.HEYPDF_LINK, scan, nav)
         }
         assertThat(scan.calls).containsExactly(
             "scan ${ImportTarget.NewDocument()} ${ScanRequest()}",
+            "idcard ${ImportTarget.NewDocument()}",
             "import ${ImportTarget.NewDocument()}",
         ).inOrder()
         rule.runOnIdle { assertThat(backStack()).containsExactly("home") }
@@ -152,6 +154,7 @@ class AppNavigationTest {
 private class RecordingScanEntry : ScanEntry {
     val calls = mutableListOf<String>()
     override fun scan(target: ImportTarget, request: ScanRequest) { calls += "scan $target $request" }
+    override fun scanIdCard(target: ImportTarget) { calls += "idcard $target" }
     override fun importPhotos(target: ImportTarget) { calls += "import $target" }
     override fun importShared(uris: List<Uri>) { calls += "shared $uris" }
 }

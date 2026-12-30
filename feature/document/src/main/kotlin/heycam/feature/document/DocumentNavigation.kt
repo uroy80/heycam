@@ -23,7 +23,7 @@ fun NavGraphBuilder.documentGraph(
     navController: NavController,
     onScanMore: (documentId: Long) -> Unit,
     onImportMore: (documentId: Long) -> Unit,
-    onRetake: (pageId: Long) -> Unit,
+    onRetake: (pageId: Long, isIdCard: Boolean) -> Unit,
     onExport: (documentIds: List<Long>) -> Unit,
 ) {
     composable<DocumentRoute> { entry ->

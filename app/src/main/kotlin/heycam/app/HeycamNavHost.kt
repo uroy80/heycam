@@ -67,7 +67,10 @@ internal fun NavGraphBuilder.heycamGraph(navController: NavController, scan: Sca
         navController = navController,
         onScanMore = { documentId -> scan.scan(ImportTarget.AppendTo(DocumentId(documentId))) },
         onImportMore = { documentId -> scan.importPhotos(ImportTarget.AppendTo(DocumentId(documentId))) },
-        onRetake = { pageId -> scan.scan(ImportTarget.Replace(PageId(pageId)), ScanRequest(pageLimit = 1)) },
+        onRetake = { pageId, isIdCard ->
+            if (isIdCard) scan.scanIdCard(ImportTarget.Replace(PageId(pageId)))
+            else scan.scan(ImportTarget.Replace(PageId(pageId)), ScanRequest(pageLimit = 1))
+        },
         onExport = { documentIds -> navController.navigateToExport(documentIds) },
     )
     exportGraph(navController)

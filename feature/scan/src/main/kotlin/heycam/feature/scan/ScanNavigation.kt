@@ -26,6 +26,8 @@ import kotlinx.serialization.Serializable
 /** Hoisted once above the NavHost (it owns the ActivityResult launchers), handed to screens as lambdas. */
 interface ScanEntry {
     fun scan(target: ImportTarget, request: ScanRequest = ScanRequest())
+    /** Hands-free 2-sided ID card scan: auto-captures front & back and composes them onto one A4 page. */
+    fun scanIdCard(target: ImportTarget = ImportTarget.NewDocument())
     fun importPhotos(target: ImportTarget)
     fun importShared(uris: List<Uri>)
 }

@@ -12,6 +12,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import heycam.core.data.ScanSessionStore
 import heycam.core.data.SettingsRepository
 import heycam.core.domain.ScanImporter
+import heycam.core.imaging.IdCardComposer
+import heycam.core.model.ImageInfo
 import heycam.core.model.ImportTarget
 import heycam.core.model.ModuleFailure
 import heycam.core.model.ModuleState
@@ -22,6 +24,8 @@ import heycam.core.scanner.ScanRequest
 import heycam.core.scanner.ScanResult
 import heycam.core.scanner.ScannerLauncher
 import heycam.feature.scan.review.withDefaultFilter
+import java.io.File
+import java.util.UUID
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
@@ -61,6 +65,7 @@ internal class ScanEntryViewModel @Inject constructor(
     private val importer: ScanImporter,
     private val sessions: ScanSessionStore,
     private val settings: SettingsRepository,
+    private val idCardComposer: IdCardComposer,
     private val savedState: SavedStateHandle,
 ) : ViewModel() {
 
@@ -81,9 +86,27 @@ internal class ScanEntryViewModel @Inject constructor(
         get() = ScanTargets.decode(savedState[KEY_TARGET])
         set(value) { savedState[KEY_TARGET] = value?.let(ScanTargets::encode) }
 
+    private var pendingIdCard: Boolean
+        get() = savedState[KEY_ID_CARD] ?: false
+        set(value) { savedState[KEY_ID_CARD] = value }
+
     fun scan(target: ImportTarget, request: ScanRequest) {
         if (awaitingResult) return
         pendingTarget = target
+        pendingIdCard = false
+        pendingRequest = request
+        _events.trySend(EntryEvent.StartScanner(request))
+    }
+
+    /**
+     * Hands-free two-sided ID card scan: ML Kit auto-captures up to 2 sides (front + back), and once
+     * both sides return they are automatically composed onto a single white A4 sheet before Review.
+     */
+    fun scanIdCard(target: ImportTarget = ImportTarget.NewDocument()) {
+        if (awaitingResult) return
+        val request = ScanRequest(pageLimit = 2)
+        pendingTarget = target
+        pendingIdCard = true
         pendingRequest = request
         _events.trySend(EntryEvent.StartScanner(request))
     }
@@ -106,6 +129,7 @@ internal class ScanEntryViewModel @Inject constructor(
     fun importPhotos(target: ImportTarget) {
         if (awaitingResult) return
         pendingTarget = target
+        pendingIdCard = false
         _events.trySend(EntryEvent.PickPhotos)
     }
 
@@ -115,7 +139,7 @@ internal class ScanEntryViewModel @Inject constructor(
     fun onPhotosPicked(uris: List<Uri>) {
         awaitingResult = false
         if (uris.isEmpty()) {
-            pendingTarget = null
+            clearPending()
             return
         }
         viewModelScope.launch { stageUris(uris, PageOrigin.PHOTO_PICKER, refused = 0) }
@@ -124,7 +148,7 @@ internal class ScanEntryViewModel @Inject constructor(
     /** Neither the scanner nor the picker could be opened (nothing on the phone handles it). */
     fun onLaunchFailed() {
         awaitingResult = false
-        pendingTarget = null
+        clearPending()
         _events.trySend(EntryEvent.Notice(EntryNotice.Failed))
     }
 
@@ -132,6 +156,7 @@ internal class ScanEntryViewModel @Inject constructor(
     fun importShared(uris: List<Uri>) {
         if (uris.isEmpty()) return
         pendingTarget = ImportTarget.NewDocument()
+        pendingIdCard = false
         val content = uris.filter { it.scheme == ContentResolver.SCHEME_CONTENT }
         viewModelScope.launch { stageUris(content, PageOrigin.SHARE, refused = uris.size - content.size) }
     }
@@ -143,11 +168,16 @@ internal class ScanEntryViewModel @Inject constructor(
         _scanner.value = null
     }
 
+    private fun clearPending() {
+        pendingTarget = null
+        pendingIdCard = false
+    }
+
     private suspend fun notReady(state: ModuleState) {
         when (state) {
             ModuleState.Ready -> Unit
             is ModuleState.Unsupported -> {
-                pendingTarget = null
+                clearPending()
                 _scanner.value = state
                 _events.send(EntryEvent.Notice(EntryNotice.Unavailable(state.reason)))
             }
@@ -183,10 +213,10 @@ internal class ScanEntryViewModel @Inject constructor(
 
     private suspend fun handle(result: ScanResult) {
         when (result) {
-            is ScanResult.Pages -> if (result.images.isNotEmpty()) openSession(result.images) else pendingTarget = null
-            ScanResult.Cancelled -> pendingTarget = null
+            is ScanResult.Pages -> if (result.images.isNotEmpty()) openSession(result.images) else clearPending()
+            ScanResult.Cancelled -> clearPending()
             is ScanResult.Failed -> {
-                pendingTarget = null
+                clearPending()
                 _events.send(EntryEvent.Notice(EntryNotice.Failed))
             }
         }
@@ -204,7 +234,7 @@ internal class ScanEntryViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                pendingTarget = null
+                clearPending()
                 _events.send(EntryEvent.Notice(EntryNotice.Failed))
                 return
             }
@@ -212,28 +242,62 @@ internal class ScanEntryViewModel @Inject constructor(
             rejected = result.rejected + refused
         }
         if (rejected > 0) _events.send(EntryEvent.Notice(EntryNotice.Rejected(rejected)))
-        if (images.isNotEmpty()) openSession(images) else pendingTarget = null
+        if (images.isNotEmpty()) openSession(images) else clearPending()
     }
 
     /** Persists the pages as a session (default filter applied) and hands its id to Review. */
     private suspend fun openSession(images: List<StagedImage>) {
         val target = pendingTarget ?: ImportTarget.NewDocument()
-        val pages = if (target is ImportTarget.Replace) images.take(1) else images
+        val idCard = pendingIdCard
         try {
+            var composedFrom: List<StagedImage> = emptyList()
+            val pages = when {
+                idCard && images.size >= 2 -> composeIdCardOrFallback(images[0], images[1])
+                    ?.also { composedFrom = images.take(2) }
+                    ?.let(::listOf)
+                    ?: images
+                target is ImportTarget.Replace -> images.take(1)
+                else -> images
+            }
             val created = sessions.create(target, pages)
+            composedFrom.forEach { it.file.delete() }
             val session = created.withDefaultFilter(settings.settings.first().defaultFilter)
             if (session != created) sessions.update(session)
-            pendingTarget = null
+            clearPending()
             _events.send(EntryEvent.Staged(session.id))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            pendingTarget = null
+            clearPending()
             _events.send(EntryEvent.Notice(EntryNotice.Failed))
         }
     }
 
+    /** Composes front + back onto one A4 sheet; returns null on failure so the caller keeps both scans. */
+    private suspend fun composeIdCardOrFallback(front: StagedImage, back: StagedImage): StagedImage? {
+        val out = File(front.file.parentFile, "idcard_${UUID.randomUUID()}.jpg")
+        return try {
+            val composed = idCardComposer.compose(
+                front = front.toImageInfo(),
+                back = back.toImageInfo(),
+                out = out,
+                drawBorder = true,
+            )
+            StagedImage(out, composed.widthPx, composed.heightPx, composed.mime, PageOrigin.ID_CARD)
+        } catch (e: CancellationException) {
+            out.delete()
+            throw e
+        } catch (e: Exception) {
+            out.delete()
+            null
+        }
+    }
+
+    private fun StagedImage.toImageInfo(): ImageInfo =
+        ImageInfo(file.absolutePath, widthPx, heightPx, file.length(), mime)
+
     private companion object {
         const val KEY_TARGET = "scanTarget"
+        const val KEY_ID_CARD = "scanIdCard"
     }
 }

@@ -66,7 +66,7 @@ val DayPaperColors = HeycamColors(
     selection = Color(0xFF0B666E).copy(alpha = 0.22f), scrim = Color(0xFF0E0F11).copy(alpha = 0.42f),
     sky = listOf(Color(0xFFA5D7DB), Color(0xFFCBD3B2), Color(0xFFF4CB8C), Color(0xFFDDB7A0), Color(0xFFCBABB6)),
     card = Color(0xFFFFFFFF), cardFoot = Color(0xFFFFF6EE).copy(alpha = 0.62f), glass = Color(0xFFFFFFFF).copy(alpha = 0.55f),
-    discs = listOf(Color(0xFFAEDCE0), Color(0xFFF4D7A1), Color(0xFFD5BECB), Color(0xFFC6DDB5), Color(0xFFF1C1AE), Color(0xFFC2CDEB)),
+    discs = listOf(Color(0xFFAEDCE0), Color(0xFFF4D7A1), Color(0xFFD5BECB), Color(0xFFC6DDB5), Color(0xFFF1C1AE), Color(0xFFC2CDEB), Color(0xFFDFDFAC)),
     isDark = false,
 )
 
@@ -82,7 +82,7 @@ val NightInkColors = HeycamColors(
     selection = Color(0xFF86D3DA).copy(alpha = 0.30f), scrim = Color(0xFF000000).copy(alpha = 0.60f),
     sky = listOf(Color(0xFF17434B), Color(0xFF28454F), Color(0xFF4A4250), Color(0xFF56394A), Color(0xFF32243A)),
     card = Color(0xFF2B2D32), cardFoot = Color(0xFF24252A).copy(alpha = 0.72f), glass = Color(0xFFFFFFFF).copy(alpha = 0.14f),
-    discs = listOf(Color(0xFF2F6E75), Color(0xFF7A5B22), Color(0xFF6A4B5E), Color(0xFF47663A), Color(0xFF80493A), Color(0xFF44527F)),
+    discs = listOf(Color(0xFF2F6E75), Color(0xFF7A5B22), Color(0xFF6A4B5E), Color(0xFF47663A), Color(0xFF80493A), Color(0xFF44527F), Color(0xFF5F6135)),
     isDark = true,
 )
 

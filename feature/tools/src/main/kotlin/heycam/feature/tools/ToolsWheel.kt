@@ -21,13 +21,21 @@ import heycam.core.designsystem.HeycamIcons
 import heycam.core.designsystem.ToolWheel
 import heycam.core.designsystem.WheelTool
 
-/** Only tools that work today. v1.1 adds merge/split/protect/unlock/page numbers/QR/ID card/book/PDF import. */
-enum class Tool { SCAN_TO_PDF, IMPORT_PHOTOS, COMPRESS, EXTRACT_TEXT, PRINT, HEYPDF_LINK }
+/** Working tools on the home wheel (ID_CARD is the hands-free 2-sided ID card mode). */
+enum class Tool { SCAN_TO_PDF, ID_CARD, IMPORT_PHOTOS, COMPRESS, EXTRACT_TEXT, PRINT, HEYPDF_LINK }
 
 internal const val HEYPDF_URL = "https://heypdf.edgr.in"
 
 /** Round the wheel from the top: Scan in the middle, Text to its right, Import (the last) to its left. */
-internal val WheelOrder = listOf(Tool.SCAN_TO_PDF, Tool.EXTRACT_TEXT, Tool.COMPRESS, Tool.HEYPDF_LINK, Tool.PRINT, Tool.IMPORT_PHOTOS)
+internal val WheelOrder = listOf(
+    Tool.SCAN_TO_PDF,
+    Tool.EXTRACT_TEXT,
+    Tool.ID_CARD,
+    Tool.COMPRESS,
+    Tool.HEYPDF_LINK,
+    Tool.PRINT,
+    Tool.IMPORT_PHOTOS,
+)
 
 /**
  * Home's tool wheel with [hub] at its centre. Every tool goes to [onTool] but [Tool.HEYPDF_LINK]: that one shows the
@@ -72,6 +80,7 @@ private fun openHeypdf(context: Context) {
 private val Tool.labelRes: Int
     get() = when (this) {
         Tool.SCAN_TO_PDF -> R.string.tools_scan_to_pdf
+        Tool.ID_CARD -> R.string.tools_id_card
         Tool.IMPORT_PHOTOS -> R.string.tools_import_photos
         Tool.COMPRESS -> R.string.tools_compress
         Tool.EXTRACT_TEXT -> R.string.tools_extract_text
@@ -82,6 +91,7 @@ private val Tool.labelRes: Int
 private val Tool.icon: ImageVector
     @Composable get() = when (this) {
         Tool.SCAN_TO_PDF -> HeycamIcons.Scanner
+        Tool.ID_CARD -> HeycamIcons.Document
         Tool.IMPORT_PHOTOS -> HeycamIcons.Gallery
         Tool.COMPRESS -> HeycamIcons.Pdf
         Tool.EXTRACT_TEXT -> HeycamIcons.TextFile

@@ -72,6 +72,7 @@ import heycam.core.designsystem.HeycamShapes
 import heycam.core.model.Page
 import heycam.core.model.PageEdits
 import heycam.core.model.PageFilter
+import heycam.core.model.PageOrigin
 import heycam.feature.document.DocumentMessage
 import heycam.feature.document.R
 import heycam.feature.document.rememberUndoWindowMs
@@ -106,7 +107,7 @@ internal data class ViewerCallbacks(
 @Composable
 internal fun PageViewerDestination(
     onBack: () -> Unit,
-    onRetake: (pageId: Long) -> Unit,
+    onRetake: (pageId: Long, isIdCard: Boolean) -> Unit,
     viewModel: PageViewerViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -141,7 +142,7 @@ internal fun PageViewerDestination(
             onRotate = viewModel::rotate,
             onFilter = viewModel::setFilter,
             onFilterAll = viewModel::applyFilterToAll,
-            onRetake = { onRetake(it.id.value) },
+            onRetake = { onRetake(it.id.value, it.origin == PageOrigin.ID_CARD) },
             onDelete = { viewModel.deleteCurrent(undoWindow) },
         ),
     )

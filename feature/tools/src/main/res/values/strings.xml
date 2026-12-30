@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="tools_scan_to_pdf">Scan</string>
+    <string name="tools_id_card">ID Card</string>
     <string name="tools_import_photos">Import</string>
     <string name="tools_compress">Compress</string>
     <string name="tools_extract_text">Text</string>
